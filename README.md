@@ -91,3 +91,26 @@ table `qr_token` (guest QR ordering), `feedback`, `payments.method = 'online'` (
 3. `.env.example` എന്ന ഫയൽ `.env.local` എന്ന് കോപ്പി ചെയ്ത്, Supabase-ലെ URL-ഉം anon key-ഉം അതിൽ ചേർക്കുക.
 4. `npm install`, പിന്നെ `npm run dev`. ബ്രൗസറിൽ localhost:3000 തുറക്കുക.
 5. അക്കൗണ്ട് ഉണ്ടാക്കി റെസ്റ്റോറന്റിന്റെ പേര് കൊടുക്കുക. "sample menu" ടിക്ക് ചെയ്താൽ ടെസ്റ്റ് ചെയ്യാനുള്ള മെനുവും ടേബിളുകളും തനിയെ വരും.
+
+## Sample dish photos
+
+The sample menu of "Hotel Malabar" uses photos from Wikimedia Commons, linked directly
+(Creative Commons licences, mostly CC BY-SA — credit the photographer if you show them publicly).
+Replace them with your own photos from **Menu → Edit dish → Add a photo** before going live.
+
+| Dish | Commons file |
+| --- | --- |
+| Chicken Biryani | File:Malabar chicken biriyani.jpg |
+| Mutton Biryani | File:Hyderabadi mutton biryani.jpg |
+| Veg Biryani | File:Hyderabadi Vegetable Biryani.jpg |
+| Kerala Porotta | File:Malabar Porotta.jpg |
+| Chicken 65 | File:Chicken 65 (Dish).jpg |
+| Gobi Manchurian | File:Gobi manchurian.jpg |
+| Appam | File:Appam (Kerala dish).jpg |
+| Paneer Butter Masala | File:Paneer Butter Masala.jpg |
+| Fish Curry Meals | File:Fish meals of Kerala.jpg |
+| Fresh Lime Soda | File:Lemon lime soda.jpg |
+| Sulaimani | File:SULAIMANI TEA.jpg |
+| Beef Fry | File:Traditional Beef Ularthiyathu.JPG |
+
+If a linked photo ever fails to load, the card falls back to the dish's initials.

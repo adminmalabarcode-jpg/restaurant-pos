@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import type { MenuItem } from "@/lib/types";
 import { money } from "@/lib/format";
 
@@ -31,6 +32,7 @@ export function MenuCard({
   onAdd: () => void;
 }) {
   const tint = TINTS[item.name.length % TINTS.length];
+  const [broken, setBroken] = useState(false);
   return (
     <button
       type="button"
@@ -39,9 +41,9 @@ export function MenuCard({
     >
       {showImage && (
         <span className="block h-20 sm:h-24 w-full rounded-xl overflow-hidden" style={{ background: tint }}>
-          {item.image_url ? (
+          {item.image_url && !broken ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={item.image_url} alt="" loading="lazy" className="h-full w-full object-cover" />
+            <img src={item.image_url} alt="" loading="lazy" onError={() => setBroken(true)} className="h-full w-full object-cover" />
           ) : (
             <span className="h-full w-full grid place-items-center font-display text-2xl font-bold text-[#6B4A33]">
               {item.name.slice(0, 2).toUpperCase()}
