@@ -94,8 +94,8 @@ export function SettleDialog({
   ];
 
   return (
-    <div className="fixed inset-0 z-40 bg-ink/50 flex items-end sm:items-center justify-center" role="dialog" aria-modal aria-label="Settle bill">
-      <div className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 flex flex-col gap-4 max-h-[95vh] overflow-auto">
+    <div className="fixed inset-0 z-50 bg-ink/50 flex items-end sm:items-center justify-center" role="dialog" aria-modal aria-label="Settle bill">
+      <div className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 pb-[calc(20px+env(safe-area-inset-bottom))] flex flex-col gap-4 max-h-[95vh] overflow-auto">
         <div className="flex items-center justify-between">
           <h2 className="font-display text-xl font-bold">Settle {title}</h2>
           <button aria-label="Close" onClick={onClose} className="size-11 grid place-items-center rounded-xl border border-line">

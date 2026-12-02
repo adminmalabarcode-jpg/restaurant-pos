@@ -38,7 +38,7 @@ export function MenuCard({
       className="text-left bg-white border border-line rounded-2xl p-2.5 flex flex-col gap-2 min-h-28 hover:border-brand focus-visible:outline-2 focus-visible:outline-brand"
     >
       {showImage && (
-        <span className="block h-24 w-full rounded-xl overflow-hidden" style={{ background: tint }}>
+        <span className="block h-20 sm:h-24 w-full rounded-xl overflow-hidden" style={{ background: tint }}>
           {item.image_url ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={item.image_url} alt="" loading="lazy" className="h-full w-full object-cover" />

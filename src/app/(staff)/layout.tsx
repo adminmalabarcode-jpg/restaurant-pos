@@ -133,47 +133,55 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
   }
 
   const nav = [
-    { href: "/pos", label: "New order", icon: ReceiptText },
-    { href: "/tables", label: "Tables", icon: LayoutGrid },
-    { href: "/held", label: "Open bills", icon: ClipboardList, badge: openBills },
-    { href: "/menu", label: "Menu", icon: UtensilsCrossed },
-    { href: "/settings", label: "Settings", icon: SettingsIcon },
+    { href: "/pos", label: "New order", short: "Order", icon: ReceiptText },
+    { href: "/tables", label: "Tables", short: "Tables", icon: LayoutGrid },
+    { href: "/held", label: "Open bills", short: "Bills", icon: ClipboardList, badge: openBills },
+    { href: "/menu", label: "Menu", short: "Menu", icon: UtensilsCrossed },
+    { href: "/settings", label: "Settings", short: "Settings", icon: SettingsIcon },
   ];
 
   return (
     <StaffContext.Provider value={ctx}>
       <div className="min-h-screen flex flex-col md:flex-row">
-        <nav aria-label="Main" className="no-print bg-ink text-sand md:w-52 md:min-h-screen flex md:flex-col gap-1 p-2 md:p-3 overflow-x-auto shrink-0">
+        {/* Tablet/desktop: side rail. Phones: tab bar fixed to the bottom of the screen. */}
+        <nav
+          aria-label="Main"
+          className="no-print bg-ink text-sand fixed bottom-0 inset-x-0 z-30 grid grid-cols-5 pb-[env(safe-area-inset-bottom)] md:static md:z-auto md:w-52 md:min-h-screen md:flex md:flex-col md:gap-1 md:p-3 md:pb-3 shrink-0"
+        >
           <div className="hidden md:block font-display font-bold text-lg text-orange-300 px-2 pt-1 pb-4 truncate">
             {state.restaurant.name}
           </div>
-          {nav.map(({ href, label, icon: Icon, badge }) => {
+          {nav.map(({ href, label, short, icon: Icon, badge }) => {
             const active = pathname === href || (href !== "/pos" && pathname.startsWith(href));
             return (
               <Link
                 key={href}
                 href={href}
-                className={`flex items-center gap-2 px-3 min-h-11 rounded-xl text-sm whitespace-nowrap ${
-                  active ? "bg-brand text-white font-semibold" : "hover:bg-white/10"
+                aria-label={label}
+                className={`relative flex flex-col md:flex-row items-center justify-center md:justify-start gap-0.5 md:gap-2 min-h-16 md:min-h-11 md:px-3 md:rounded-xl text-[11px] md:text-sm ${
+                  active ? "text-orange-300 md:bg-brand md:text-white font-semibold" : "md:hover:bg-white/10"
                 }`}
               >
-                <Icon size={18} aria-hidden />
-                {label}
+                <Icon size={22} className="md:size-[18px]" aria-hidden />
+                <span className="md:hidden">{short}</span>
+                <span className="hidden md:inline">{label}</span>
                 {badge ? (
-                  <span className="ml-auto bg-orange-300 text-ink rounded-full px-2 text-xs font-bold">{badge}</span>
+                  <span className="absolute top-1.5 left-1/2 ml-2 md:static md:ml-auto bg-orange-300 text-ink rounded-full px-1.5 md:px-2 text-[10px] md:text-xs font-bold">
+                    {badge}
+                  </span>
                 ) : null}
               </Link>
             );
           })}
           <button
             onClick={signOut}
-            className="md:mt-auto flex items-center gap-2 px-3 min-h-11 rounded-xl text-sm whitespace-nowrap hover:bg-white/10"
+            className="hidden md:mt-auto md:flex items-center gap-2 px-3 min-h-11 rounded-xl text-sm whitespace-nowrap hover:bg-white/10"
           >
             <LogOut size={18} aria-hidden />
             Sign out
           </button>
         </nav>
-        <div className="flex-1 min-w-0">{children}</div>
+        <div className="flex-1 min-w-0 pb-[calc(64px+env(safe-area-inset-bottom))] md:pb-0">{children}</div>
       </div>
     </StaffContext.Provider>
   );

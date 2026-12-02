@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Trash2 } from "lucide-react";
+import { LogOut, Trash2 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { canManage, useStaff } from "@/lib/staff-context";
 import { errorText } from "@/lib/format";
@@ -121,6 +122,8 @@ export default function SettingsPage() {
       </form>
 
       <TablesEditor editable={editable} onError={setError} />
+
+      <SignOutButton />
     </div>
   );
 }
@@ -241,6 +244,29 @@ function TablesEditor({ editable, onError }: { editable: boolean; onError: (m: s
           </form>
         </>
       )}
+    </section>
+  );
+}
+
+function SignOutButton() {
+  const router = useRouter();
+  const { email } = useStaff();
+  return (
+    <section className="bg-white border border-line rounded-2xl p-4 flex items-center justify-between gap-3">
+      <div className="text-sm min-w-0">
+        <div className="font-semibold">Signed in</div>
+        <div className="text-muted truncate">{email}</div>
+      </div>
+      <button
+        onClick={async () => {
+          await supabaseBrowser().auth.signOut();
+          router.replace("/login");
+          router.refresh();
+        }}
+        className="shrink-0 flex items-center gap-2 min-h-11 px-4 rounded-xl border border-ink font-semibold"
+      >
+        <LogOut size={18} aria-hidden /> Sign out
+      </button>
     </section>
   );
 }

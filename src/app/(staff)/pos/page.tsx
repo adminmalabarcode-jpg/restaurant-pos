@@ -1,8 +1,8 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Minus, Plus, Search, StickyNote, Trash2 } from "lucide-react";
+import { ChevronRight, Minus, Plus, Search, StickyNote, Trash2, X } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useStaff } from "@/lib/staff-context";
 import { errorText, money } from "@/lib/format";
@@ -163,17 +163,8 @@ function PosScreen() {
   const total = subtotal + tax + deliveryFee;
   const itemCount = lines.reduce((s, l) => s + l.qty, 0);
 
-  // On phones a floating "View bill" bar jumps to the bill. Hide it once the bill
-  // panel is on screen, so it never covers the Settle / Hold / KOT buttons.
-  const billRef = useRef<HTMLElement | null>(null);
-  const [billVisible, setBillVisible] = useState(false);
-  useEffect(() => {
-    const el = billRef.current;
-    if (!el || typeof IntersectionObserver === "undefined") return;
-    const io = new IntersectionObserver(([entry]) => setBillVisible(entry.isIntersecting), { threshold: 0 });
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
+  // Phones: the bill opens as a full-screen sheet with its buttons pinned to the bottom.
+  const [sheetOpen, setSheetOpen] = useState(false);
   const table = tables.find((t) => t.id === tableId);
 
   // ---- Cart actions ----
@@ -241,11 +232,13 @@ function PosScreen() {
       if (action === "hold") {
         const r = await save("held", false);
         flash(`${billTitle(r.bill_no)} held`);
+        setSheetOpen(false);
         resetBill();
         router.replace("/pos");
       } else if (action === "kot") {
         const r = await save("open", true);
         flash(r.kot_id ? `KOT sent · ${billTitle(r.bill_no)}` : "Nothing new to send to the kitchen");
+        setSheetOpen(false);
         resetBill();
         router.replace("/pos");
       } else {
@@ -277,6 +270,7 @@ function PosScreen() {
     if (settings.auto_print_bill) enqueue(`/print/bill/${settle.orderId}?auto=1`);
     flash(`${settle.title} settled`);
     setSettle(null);
+    setSheetOpen(false);
     resetBill();
     router.replace("/pos");
   }
@@ -284,24 +278,24 @@ function PosScreen() {
   const typeTabs: OrderType[] = ["dine_in", "takeaway", "delivery"];
 
   return (
-    <div className="flex flex-wrap min-h-screen">
+    <div className="md:flex min-h-screen">
       {/* ---------- Menu ---------- */}
-      <main className="flex-[999_1_520px] min-w-0 p-4 md:p-6 flex flex-col gap-4">
+      <main className="flex-1 min-w-0 px-3 pt-3 pb-40 md:p-6 flex flex-col gap-3 md:gap-4">
         <div className="flex flex-wrap items-center gap-3 justify-between">
-          <div role="tablist" aria-label="Order type" className="flex bg-white border border-line rounded-xl p-1 gap-1">
+          <div role="tablist" aria-label="Order type" className="w-full sm:w-auto flex bg-white border border-line rounded-xl p-1 gap-1">
             {typeTabs.map((t) => (
               <button
                 key={t}
                 role="tab"
                 aria-selected={orderType === t}
                 onClick={() => setOrderType(t)}
-                className={`px-4 min-h-10 rounded-lg text-sm font-semibold ${orderType === t ? "bg-ink text-white" : "text-ink-2"}`}
+                className={`flex-1 sm:flex-none px-4 min-h-10 rounded-lg text-sm font-semibold ${orderType === t ? "bg-ink text-white" : "text-ink-2"}`}
               >
                 {ORDER_TYPE_LABEL[t]}
               </button>
             ))}
           </div>
-          <label className="flex-[1_1_220px] max-w-sm flex items-center gap-2 bg-white border border-line rounded-xl px-3 min-h-11">
+          <label className="w-full sm:w-auto sm:flex-[1_1_220px] sm:max-w-sm flex items-center gap-2 bg-white border border-line rounded-xl px-3 min-h-11">
             <Search size={18} className="text-muted" aria-hidden />
             <span className="sr-only">Search menu</span>
             <input
@@ -313,7 +307,7 @@ function PosScreen() {
           </label>
         </div>
 
-        <div className="flex gap-2 overflow-x-auto pb-1">
+        <div className="sticky top-0 z-10 -mx-3 px-3 py-2 bg-sand md:static md:mx-0 md:px-0 md:py-0 flex gap-2 overflow-x-auto">
           {[{ id: "all", name: "All" }, ...categories].map((c) => (
             <button
               key={c.id}
@@ -332,7 +326,7 @@ function PosScreen() {
         ) : visibleItems.length === 0 ? (
           <p className="text-muted py-10 text-center">No available items here. Add dishes in Menu.</p>
         ) : (
-          <div className="grid gap-3 grid-cols-[repeat(auto-fill,minmax(150px,1fr))]">
+          <div className="grid gap-2.5 sm:gap-3 grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(150px,1fr))]">
             {visibleItems.map((item) => (
               <MenuCard
                 key={item.id}
@@ -347,169 +341,190 @@ function PosScreen() {
         )}
       </main>
 
-      {/* ---------- Bill ---------- */}
-      <aside ref={billRef} id="bill" aria-label="Current bill" className="flex-[1_1_340px] max-w-full bg-white border-l border-line p-4 pb-8 md:p-5 flex flex-col gap-3 md:sticky md:top-0 md:h-screen md:overflow-auto">
-        <div className="flex items-baseline justify-between">
+      {/* ---------- Bill (sidebar on tablet/desktop, full-screen sheet on phones) ---------- */}
+      <aside
+        id="bill"
+        aria-label="Current bill"
+        className={`${sheetOpen ? "fixed inset-0 z-40 flex" : "hidden"} md:flex md:sticky md:top-0 md:h-screen md:w-[340px] lg:w-[380px] md:shrink-0 flex-col bg-white md:border-l border-line`}
+      >
+        <div className="shrink-0 flex items-center justify-between gap-3 px-4 pt-4 pb-2 md:px-5">
           <h2 className="font-display text-xl font-bold">{billNo ? `Bill #${billNo}` : "New bill"}</h2>
-          <button onClick={() => { resetBill(); router.replace("/pos"); }} className="text-sm text-muted underline">
-            Clear
-          </button>
-        </div>
-
-        <div className="bg-brand-soft border border-brand-line rounded-xl p-3 flex flex-col gap-2 text-sm">
-          {orderType === "dine_in" && (
-            <div className="flex gap-2">
-              <label className="flex-1 flex flex-col gap-1 font-semibold">
-                Table
-                <select
-                  value={tableId}
-                  onChange={(e) => setTableId(e.target.value)}
-                  className="min-h-10 rounded-lg border border-line bg-white px-2 font-normal"
-                >
-                  <option value="">Choose…</option>
-                  {areas.map((a) => (
-                    <optgroup key={a.id} label={a.name}>
-                      {tables.filter((t) => t.area_id === a.id).map((t) => (
-                        <option key={t.id} value={t.id}>{t.code} ({t.seats})</option>
-                      ))}
-                    </optgroup>
-                  ))}
-                  {tables.filter((t) => !t.area_id).map((t) => (
-                    <option key={t.id} value={t.id}>{t.code} ({t.seats})</option>
-                  ))}
-                </select>
-              </label>
-              <label className="w-20 flex flex-col gap-1 font-semibold">
-                Guests
-                <input
-                  inputMode="numeric"
-                  value={customer.guests}
-                  onChange={(e) => setCustomer({ ...customer, guests: e.target.value.replace(/\D/g, "") })}
-                  className="min-h-10 rounded-lg border border-line bg-white px-2 font-normal"
-                />
-              </label>
-            </div>
-          )}
-          {orderType !== "dine_in" && (
-            <div className="grid grid-cols-2 gap-2">
-              <input
-                aria-label="Customer name"
-                placeholder="Customer name"
-                value={customer.name}
-                onChange={(e) => setCustomer({ ...customer, name: e.target.value })}
-                className="min-h-10 rounded-lg border border-line bg-white px-2"
-              />
-              <input
-                aria-label="Phone"
-                placeholder="Phone"
-                inputMode="tel"
-                value={customer.phone}
-                onChange={(e) => setCustomer({ ...customer, phone: e.target.value })}
-                className="min-h-10 rounded-lg border border-line bg-white px-2"
-              />
-              {orderType === "delivery" && (
-                <textarea
-                  aria-label="Delivery address"
-                  placeholder="House, street, landmark"
-                  rows={2}
-                  value={customer.address}
-                  onChange={(e) => setCustomer({ ...customer, address: e.target.value })}
-                  className="col-span-2 rounded-lg border border-line bg-white p-2 resize-none"
-                />
-              )}
-            </div>
-          )}
-        </div>
-
-        <div className="flex-1 flex flex-col gap-2 min-h-24">
-          {lines.length === 0 && <p className="text-sm text-muted text-center py-8">Tap a menu item to add it</p>}
-          {lines.map((l) => (
-            <div key={l.key} className="flex flex-col gap-1.5 pb-2 border-b border-dashed border-line">
-              <div className="flex items-center gap-2">
-                <div className="flex-1 min-w-0">
-                  <div className="text-sm font-semibold truncate">{l.name}</div>
-                  <div className="text-xs text-muted">{money(l.price)} each</div>
-                </div>
-                <div className="flex items-center border border-line rounded-lg">
-                  <button aria-label={`Decrease ${l.name}`} onClick={() => changeQty(l.key, -1)} className="size-9 grid place-items-center">
-                    {l.qty === 1 ? <Trash2 size={15} /> : <Minus size={15} />}
-                  </button>
-                  <span className="min-w-6 text-center font-semibold text-sm">{l.qty}</span>
-                  <button aria-label={`Increase ${l.name}`} onClick={() => changeQty(l.key, 1)} className="size-9 grid place-items-center">
-                    <Plus size={15} />
-                  </button>
-                </div>
-                <div className="w-16 text-right text-sm font-semibold">{money(l.price * l.qty)}</div>
-              </div>
-              {noteOpen[l.key] || l.note ? (
-                <input
-                  aria-label={`Note for ${l.name}`}
-                  autoFocus={noteOpen[l.key] && !l.note}
-                  value={l.note}
-                  onChange={(e) => setLineNote(l.key, e.target.value)}
-                  placeholder="Less spicy, no onion…"
-                  className="min-h-9 rounded-lg border border-brand-line bg-brand-soft px-2 text-sm"
-                />
-              ) : (
-                <button
-                  onClick={() => setNoteOpen({ ...noteOpen, [l.key]: true })}
-                  className="self-start flex items-center gap-1 text-xs text-brand font-semibold"
-                >
-                  <StickyNote size={13} aria-hidden /> Add note
-                </button>
-              )}
-            </div>
-          ))}
-          {lines.length > 0 && (
-            <input
-              aria-label="Note for the whole order"
-              value={orderNote}
-              onChange={(e) => setOrderNote(e.target.value)}
-              placeholder="Note for the whole order (optional)"
-              className="min-h-9 rounded-lg border border-line px-2 text-sm"
-            />
-          )}
-        </div>
-
-        <div className="flex flex-col gap-1 text-sm">
-          <div className="flex justify-between"><span>Subtotal</span><span>{money(subtotal)}</span></div>
-          <div className="flex justify-between text-muted"><span>GST ({settings.gst_rate}%)</span><span>{money(tax)}</span></div>
-          {deliveryFee > 0 && (
-            <div className="flex justify-between text-muted"><span>Delivery charge</span><span>{money(deliveryFee)}</span></div>
-          )}
-          <div className="flex justify-between font-display text-2xl font-bold pt-1 border-t border-line">
-            <span>Total</span><span>{money(total)}</span>
+          <div className="flex items-center gap-3">
+            <button onClick={() => { resetBill(); router.replace("/pos"); }} className="text-sm text-muted underline">
+              Clear
+            </button>
+            <button
+              aria-label="Back to menu"
+              onClick={() => setSheetOpen(false)}
+              className="md:hidden size-11 grid place-items-center rounded-xl border border-line"
+            >
+              <X size={20} />
+            </button>
           </div>
         </div>
 
-        {error && <p role="alert" className="text-sm text-nonveg">{error}</p>}
+        <div className="flex-1 min-h-0 overflow-y-auto px-4 md:px-5 pb-3 flex flex-col gap-3">
+          <div className="bg-brand-soft border border-brand-line rounded-xl p-3 flex flex-col gap-2 text-sm">
+            {orderType === "dine_in" && (
+              <div className="flex gap-2">
+                <label className="flex-1 flex flex-col gap-1 font-semibold">
+                  Table
+                  <select
+                    value={tableId}
+                    onChange={(e) => setTableId(e.target.value)}
+                    className="min-h-10 rounded-lg border border-line bg-white px-2 font-normal"
+                  >
+                    <option value="">Choose…</option>
+                    {areas.map((a) => (
+                      <optgroup key={a.id} label={a.name}>
+                        {tables.filter((t) => t.area_id === a.id).map((t) => (
+                          <option key={t.id} value={t.id}>{t.code} ({t.seats})</option>
+                        ))}
+                      </optgroup>
+                    ))}
+                    {tables.filter((t) => !t.area_id).map((t) => (
+                      <option key={t.id} value={t.id}>{t.code} ({t.seats})</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="w-20 flex flex-col gap-1 font-semibold">
+                  Guests
+                  <input
+                    inputMode="numeric"
+                    value={customer.guests}
+                    onChange={(e) => setCustomer({ ...customer, guests: e.target.value.replace(/\D/g, "") })}
+                    className="min-h-10 rounded-lg border border-line bg-white px-2 font-normal"
+                  />
+                </label>
+              </div>
+            )}
+            {orderType !== "dine_in" && (
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  aria-label="Customer name"
+                  placeholder="Customer name"
+                  value={customer.name}
+                  onChange={(e) => setCustomer({ ...customer, name: e.target.value })}
+                  className="min-h-10 rounded-lg border border-line bg-white px-2"
+                />
+                <input
+                  aria-label="Phone"
+                  placeholder="Phone"
+                  inputMode="tel"
+                  value={customer.phone}
+                  onChange={(e) => setCustomer({ ...customer, phone: e.target.value })}
+                  className="min-h-10 rounded-lg border border-line bg-white px-2"
+                />
+                {orderType === "delivery" && (
+                  <textarea
+                    aria-label="Delivery address"
+                    placeholder="House, street, landmark"
+                    rows={2}
+                    value={customer.address}
+                    onChange={(e) => setCustomer({ ...customer, address: e.target.value })}
+                    className="col-span-2 rounded-lg border border-line bg-white p-2 resize-none"
+                  />
+                )}
+              </div>
+            )}
+          </div>
 
-        <div className="grid grid-cols-2 gap-2">
-          <button disabled={busy} onClick={() => run("hold")} className="min-h-12 rounded-xl border border-ink font-semibold text-sm disabled:opacity-50">
-            Hold bill
-          </button>
-          <button disabled={busy} onClick={() => run("kot")} className="min-h-12 rounded-xl border border-ink font-semibold text-sm disabled:opacity-50">
-            Send KOT
-          </button>
-          <button
-            disabled={busy}
-            onClick={() => run("settle")}
-            className="col-span-2 min-h-13 rounded-xl bg-brand text-white font-bold disabled:opacity-50"
-          >
-            {busy ? "Saving…" : `Settle ${money(total)}`}
-          </button>
+          <div className="flex flex-col gap-2 min-h-24">
+            {lines.length === 0 && <p className="text-sm text-muted text-center py-8">Tap a menu item to add it</p>}
+            {lines.map((l) => (
+              <div key={l.key} className="flex flex-col gap-1.5 pb-2 border-b border-dashed border-line">
+                <div className="flex items-center gap-2">
+                  <div className="flex-1 min-w-0">
+                    <div className="text-sm font-semibold truncate">{l.name}</div>
+                    <div className="text-xs text-muted">{money(l.price)} each</div>
+                  </div>
+                  <div className="flex items-center border border-line rounded-lg">
+                    <button aria-label={`Decrease ${l.name}`} onClick={() => changeQty(l.key, -1)} className="size-9 grid place-items-center">
+                      {l.qty === 1 ? <Trash2 size={15} /> : <Minus size={15} />}
+                    </button>
+                    <span className="min-w-6 text-center font-semibold text-sm">{l.qty}</span>
+                    <button aria-label={`Increase ${l.name}`} onClick={() => changeQty(l.key, 1)} className="size-9 grid place-items-center">
+                      <Plus size={15} />
+                    </button>
+                  </div>
+                  <div className="w-16 text-right text-sm font-semibold">{money(l.price * l.qty)}</div>
+                </div>
+                {noteOpen[l.key] || l.note ? (
+                  <input
+                    aria-label={`Note for ${l.name}`}
+                    autoFocus={noteOpen[l.key] && !l.note}
+                    value={l.note}
+                    onChange={(e) => setLineNote(l.key, e.target.value)}
+                    placeholder="Less spicy, no onion…"
+                    className="min-h-9 rounded-lg border border-brand-line bg-brand-soft px-2 text-sm"
+                  />
+                ) : (
+                  <button
+                    onClick={() => setNoteOpen({ ...noteOpen, [l.key]: true })}
+                    className="self-start flex items-center gap-1 text-xs text-brand font-semibold"
+                  >
+                    <StickyNote size={13} aria-hidden /> Add note
+                  </button>
+                )}
+              </div>
+            ))}
+            {lines.length > 0 && (
+              <input
+                aria-label="Note for the whole order"
+                value={orderNote}
+                onChange={(e) => setOrderNote(e.target.value)}
+                placeholder="Note for the whole order (optional)"
+                className="min-h-9 rounded-lg border border-line px-2 text-sm"
+              />
+            )}
+          </div>
+
+        </div>
+
+        <div className="shrink-0 border-t border-line bg-white px-4 md:px-5 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))] flex flex-col gap-2">
+          <div className="flex flex-col gap-1 text-sm">
+            <div className="flex justify-between"><span>Subtotal</span><span>{money(subtotal)}</span></div>
+            <div className="flex justify-between text-muted"><span>GST ({settings.gst_rate}%)</span><span>{money(tax)}</span></div>
+            {deliveryFee > 0 && (
+              <div className="flex justify-between text-muted"><span>Delivery charge</span><span>{money(deliveryFee)}</span></div>
+            )}
+            <div className="flex justify-between font-display text-2xl font-bold pt-1 border-t border-line">
+              <span>Total</span><span>{money(total)}</span>
+            </div>
+          </div>
+
+          {error && <p role="alert" className="text-sm text-nonveg">{error}</p>}
+
+          <div className="grid grid-cols-2 gap-2">
+            <button disabled={busy} onClick={() => run("hold")} className="min-h-12 rounded-xl border border-ink font-semibold text-sm disabled:opacity-50">
+              Hold bill
+            </button>
+            <button disabled={busy} onClick={() => run("kot")} className="min-h-12 rounded-xl border border-ink font-semibold text-sm disabled:opacity-50">
+              Send KOT
+            </button>
+            <button
+              disabled={busy}
+              onClick={() => run("settle")}
+              className="col-span-2 min-h-13 rounded-xl bg-brand text-white font-bold disabled:opacity-50"
+            >
+              {busy ? "Saving…" : `Settle ${money(total)}`}
+            </button>
+          </div>
         </div>
       </aside>
 
-      {/* Mobile shortcut to the bill */}
-      {itemCount > 0 && !billVisible && (
-        <a
-          href="#bill"
-          className="md:hidden no-print fixed bottom-3 left-3 right-3 z-30 bg-brand text-white rounded-2xl px-4 py-3 flex justify-between font-semibold shadow-lg"
+      {/* Phones: summary bar above the bottom tabs; opens the bill sheet */}
+      {itemCount > 0 && !sheetOpen && (
+        <button
+          onClick={() => setSheetOpen(true)}
+          className="md:hidden no-print fixed left-3 right-3 bottom-[calc(72px+env(safe-area-inset-bottom))] z-30 bg-brand text-white rounded-2xl pl-4 pr-3 min-h-14 flex items-center justify-between font-semibold shadow-lg"
         >
-          <span>{itemCount} items · {money(total)}</span>
-          <span>View bill</span>
-        </a>
+          <span className="flex flex-col items-start leading-tight">
+            <span>{itemCount} {itemCount === 1 ? "item" : "items"} · {money(total)}</span>
+            <span className="text-xs font-normal opacity-90">{orderType === "dine_in" ? (table ? `Table ${table.code}` : "Choose a table") : ORDER_TYPE_LABEL[orderType]}</span>
+          </span>
+          <span className="flex items-center gap-1">View bill <ChevronRight size={18} aria-hidden /></span>
+        </button>
       )}
 
       {toast && (
