@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { BarChart3, ChevronRight, Package, Settings, Truck, UserCog, Users, UtensilsCrossed, Wallet } from "lucide-react";
+import { BarChart3, BookOpen, ChevronRight, Package, Settings, Truck, UserCog, Users, UtensilsCrossed, Wallet } from "lucide-react";
 import { termsOf } from "@/lib/business";
 import { useStaff } from "@/lib/staff-context";
 
@@ -12,7 +12,10 @@ export default function MorePage() {
   const links = [
     ...(can("shift") ? [{ href: "/shift", label: "Cash shift", help: "Open, cash in/out, close and count", icon: Wallet }] : []),
     ...(can("reports") && restaurant.allowed_modules?.reports !== false ? [{ href: "/reports", label: "Day-end report", help: "Sales, payments, top items, CSV", icon: BarChart3 }] : []),
-    ...(m.tables && m.kitchen && restaurant.allowed_modules?.customers !== false ? [{ href: "/customers", label: "Customers", help: "Phone, GSTIN, visits and spend", icon: Users }] : []),
+    ...(restaurant.allowed_modules?.customers !== false ? [{ href: "/customers", label: "Customers", help: "Phone, GSTIN, visits and spend", icon: Users }] : []),
+    ...(m.khata && restaurant.allowed_modules?.khata !== false && (can("settle") || can("customers"))
+      ? [{ href: "/khata", label: "Khata (credit)", help: "Who owes you, collect, remind", icon: BookOpen }]
+      : []),
     ...(m.stock && restaurant.allowed_modules?.stock !== false && (can("stock") || can("menu"))
       ? [{ href: "/stock", label: "Stock", help: "Counts, low-stock alerts, adjust", icon: Package }]
       : []),

@@ -14,8 +14,11 @@ interface Draft {
   gstin: string;
   address: string;
   notes: string;
+  limit: string;
+  days: string;
+  opening: string;
 }
-const EMPTY: Draft = { phone: "", name: "", gstin: "", address: "", notes: "" };
+const EMPTY: Draft = { phone: "", name: "", gstin: "", address: "", notes: "", limit: "", days: "30", opening: "" };
 const GSTIN_RE = /^[0-9]{2}[A-Z0-9]{13}$/;
 
 export default function CustomersPage() {
@@ -58,6 +61,9 @@ export default function CustomersPage() {
       gstin: gstin || null,
       address: draft.address.trim() || null,
       notes: draft.notes.trim() || null,
+      credit_limit: draft.limit === "" ? null : Number(draft.limit),
+      credit_days: Math.min(365, Math.max(0, Number(draft.days) || 30)),
+      opening_balance: Number(draft.opening) || 0,
     };
     const { error } = draft.id
       ? await supabase.from("customers").update(row).eq("id", draft.id)
@@ -138,7 +144,24 @@ export default function CustomersPage() {
                     gstin: c.gstin ?? "",
                     address: c.address ?? "",
                     notes: c.notes ?? "",
+                    limit: "",
+                    days: "30",
+                    opening: "",
                   });
+                  // Credit fields come from the customer row itself.
+                  supabase
+                    .from("customers")
+                    .select("credit_limit, credit_days, opening_balance")
+                    .eq("id", c.id)
+                    .single()
+                    .then(({ data }: { data: { credit_limit: number | null; credit_days: number; opening_balance: number } | null }) => {
+                      if (data)
+                        setDraft((d) =>
+                          d && d.id === c.id
+                            ? { ...d, limit: data.credit_limit === null ? "" : String(Number(data.credit_limit)), days: String(data.credit_days), opening: Number(data.opening_balance) ? String(Number(data.opening_balance)) : "" }
+                            : d,
+                        );
+                    });
                 }}
                 className="size-10 grid place-items-center rounded-lg border border-line"
               >
@@ -163,6 +186,12 @@ export default function CustomersPage() {
             <Field label="GSTIN (for business bills)" value={draft.gstin} onChange={(v) => setDraft({ ...draft, gstin: v.toUpperCase().replace(/\s/g, "") })} />
             <Field label="Address" value={draft.address} onChange={(v) => setDraft({ ...draft, address: v })} />
             <Field label="Notes" value={draft.notes} onChange={(v) => setDraft({ ...draft, notes: v })} />
+            <div className="grid grid-cols-3 gap-2">
+              <Field label="Credit limit (₹)" value={draft.limit} inputMode="tel" onChange={(v) => setDraft({ ...draft, limit: v.replace(/[^0-9.]/g, "") })} />
+              <Field label="Pay within (days)" value={draft.days} inputMode="tel" onChange={(v) => setDraft({ ...draft, days: v.replace(/\D/g, "") })} />
+              <Field label="Old balance (₹)" value={draft.opening} inputMode="tel" onChange={(v) => setDraft({ ...draft, opening: v.replace(/[^0-9.-]/g, "") })} />
+            </div>
+            <p className="text-xs text-muted -mt-1">Leave the credit limit empty for no limit. Old balance is what they owed before you started using this app.</p>
             {error && <p role="alert" className="text-sm text-nonveg">{error}</p>}
             <button disabled={busy} className="min-h-12 rounded-xl bg-brand text-white font-bold disabled:opacity-60">
               {busy ? "Saving…" : "Save customer"}

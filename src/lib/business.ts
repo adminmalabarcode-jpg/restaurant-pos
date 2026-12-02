@@ -29,9 +29,10 @@ export const MODULE_LABELS: { key: keyof Modules; label: string; hint: string }[
   { key: "kitchen", label: "Kitchen screen", hint: "Live screen for cooks" },
   { key: "delivery", label: "Delivery", hint: "Address, delivery charge" },
   { key: "stock", label: "Stock and purchases", hint: "Stock counts, low-stock alerts, supplier bills" },
+  { key: "khata", label: "Khata (credit)", hint: "Sell on credit, limits, collect later" },
 ];
 
-export const DEFAULT_MODULES: Modules = { dine_in: true, tables: true, kot: true, kitchen: true, delivery: true, stock: false };
+export const DEFAULT_MODULES: Modules = { dine_in: true, tables: true, kot: true, kitchen: true, delivery: true, stock: false, khata: false };
 
 export function modulesOf(m: Partial<Modules> | null | undefined): Modules {
   return { ...DEFAULT_MODULES, ...(m ?? {}) };

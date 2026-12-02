@@ -12,7 +12,14 @@ export interface PaymentInput {
   reference?: string;
 }
 
-type Mode = "cash" | "upi" | "card" | "split";
+type Mode = "cash" | "upi" | "card" | "split" | "credit";
+
+/** The customer on the bill, for khata (credit). */
+export interface CreditCustomer {
+  name: string;
+  balance: number;
+  credit_limit: number | null;
+}
 
 /** Amounts are handled in paise to match Postgres rounding exactly. */
 const toPaise = (n: number) => Math.round(n * 100);
@@ -25,6 +32,7 @@ export function SettleDialog({
   taxSum,
   gstLabel,
   allowDiscount = true,
+  credit,
   onClose,
   onConfirm,
 }: {
@@ -35,6 +43,8 @@ export function SettleDialog({
   taxSum: number;
   gstLabel: string;
   allowDiscount?: boolean;
+  /** undefined = khata is off; null = khata is on but the bill has no customer. */
+  credit?: CreditCustomer | null;
   onClose: () => void;
   onConfirm: (payments: PaymentInput[], discount: number) => Promise<void>;
 }) {
@@ -43,6 +53,8 @@ export function SettleDialog({
   const [received, setReceived] = useState("");
   const [reference, setReference] = useState("");
   const [splitCash, setSplitCash] = useState("");
+  const [creditPaid, setCreditPaid] = useState("");
+  const [creditPaidBy, setCreditPaidBy] = useState<"cash" | "upi">("cash");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -80,6 +92,17 @@ export function SettleDialog({
       payments = [{ method: "cash", amount: total, tendered }];
     } else if (mode === "upi" || mode === "card") {
       payments = [{ method: mode, amount: total, reference: reference.trim() || undefined }];
+    } else if (mode === "credit") {
+      if (!credit) {
+        setError("Add the customer's phone number on the bill first.");
+        return;
+      }
+      const now = Math.min(Math.max(Number(creditPaid) || 0, 0), total);
+      const onCredit = fromPaise(calc.totalP - toPaise(now));
+      payments = [
+        { method: creditPaidBy, amount: now },
+        { method: "credit", amount: onCredit },
+      ].filter((p) => p.amount > 0) as PaymentInput[];
     } else {
       const upi = fromPaise(calc.totalP - toPaise(splitCashNum));
       payments = [
@@ -101,7 +124,12 @@ export function SettleDialog({
     { id: "upi", label: "UPI" },
     { id: "card", label: "Card" },
     { id: "split", label: "Split" },
+    ...(credit !== undefined ? [{ id: "credit" as Mode, label: "Credit" }] : []),
   ];
+  const creditNow = Math.min(Math.max(Number(creditPaid) || 0, 0), total);
+  const creditAmt = fromPaise(calc.totalP - toPaise(creditNow));
+  const newBalance = credit ? Math.round((credit.balance + creditAmt) * 100) / 100 : 0;
+  const overLimit = Boolean(credit && credit.credit_limit !== null && newBalance > credit.credit_limit + 0.009);
 
   return (
     <div className="fixed inset-0 z-50 bg-ink/50 flex items-end sm:items-center justify-center" role="dialog" aria-modal aria-label="Settle bill">
@@ -135,15 +163,15 @@ export function SettleDialog({
           </div>
         </div>
 
-        <div className="grid grid-cols-4 gap-2" role="radiogroup" aria-label="Payment mode">
+        <div className={`grid ${modes.length === 5 ? "grid-cols-5" : "grid-cols-4"} gap-2`} role="radiogroup" aria-label="Payment mode">
           {modes.map((m) => (
             <button
               key={m.id}
               role="radio"
               aria-checked={mode === m.id}
               onClick={() => setMode(m.id)}
-              className={`min-h-12 rounded-xl text-sm font-semibold border ${
-                mode === m.id ? "bg-ink text-white border-ink" : "bg-white border-line"
+              className={`min-h-12 rounded-2xl text-sm font-bold ${
+                mode === m.id ? "bg-ink text-white" : "bg-track text-ink"
               }`}
             >
               {m.label}
@@ -208,14 +236,53 @@ export function SettleDialog({
           </div>
         )}
 
+        {mode === "credit" &&
+          (credit ? (
+            <div className="flex flex-col gap-2 text-sm">
+              <div className="flex justify-between bg-sand rounded-xl p-3">
+                <span>{credit.name} owes now</span>
+                <strong>{money(credit.balance)}</strong>
+              </div>
+              <label className="flex items-center justify-between gap-2">
+                Paid now (optional)
+                <input
+                  inputMode="decimal"
+                  value={creditPaid}
+                  onChange={(e) => setCreditPaid(e.target.value.replace(/[^0-9.]/g, ""))}
+                  placeholder="0"
+                  className="w-32 min-h-11 text-right border border-line rounded-lg px-2"
+                />
+              </label>
+              {creditNow > 0 && (
+                <div className="flex gap-1 p-1 rounded-2xl bg-track">
+                  {(["cash", "upi"] as const).map((m) => (
+                    <button key={m} onClick={() => setCreditPaidBy(m)} className={`flex-1 min-h-9 rounded-xl text-xs font-bold ${creditPaidBy === m ? "bg-white shadow-sm" : "text-muted"}`}>
+                      {m === "cash" ? "Cash" : "UPI"}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <div className={`flex justify-between rounded-xl p-3 ${overLimit ? "bg-[#FDECEC] text-[#B42318]" : "bg-brand-soft"}`}>
+                <span>
+                  On credit {money(creditAmt)} · new balance
+                  {credit.credit_limit !== null ? ` (limit ${money(credit.credit_limit)})` : ""}
+                </span>
+                <strong>{money(newBalance)}</strong>
+              </div>
+              {overLimit && <p className="text-xs text-[#B42318]">This crosses the credit limit. Take more payment now or raise the limit on the customer.</p>}
+            </div>
+          ) : (
+            <p className="text-sm bg-sand rounded-xl p-3">To give credit, close this, type the customer&apos;s phone number on the bill, and settle again.</p>
+          ))}
+
         {error && <p role="alert" className="text-sm text-nonveg">{error}</p>}
 
         <button
           onClick={confirm}
-          disabled={busy}
+          disabled={busy || (mode === "credit" && (!credit || overLimit))}
           className="min-h-14 rounded-2xl bg-ok text-white font-bold text-base disabled:opacity-60"
         >
-          {busy ? "Settling…" : `Settle and close ${money(total)}`}
+          {busy ? "Settling…" : mode === "credit" ? `Settle · ${money(creditAmt)} on credit` : `Settle and close ${money(total)}`}
         </button>
       </div>
     </div>

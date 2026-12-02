@@ -6,6 +6,7 @@ export interface ShiftSummary {
   opening_cash: number;
   payments: Record<string, number>;
   cash_sales: number;
+  khata_cash?: number;
   cash_in: number;
   cash_out: number;
   expected_cash: number;
@@ -49,7 +50,7 @@ export interface DayReport {
   }[];
 }
 
-export const METHOD_LABEL: Record<string, string> = { cash: "Cash", upi: "UPI", card: "Card", online: "Online" };
+export const METHOD_LABEL: Record<string, string> = { cash: "Cash", upi: "UPI", card: "Card", online: "Online", credit: "Credit (khata)" };
 
 export function hourLabel(h: number): string {
   const suffix = h < 12 ? "am" : "pm";

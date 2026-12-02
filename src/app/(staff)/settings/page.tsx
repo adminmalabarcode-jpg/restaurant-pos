@@ -32,6 +32,7 @@ export default function SettingsPage() {
     address: restaurant.address ?? "",
     phone: restaurant.phone ?? "",
     gstin: restaurant.gstin ?? "",
+    upi_id: restaurant.upi_id ?? "",
   });
   const [billing, setBilling] = useState({
     gst_rate: String(settings.gst_rate),
@@ -86,6 +87,7 @@ export default function SettingsPage() {
         address: info.address.trim() || null,
         phone: info.phone.trim() || null,
         gstin: info.gstin.trim() || null,
+        upi_id: info.upi_id.trim() || null,
       })
       .eq("id", restaurant.id);
     if (error) return toast(errorText(error), "error");
@@ -155,6 +157,7 @@ export default function SettingsPage() {
         <div className="grid grid-cols-2 gap-3">
           <Field label="Phone" value={info.phone} onChange={(v) => setInfo({ ...info, phone: v })} disabled={!editable} />
           <Field label="GSTIN" value={info.gstin} onChange={(v) => setInfo({ ...info, gstin: v })} disabled={!editable} />
+          <Field label="UPI ID (for payment reminders)" value={info.upi_id} onChange={(v) => setInfo({ ...info, upi_id: v.trim() })} disabled={!editable} />
           <Field label="Default GST rate (%)" value={billing.gst_rate} onChange={(v) => setBilling({ ...billing, gst_rate: v })} disabled={!editable} />
           {mods.delivery && <Field label="Delivery charge (₹)" value={billing.delivery_fee} onChange={(v) => setBilling({ ...billing, delivery_fee: v })} disabled={!editable} />}
         </div>

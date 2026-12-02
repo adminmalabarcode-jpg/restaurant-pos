@@ -10,7 +10,7 @@ import { errorText, money } from "@/lib/format";
 import type { CartLine, Category, DiningArea, DiningTable, MenuItem, Order, OrderItem, OrderType } from "@/lib/types";
 import { enabledOrderTypes, fmtQty, orderTypeLabel, termsOf } from "@/lib/business";
 import { MenuCard } from "@/components/pos/MenuCard";
-import { SettleDialog, type PaymentInput } from "@/components/pos/SettleDialog";
+import { SettleDialog, type CreditCustomer, type PaymentInput } from "@/components/pos/SettleDialog";
 import { useNotify } from "@/components/Notify";
 import { usePrintQueue } from "@/components/PrintQueue";
 
@@ -57,6 +57,7 @@ interface SettleState {
   deliveryFee: number;
   taxSum: number;
   gstLabel: string;
+  credit?: CreditCustomer | null;
 }
 
 function newKey() {
@@ -336,13 +337,24 @@ function PosScreen() {
       } else {
         const r = await save("open", settings.auto_send_kot && mods.kot);
         const [{ data: o, error }, { data: its, error: iErr }] = await Promise.all([
-          supabase.from("orders").select("subtotal, delivery_fee").eq("id", r.order_id).single(),
+          supabase.from("orders").select("subtotal, delivery_fee, customer_id").eq("id", r.order_id).single(),
           supabase.from("order_items").select("line_total, tax_rate").eq("order_id", r.order_id),
         ]);
         if (error || iErr) throw error || iErr;
         const lineRates = ((its ?? []) as { line_total: number; tax_rate: number }[]).map((i) => ({ amt: Number(i.line_total), rate: Number(i.tax_rate) }));
         const distinct = Array.from(new Set(lineRates.map((x) => x.rate)));
+        // Khata: look up the customer's balance and limit for the Credit option.
+        let credit: CreditCustomer | null | undefined = undefined;
+        if (mods.khata) {
+          credit = null;
+          if (o.customer_id) {
+            const { data: k } = await supabase.rpc("customer_khata", { p_customer: o.customer_id });
+            const kk = k as { name: string | null; phone: string; balance: number; credit_limit: number | null } | null;
+            if (kk) credit = { name: kk.name || kk.phone, balance: Number(kk.balance), credit_limit: kk.credit_limit === null ? null : Number(kk.credit_limit) };
+          }
+        }
         setSettle({
+          credit,
           orderId: r.order_id,
           title: billTitle(r.bill_no),
           subtotal: Number(o.subtotal),
@@ -680,6 +692,7 @@ function PosScreen() {
           taxSum={settle.taxSum}
           gstLabel={settle.gstLabel}
           allowDiscount={can("discount")}
+          credit={settle.credit}
           onClose={() => setSettle(null)}
           onConfirm={confirmSettle}
         />

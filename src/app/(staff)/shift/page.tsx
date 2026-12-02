@@ -201,6 +201,7 @@ export default function ShiftPage() {
           <section className="bg-white border border-line rounded-2xl p-4 flex flex-col gap-1.5">
             <Row label="Opening cash" value={money(summary.opening_cash)} />
             <Row label="+ Cash sales" value={money(summary.cash_sales)} />
+            {Number(summary.khata_cash) > 0 && <Row label="+ Khata collected (cash)" value={money(Number(summary.khata_cash))} />}
             <Row label="+ Cash added" value={money(summary.cash_in)} />
             <Row label="− Cash paid out" value={money(summary.cash_out)} />
             <div className="border-t border-line my-1" />

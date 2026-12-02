@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { BarChart3, ChefHat, ClipboardList, LayoutGrid, LogOut, Package, Truck, UserCog, Users, Menu as MoreIcon, ReceiptText, Settings as SettingsIcon, UtensilsCrossed, Wallet, X } from "lucide-react";
+import { BarChart3, ChefHat, ClipboardList, BookOpen, LayoutGrid, LogOut, Package, Truck, UserCog, Users, Menu as MoreIcon, ReceiptText, Settings as SettingsIcon, UtensilsCrossed, Wallet, X } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { StaffContext, type StaffContextValue } from "@/lib/staff-context";
 import type { Restaurant, Settings, StaffRole } from "@/lib/types";
@@ -57,7 +57,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
       setSupport(sup ?? null);
       const { data: members, error } = await supabase
         .from("staff_members")
-        .select("role, title, perms, active, created_at, restaurant:restaurants(id, name, address, phone, gstin, business_type, status, valid_until, allowed_modules, max_staff, brand_color, sidebar_color, logo_url)")
+        .select("role, title, perms, active, created_at, restaurant:restaurants(id, name, address, phone, gstin, business_type, status, valid_until, allowed_modules, max_staff, brand_color, sidebar_color, logo_url, upi_id)")
         .eq("user_id", user.id)
         .order("active", { ascending: false })
         .order("created_at", { ascending: true })
@@ -235,30 +235,42 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
   const isOwner = state.role === "owner";
   const mods = state.settings.modules;
   const terms = termsOf(state.restaurant.business_type);
-  // Phones have room for 5 tabs. Customers gets a tab when tables or kitchen are switched off.
-  const customersOnTab = !(mods.tables && mods.kitchen);
-  const stockOn = Boolean(mods.stock) && state.restaurant.allowed_modules?.stock !== false && (can("stock") || can("menu"));
-  // Phones show at most 5 tabs: Order, Bills, More plus whatever fits.
-  const usedTabs = 3 + (mods.tables ? 1 : 0) + (mods.kitchen ? 1 : 0) + (customersOnTab ? 1 : 0);
-  const stockOnTab = stockOn && usedTabs < 5;
+  const allowedMod = (k: string) => (state.restaurant.allowed_modules as unknown as Record<string, boolean> | undefined)?.[k] !== false;
+  const stockOn = Boolean(mods.stock) && allowedMod("stock") && (can("stock") || can("menu"));
+  const khataOn = Boolean(mods.khata) && allowedMod("khata") && (can("settle") || can("customers"));
+  const customersOn = allowedMod("customers");
   type NavItem = { href: string; label: string; short: string; icon: typeof ReceiptText; badge?: number; where: "both" | "desktop" | "mobile"; also?: string[] };
+
+  // Phones show 5 tabs at most: Order, Bills and More, plus the most useful
+  // of these for this business, in this order. The rest go under More.
+  const core = (can("billing") ? 1 : 0) + (can("billing") || can("settle") ? 1 : 0) + 1;
+  const optional: [string, boolean][] = [
+    ["/tables", Boolean(mods.tables) && can("billing")],
+    ["/kitchen", Boolean(mods.kitchen) && (can("kitchen") || can("billing"))],
+    ["/khata", khataOn],
+    ["/stock", stockOn],
+    ["/customers", customersOn],
+  ];
+  const onPhone = new Set(optional.filter(([, on]) => on).slice(0, Math.max(0, 5 - core)).map(([h]) => h));
+  const where = (h: string) => (onPhone.has(h) ? ("both" as const) : ("desktop" as const));
+
   const nav: NavItem[] = [
     ...(can("billing") ? [{ href: "/pos", label: "New order", short: "Order", icon: ReceiptText, where: "both" as const }] : []),
-    ...(mods.tables && can("billing") ? [{ href: "/tables", label: "Tables", short: "Tables", icon: LayoutGrid, where: "both" as const }] : []),
+    ...(mods.tables && can("billing") ? [{ href: "/tables", label: "Tables", short: "Tables", icon: LayoutGrid, where: where("/tables") }] : []),
     ...(can("billing") || can("settle") ? [{ href: "/held", label: "Open bills", short: "Bills", icon: ClipboardList, badge: openBills, where: "both" as const }] : []),
-    ...(mods.kitchen && (can("kitchen") || can("billing")) ? [{ href: "/kitchen", label: "Kitchen", short: "Kitchen", icon: ChefHat, where: "both" as const }] : []),
-    ...(state.restaurant.allowed_modules?.customers !== false
-      ? [{ href: "/customers", label: "Customers", short: "Customers", icon: Users, where: customersOnTab ? ("both" as const) : ("desktop" as const) }]
-      : []),
-    ...(can("shift") ? [{ href: "/shift", label: "Cash shift", short: "Shift", icon: Wallet, where: "desktop" as const }] : []),
-    ...(can("reports") && state.restaurant.allowed_modules?.reports !== false ? [{ href: "/reports", label: "Reports", short: "Reports", icon: BarChart3, where: "desktop" as const }] : []),
-    ...(stockOn ? [{ href: "/stock", label: "Stock", short: "Stock", icon: Package, where: stockOnTab ? ("both" as const) : ("desktop" as const) }] : []),
+    ...(mods.kitchen && (can("kitchen") || can("billing")) ? [{ href: "/kitchen", label: "Kitchen", short: "Kitchen", icon: ChefHat, where: where("/kitchen") }] : []),
+    ...(khataOn ? [{ href: "/khata", label: "Khata (credit)", short: "Khata", icon: BookOpen, where: where("/khata") }] : []),
+    ...(stockOn ? [{ href: "/stock", label: "Stock", short: "Stock", icon: Package, where: where("/stock") }] : []),
+    ...(customersOn ? [{ href: "/customers", label: "Customers", short: "Customers", icon: Users, where: where("/customers") }] : []),
     ...(stockOn && can("stock") ? [{ href: "/purchases", label: "Purchases", short: "Purchases", icon: Truck, where: "desktop" as const }] : []),
+    ...(can("shift") ? [{ href: "/shift", label: "Cash shift", short: "Shift", icon: Wallet, where: "desktop" as const }] : []),
+    ...(can("reports") && allowedMod("reports") ? [{ href: "/reports", label: "Reports", short: "Reports", icon: BarChart3, where: "desktop" as const }] : []),
     { href: "/menu", label: terms.catalog, short: terms.catalog, icon: UtensilsCrossed, where: "desktop" },
     ...(isOwner ? [{ href: "/staff", label: "Staff", short: "Staff", icon: UserCog, where: "desktop" as const }] : []),
     { href: "/settings", label: "Settings", short: "Settings", icon: SettingsIcon, where: "desktop" },
-    { href: "/more", label: "More", short: "More", icon: MoreIcon, where: "mobile", also: ["/shift", "/reports", "/menu", "/settings", "/staff", ...(customersOnTab ? [] : ["/customers"]), ...(stockOn && !stockOnTab ? ["/stock"] : []), ...(stockOn && can("stock") ? ["/purchases"] : [])] },
   ];
+  // Everything not on the phone tab bar is reached from More.
+  nav.push({ href: "/more", label: "More", short: "More", icon: MoreIcon, where: "mobile", also: nav.filter((n) => n.where === "desktop").map((n) => n.href) });
   const phoneTabs = nav.filter((n) => n.where !== "desktop").length;
   // Pages this person may open: every nav entry plus pages reached from More.
   const allowedPaths = [
@@ -269,11 +281,12 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
   ].filter((p, i, arr) => arr.indexOf(p) === i);
   const blockedOnMore = new Set<string>();
   if (!can("shift")) blockedOnMore.add("/shift");
-  if (!(can("reports") && state.restaurant.allowed_modules?.reports !== false)) blockedOnMore.add("/reports");
+  if (!(can("reports") && allowedMod("reports"))) blockedOnMore.add("/reports");
   if (!isOwner) blockedOnMore.add("/staff");
-  if (state.restaurant.allowed_modules?.customers === false) blockedOnMore.add("/customers");
+  if (!customersOn) blockedOnMore.add("/customers");
   if (!stockOn) blockedOnMore.add("/stock");
   if (!(stockOn && can("stock"))) blockedOnMore.add("/purchases");
+  if (!khataOn) blockedOnMore.add("/khata");
   const pathAllowed =
     !blockedOnMore.has("/" + pathname.split("/")[1]) &&
     allowedPaths.some((p) => pathname === p || pathname.startsWith(p + "/"));

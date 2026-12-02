@@ -1,7 +1,7 @@
 export type StaffRole = "owner" | "manager" | "cashier" | "waiter" | "kitchen";
 export type OrderType = "dine_in" | "takeaway" | "delivery";
 export type OrderStatus = "open" | "held" | "settled" | "cancelled";
-export type PaymentMethod = "cash" | "upi" | "card" | "online";
+export type PaymentMethod = "cash" | "upi" | "card" | "online" | "credit";
 
 export interface Restaurant {
   id: string;
@@ -17,6 +17,7 @@ export interface Restaurant {
   brand_color: string;
   sidebar_color: string;
   logo_url: string | null;
+  upi_id: string | null;
 }
 
 /** Features the software provider has given this business. */
@@ -35,6 +36,7 @@ export interface Modules {
   kitchen: boolean;
   delivery: boolean;
   stock: boolean;
+  khata: boolean;
 }
 
 export interface Customer {
@@ -44,6 +46,9 @@ export interface Customer {
   gstin: string | null;
   address: string | null;
   notes: string | null;
+  credit_limit?: number | null;
+  credit_days?: number;
+  opening_balance?: number;
   visits?: number;
   spent?: number;
   last_visit?: string | null;
