@@ -6,8 +6,10 @@ import { useRouter } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useStaff } from "@/lib/staff-context";
 import { errorText } from "@/lib/format";
-import type { BusinessType, DiningArea, DiningTable, Modules, Settings } from "@/lib/types";
+import type { DiningArea, DiningTable, Modules, Settings } from "@/lib/types";
 import { BUSINESS_TYPES, MODULE_LABELS, termsOf } from "@/lib/business";
+import { BRAND_PRESETS, HEX_RE, applyTheme, safeBrand } from "@/lib/theme";
+import { useNotify } from "@/components/Notify";
 
 const TOGGLES: { key: keyof Settings; label: string; help: string; needs?: keyof Modules; restaurantOnly?: boolean }[] = [
   { key: "show_images_pos", label: "Show item images (POS)", help: "Menu cards on the billing screen show the dish photo. Turn off for a compact list." },
@@ -22,7 +24,8 @@ export default function SettingsPage() {
   const { restaurant, settings, can, updateSettings, reloadRestaurant } = useStaff();
   const editable = can("settings");
   const [error, setError] = useState("");
-  const [saved, setSaved] = useState("");
+  const { toast } = useNotify();
+  const allowed = restaurant.allowed_modules;
 
   const [info, setInfo] = useState({
     name: restaurant.name,
@@ -49,22 +52,14 @@ export default function SettingsPage() {
     if (key === "kitchen" && next.kitchen) next.kot = true;
     try {
       await updateSettings({ modules: next });
+      toast(`${MODULE_LABELS.find((m) => m.key === key)?.label} ${next[key] ? "on" : "off"}`, "info");
     } catch (err) {
-      setError(errorText(err));
+      toast(errorText(err), "error");
     }
   }
 
-  async function changeType(t: BusinessType) {
-    setError("");
-    const { error } = await supabase.from("restaurants").update({ business_type: t }).eq("id", restaurant.id);
-    if (error) return setError(errorText(error));
-    await reloadRestaurant();
-    ok("Business type changed. Turn features on or off below.");
-  }
-
   function ok(msg: string) {
-    setSaved(msg);
-    window.setTimeout(() => setSaved(""), 2500);
+    toast(msg);
   }
 
   async function flip(key: keyof Settings) {
@@ -72,7 +67,7 @@ export default function SettingsPage() {
     try {
       await updateSettings({ [key]: !settings[key] } as Partial<Settings>);
     } catch (err) {
-      setError(errorText(err));
+      toast(errorText(err), "error");
     }
   }
 
@@ -81,9 +76,9 @@ export default function SettingsPage() {
     setError("");
     const gst = Number(billing.gst_rate);
     const fee = Number(billing.delivery_fee);
-    if (!info.name.trim()) return setError("Business name is required.");
-    if (!Number.isFinite(gst) || gst < 0 || gst > 40) return setError("GST rate must be between 0 and 40.");
-    if (!Number.isFinite(fee) || fee < 0) return setError("Delivery charge must be 0 or more.");
+    if (!info.name.trim()) return toast("Business name is required.", "error");
+    if (!Number.isFinite(gst) || gst < 0 || gst > 40) return toast("GST rate must be between 0 and 40.", "error");
+    if (!Number.isFinite(fee) || fee < 0) return toast("Delivery charge must be 0 or more.", "error");
     const { error } = await supabase
       .from("restaurants")
       .update({
@@ -93,11 +88,11 @@ export default function SettingsPage() {
         gstin: info.gstin.trim() || null,
       })
       .eq("id", restaurant.id);
-    if (error) return setError(errorText(error));
+    if (error) return toast(errorText(error), "error");
     try {
       await updateSettings({ gst_rate: gst, delivery_fee: fee, bill_footer: billing.bill_footer.trim() || null });
     } catch (err) {
-      return setError(errorText(err));
+      return toast(errorText(err), "error");
     }
     await reloadRestaurant();
     ok("Details saved");
@@ -108,23 +103,22 @@ export default function SettingsPage() {
       <h1 className="font-display text-2xl font-bold">Settings</h1>
       {!editable && <p className="text-sm text-muted -mt-4">You can see these settings, but you do not have permission to change them.</p>}
       {error && <p role="alert" className="text-sm text-nonveg">{error}</p>}
-      {saved && <p role="status" className="text-sm text-ok">{saved}</p>}
 
       <section className="bg-white border border-line rounded-2xl p-4 flex flex-col gap-1">
         <h2 className="text-xs font-bold tracking-wider text-muted mb-1">BUSINESS AND FEATURES</h2>
-        <label className="flex flex-col gap-1 text-sm font-semibold pb-3 border-b border-line">
-          Type of business
-          <select
-            value={restaurant.business_type}
-            disabled={!editable}
-            onChange={(e) => changeType(e.target.value as BusinessType)}
-            className="min-h-11 rounded-xl border border-line px-2 font-normal bg-white disabled:bg-sand"
-          >
-            {BUSINESS_TYPES.map((b) => <option key={b.value} value={b.value}>{b.label} — {b.blurb}</option>)}
-          </select>
-          <span className="font-normal text-muted">Changes the words used in the app ({terms.catalog}, {terms.takeaway}). Your data stays the same.</span>
-        </label>
-        {MODULE_LABELS.map((m) => (
+        <div className="pb-3 border-b border-line text-sm flex flex-col gap-1">
+          <div className="flex justify-between gap-3"><span className="text-muted">Type</span><span className="font-semibold">{BUSINESS_TYPES.find((b) => b.value === restaurant.business_type)?.label}</span></div>
+          <div className="flex justify-between gap-3">
+            <span className="text-muted">Plan</span>
+            <span className="font-semibold">
+              {restaurant.status === "trial" ? "Free trial" : restaurant.status === "suspended" ? "Paused" : "Active"}
+              {restaurant.valid_until ? ` · until ${new Date(restaurant.valid_until).toLocaleDateString("en-IN")}` : ""}
+            </span>
+          </div>
+          <div className="flex justify-between gap-3"><span className="text-muted">Staff logins</span><span className="font-semibold">up to {restaurant.max_staff}</span></div>
+          <span className="text-muted">Your software provider sets the type, plan and which features you get.</span>
+        </div>
+        {MODULE_LABELS.filter((m) => allowed?.[m.key] !== false).map((m) => (
           <Switch key={m.key} label={m.label} help={m.hint} on={mods[m.key]} disabled={!editable} onFlip={() => flipModule(m.key)} />
         ))}
       </section>
@@ -167,6 +161,8 @@ export default function SettingsPage() {
         <Field label="Bill footer" value={billing.bill_footer} onChange={(v) => setBilling({ ...billing, bill_footer: v })} disabled={!editable} />
         {editable && <button className="min-h-11 rounded-xl bg-brand text-white font-semibold">Save details</button>}
       </form>
+
+      <BrandEditor editable={editable} />
 
       {mods.tables && <TablesEditor editable={editable} onError={setError} />}
 
@@ -212,6 +208,7 @@ function Field({ label, value, onChange, disabled }: { label: string; value: str
 
 function TablesEditor({ editable, onError }: { editable: boolean; onError: (m: string) => void }) {
   const supabase = supabaseBrowser();
+  const { confirm } = useNotify();
   const { restaurant } = useStaff();
   const [areas, setAreas] = useState<DiningArea[]>([]);
   const [tables, setTables] = useState<DiningTable[]>([]);
@@ -257,7 +254,7 @@ function TablesEditor({ editable, onError }: { editable: boolean; onError: (m: s
   }
 
   async function remove(kind: "dining_tables" | "dining_areas", id: string, name: string) {
-    if (!window.confirm(`Delete ${name}?`)) return;
+    if (!(await confirm({ title: `Delete ${name}?`, body: "Old bills keep the table name.", confirmLabel: "Delete", danger: true }))) return;
     const { error } = await supabase.from(kind).delete().eq("id", id);
     if (error) onError(errorText(error));
     load();
@@ -336,5 +333,150 @@ function SignOutButton() {
         <LogOut size={18} aria-hidden /> Sign out
       </button>
     </section>
+  );
+}
+
+/** Colours and logo for this business. Changes show at once; Save keeps them. */
+function BrandEditor({ editable }: { editable: boolean }) {
+  const supabase = supabaseBrowser();
+  const { restaurant, reloadRestaurant } = useStaff();
+  const { toast } = useNotify();
+  const [brand, setBrand] = useState(restaurant.brand_color);
+  const [sidebar, setSidebar] = useState(restaurant.sidebar_color);
+  const [logo, setLogo] = useState<string | null>(restaurant.logo_url);
+  const [file, setFile] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  const changed = brand !== restaurant.brand_color || sidebar !== restaurant.sidebar_color || logo !== restaurant.logo_url || file;
+
+  // Live preview while choosing.
+  useEffect(() => {
+    if (HEX_RE.test(brand) && HEX_RE.test(sidebar)) applyTheme(brand, sidebar);
+  }, [brand, sidebar]);
+  // Leaving the page without saving puts the saved colours back.
+  useEffect(() => () => applyTheme(restaurant.brand_color, restaurant.sidebar_color), [restaurant.brand_color, restaurant.sidebar_color]);
+
+  async function save() {
+    if (!HEX_RE.test(brand) || !HEX_RE.test(sidebar)) return toast("Colours must look like #1d4ed8.", "error");
+    setBusy(true);
+    try {
+      let logo_url = logo;
+      if (file) {
+        const ext = (file.name.split(".").pop() || "png").toLowerCase();
+        const path = `${restaurant.id}/logo-${crypto.randomUUID()}.${ext}`;
+        const { error: upErr } = await supabase.storage.from("menu-images").upload(path, file, { upsert: false });
+        if (upErr) throw upErr;
+        logo_url = supabase.storage.from("menu-images").getPublicUrl(path).data.publicUrl;
+      }
+      const { error } = await supabase
+        .from("restaurants")
+        .update({ brand_color: brand.toLowerCase(), sidebar_color: sidebar.toLowerCase(), logo_url })
+        .eq("id", restaurant.id);
+      if (error) throw error;
+      setFile(null);
+      await reloadRestaurant();
+      toast("Colours saved");
+    } catch (err) {
+      toast(errorText(err), "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function reset() {
+    setBrand(restaurant.brand_color);
+    setSidebar(restaurant.sidebar_color);
+    setLogo(restaurant.logo_url);
+    setFile(null);
+  }
+
+  return (
+    <section className="bg-white border border-line rounded-2xl p-4 flex flex-col gap-3">
+      <h2 className="text-xs font-bold tracking-wider text-muted">COLOURS AND LOGO</h2>
+      <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+        {BRAND_PRESETS.map((p) => {
+          const on = p.brand === brand && p.sidebar === sidebar;
+          return (
+            <button
+              key={p.name}
+              type="button"
+              disabled={!editable}
+              onClick={() => {
+                setBrand(p.brand);
+                setSidebar(p.sidebar);
+              }}
+              aria-pressed={on}
+              className={`rounded-xl border p-1.5 flex flex-col gap-1 text-xs disabled:opacity-60 ${on ? "border-ink ring-2 ring-ink" : "border-line"}`}
+            >
+              <span className="flex h-8 rounded-lg overflow-hidden">
+                <span className="w-1/3" style={{ background: p.sidebar }} />
+                <span className="flex-1" style={{ background: safeBrand(p.brand) }} />
+              </span>
+              {p.name}
+            </button>
+          );
+        })}
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <ColourField label="Buttons and highlights" value={brand} onChange={setBrand} disabled={!editable} />
+        <ColourField label="Side bar / bottom bar" value={sidebar} onChange={setSidebar} disabled={!editable} />
+      </div>
+      {HEX_RE.test(brand) && safeBrand(brand) !== brand.toLowerCase() && (
+        <p className="text-xs text-muted">This colour is very light, so buttons use a slightly darker shade to keep white text readable.</p>
+      )}
+      <div className="flex items-center gap-3">
+        <span className="size-14 rounded-xl border border-line bg-sand overflow-hidden grid place-items-center text-xs text-muted shrink-0">
+          {file ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={URL.createObjectURL(file)} alt="" className="size-full object-cover" />
+          ) : logo ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={logo} alt="" className="size-full object-cover" />
+          ) : (
+            "Logo"
+          )}
+        </span>
+        <label className={`flex-1 min-h-11 rounded-xl border border-dashed border-line px-3 text-sm flex items-center ${editable ? "cursor-pointer" : "opacity-60"}`}>
+          {file ? file.name : logo ? "Replace logo" : "Add a logo (optional)"}
+          <input type="file" accept="image/*" disabled={!editable} className="sr-only" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+        </label>
+        {(logo || file) && editable && (
+          <button type="button" onClick={() => { setLogo(null); setFile(null); }} className="text-xs text-nonveg underline">Remove</button>
+        )}
+      </div>
+      {editable && changed && (
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button" onClick={reset} className="min-h-11 rounded-xl border border-line font-semibold">Undo</button>
+          <button type="button" disabled={busy} onClick={save} className="min-h-11 rounded-xl bg-brand text-white font-semibold disabled:opacity-60">
+            {busy ? "Saving…" : "Save colours"}
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function ColourField({ label, value, onChange, disabled }: { label: string; value: string; onChange: (v: string) => void; disabled?: boolean }) {
+  return (
+    <label className="flex flex-col gap-1 text-sm font-semibold">
+      {label}
+      <span className="flex items-center gap-2 min-h-11 rounded-xl border border-line px-2">
+        <input
+          type="color"
+          value={HEX_RE.test(value) ? value : "#000000"}
+          disabled={disabled}
+          onChange={(e) => onChange(e.target.value)}
+          className="size-8 rounded-md border-0 bg-transparent p-0"
+          aria-label={`${label} colour picker`}
+        />
+        <input
+          value={value}
+          disabled={disabled}
+          onChange={(e) => onChange(e.target.value.trim())}
+          maxLength={7}
+          className="w-full min-w-0 font-mono font-normal text-sm outline-none bg-transparent"
+          aria-label={`${label} colour code`}
+        />
+      </span>
+    </label>
   );
 }

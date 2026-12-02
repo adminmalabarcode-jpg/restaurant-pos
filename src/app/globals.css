@@ -18,6 +18,10 @@
   --color-ok: #15803d;
   --color-veg: #15803d;
   --color-nonveg: #b91c1c;
+  --color-sidebar: #1c1b19;
+  --color-sidebar-fg: #f4f2ee;
+  --color-sidebar-accent: #fdba74;
+  --color-sidebar-hover: rgba(255, 255, 255, 0.1);
 }
 
 html,

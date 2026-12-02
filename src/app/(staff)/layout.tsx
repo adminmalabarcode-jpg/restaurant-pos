@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { BarChart3, ChefHat, ClipboardList, LayoutGrid, LogOut, UserCog, Users, Menu as MoreIcon, ReceiptText, Settings as SettingsIcon, UtensilsCrossed, Wallet, X } from "lucide-react";
+import { BarChart3, ChefHat, ClipboardList, LayoutGrid, LogOut, ShieldCheck, UserCog, Users, Menu as MoreIcon, ReceiptText, Settings as SettingsIcon, UtensilsCrossed, Wallet, X } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { StaffContext, type StaffContextValue } from "@/lib/staff-context";
 import type { Restaurant, Settings, StaffRole } from "@/lib/types";
@@ -11,6 +11,8 @@ import { errorText } from "@/lib/format";
 import { BUSINESS_TYPES, modulesOf, termsOf } from "@/lib/business";
 import type { BusinessType } from "@/lib/types";
 import { ALL_PERMS, type Perm } from "@/lib/permissions";
+import { applyTheme } from "@/lib/theme";
+import { useNotify } from "@/components/Notify";
 
 type LoadState =
   | { kind: "loading" }
@@ -34,6 +36,9 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
   const pathname = usePathname();
   const [state, setState] = useState<LoadState>({ kind: "loading" });
   const [openBills, setOpenBills] = useState(0);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [support, setSupport] = useState<{ support_name: string; support_phone: string | null; support_email: string | null } | null>(null);
+  const { toast } = useNotify();
 
   const load = useCallback(async () => {
     try {
@@ -44,10 +49,17 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
         return;
       }
       // Join any business that invited this email.
-      await supabase.rpc("accept_invites");
+      const { data: joined } = await supabase.rpc("accept_invites");
+      if (Number(joined) > 0) toast("You have joined a new business.");
+      const [{ data: adminFlag }, { data: sup }] = await Promise.all([
+        supabase.rpc("is_platform_admin"),
+        supabase.from("platform_settings").select("support_name, support_phone, support_email").maybeSingle(),
+      ]);
+      setIsAdmin(Boolean(adminFlag));
+      setSupport(sup ?? null);
       const { data: members, error } = await supabase
         .from("staff_members")
-        .select("role, title, perms, active, created_at, restaurant:restaurants(id, name, address, phone, gstin, business_type)")
+        .select("role, title, perms, active, created_at, restaurant:restaurants(id, name, address, phone, gstin, business_type, status, valid_until, allowed_modules, max_staff, brand_color, sidebar_color, logo_url)")
         .eq("user_id", user.id)
         .order("active", { ascending: false })
         .order("created_at", { ascending: true })
@@ -85,11 +97,19 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
     } catch (err) {
       setState({ kind: "error", message: errorText(err) });
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [supabase, router]);
 
   useEffect(() => {
     load();
   }, [load]);
+
+  // This business's own colours.
+  const brand = state.kind === "ready" ? state.restaurant.brand_color : null;
+  const sidebar = state.kind === "ready" ? state.restaurant.sidebar_color : null;
+  useEffect(() => {
+    if (brand && sidebar) applyTheme(brand, sidebar);
+  }, [brand, sidebar]);
 
   // Count of open + held bills for the nav badge.
   const restaurantId = state.kind === "ready" ? state.restaurant.id : null;
@@ -205,7 +225,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
     );
   }
   if (state.kind === "onboarding") {
-    return <Onboarding email={state.email} onDone={load} onSignOut={signOut} />;
+    return <Onboarding isAdmin={isAdmin} email={state.email} onDone={load} onSignOut={signOut} />;
   }
 
   // where: shown on both, only on the desktop rail, or only in the phone tab bar.
@@ -221,12 +241,15 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
     ...(mods.tables && can("billing") ? [{ href: "/tables", label: "Tables", short: "Tables", icon: LayoutGrid, where: "both" as const }] : []),
     ...(can("billing") || can("settle") ? [{ href: "/held", label: "Open bills", short: "Bills", icon: ClipboardList, badge: openBills, where: "both" as const }] : []),
     ...(mods.kitchen && (can("kitchen") || can("billing")) ? [{ href: "/kitchen", label: "Kitchen", short: "Kitchen", icon: ChefHat, where: "both" as const }] : []),
-    { href: "/customers", label: "Customers", short: "Customers", icon: Users, where: customersOnTab ? "both" : "desktop" },
+    ...(state.restaurant.allowed_modules?.customers !== false
+      ? [{ href: "/customers", label: "Customers", short: "Customers", icon: Users, where: customersOnTab ? ("both" as const) : ("desktop" as const) }]
+      : []),
     ...(can("shift") ? [{ href: "/shift", label: "Cash shift", short: "Shift", icon: Wallet, where: "desktop" as const }] : []),
-    ...(can("reports") ? [{ href: "/reports", label: "Reports", short: "Reports", icon: BarChart3, where: "desktop" as const }] : []),
+    ...(can("reports") && state.restaurant.allowed_modules?.reports !== false ? [{ href: "/reports", label: "Reports", short: "Reports", icon: BarChart3, where: "desktop" as const }] : []),
     { href: "/menu", label: terms.catalog, short: terms.catalog, icon: UtensilsCrossed, where: "desktop" },
     ...(isOwner ? [{ href: "/staff", label: "Staff", short: "Staff", icon: UserCog, where: "desktop" as const }] : []),
     { href: "/settings", label: "Settings", short: "Settings", icon: SettingsIcon, where: "desktop" },
+    ...(isAdmin ? [{ href: "/admin", label: "Super admin", short: "Admin", icon: ShieldCheck, where: "desktop" as const }] : []),
     { href: "/more", label: "More", short: "More", icon: MoreIcon, where: "mobile", also: ["/shift", "/reports", "/menu", "/settings", "/staff", ...(customersOnTab ? [] : ["/customers"])] },
   ];
   const phoneTabs = nav.filter((n) => n.where !== "desktop").length;
@@ -238,10 +261,14 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
         <nav
           aria-label="Main"
           style={{ gridTemplateColumns: `repeat(${phoneTabs}, minmax(0, 1fr))` }}
-          className="no-print bg-ink text-sand fixed bottom-0 inset-x-0 z-30 grid pb-[env(safe-area-inset-bottom)] md:static md:z-auto md:w-52 md:min-h-screen md:flex md:flex-col md:gap-1 md:p-3 md:pb-3 shrink-0"
+          className="no-print bg-sidebar text-sidebar-fg fixed bottom-0 inset-x-0 z-30 grid pb-[env(safe-area-inset-bottom)] md:static md:z-auto md:w-52 md:min-h-screen md:flex md:flex-col md:gap-1 md:p-3 md:pb-3 shrink-0"
         >
-          <div className="hidden md:block font-display font-bold text-lg text-orange-300 px-2 pt-1 pb-4 truncate">
-            {state.restaurant.name}
+          <div className="hidden md:flex items-center gap-2 font-display font-bold text-lg text-sidebar-accent px-2 pt-1 pb-4 min-w-0">
+            {state.restaurant.logo_url && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={state.restaurant.logo_url} alt="" className="size-8 rounded-lg object-cover bg-white shrink-0" />
+            )}
+            <span className="truncate">{state.restaurant.name}</span>
           </div>
           {nav.map(({ href, label, short, icon: Icon, badge, where, also }) => {
             const active =
@@ -255,14 +282,14 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
                 href={href}
                 aria-label={label}
                 className={`${visibility} relative flex-col md:flex-row items-center justify-center md:justify-start gap-0.5 md:gap-2 min-h-16 md:min-h-11 md:px-3 md:rounded-xl text-[11px] md:text-sm ${
-                  active ? "text-orange-300 md:bg-brand md:text-white font-semibold" : "md:hover:bg-white/10"
+                  active ? "text-sidebar-accent md:bg-brand md:text-white font-semibold" : "md:hover:bg-sidebar-hover"
                 }`}
               >
                 <Icon size={22} className="md:size-[18px]" aria-hidden />
                 <span className="md:hidden text-[10px]">{short}</span>
                 <span className="hidden md:inline">{label}</span>
                 {badge ? (
-                  <span className="absolute top-1.5 left-1/2 ml-2 md:static md:ml-auto bg-orange-300 text-ink rounded-full px-1.5 md:px-2 text-[10px] md:text-xs font-bold">
+                  <span className="absolute top-1.5 left-1/2 ml-2 md:static md:ml-auto bg-sidebar-accent text-ink rounded-full px-1.5 md:px-2 text-[10px] md:text-xs font-bold">
                     {badge}
                   </span>
                 ) : null}
@@ -271,13 +298,16 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
           })}
           <button
             onClick={signOut}
-            className="hidden md:mt-auto md:flex items-center gap-2 px-3 min-h-11 rounded-xl text-sm whitespace-nowrap hover:bg-white/10"
+            className="hidden md:mt-auto md:flex items-center gap-2 px-3 min-h-11 rounded-xl text-sm whitespace-nowrap hover:bg-sidebar-hover"
           >
             <LogOut size={18} aria-hidden />
             Sign out
           </button>
         </nav>
-        <div className="flex-1 min-w-0 pb-[calc(64px+env(safe-area-inset-bottom))] md:pb-0">{children}</div>
+        <div className="flex-1 min-w-0 pb-[calc(64px+env(safe-area-inset-bottom))] md:pb-0">
+          <PlanBanner restaurant={state.restaurant} support={support} isOwner={isOwner} />
+          {children}
+        </div>
         {readyAlerts.length > 0 && (
           <div className="no-print fixed top-3 right-3 left-3 md:left-auto md:w-80 z-[60] flex flex-col gap-2" role="status">
             {readyAlerts.map((a) => (
@@ -303,7 +333,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
   );
 }
 
-function Onboarding({ email, onDone, onSignOut }: { email: string; onDone: () => void; onSignOut: () => void }) {
+function Onboarding({ email, isAdmin, onDone, onSignOut }: { email: string; isAdmin: boolean; onDone: () => void; onSignOut: () => void }) {
   const [name, setName] = useState("");
   const [sample, setSample] = useState(true);
   const [type, setType] = useState<BusinessType>("restaurant");
@@ -328,15 +358,21 @@ function Onboarding({ email, onDone, onSignOut }: { email: string; onDone: () =>
     <main className="min-h-screen grid place-items-center p-6">
       <form onSubmit={create} className="w-full max-w-md bg-white border border-line rounded-2xl p-6 flex flex-col gap-4">
         <div>
-          <h1 className="font-display text-2xl font-bold">Set up your business</h1>
-          <p className="text-sm text-muted">Signed in as {email}. You will be the owner.</p>
+          <h1 className="font-display text-2xl font-bold">Start your 14-day free trial</h1>
+          <p className="text-sm text-muted">
+            Signed in as {email}. You will be the owner. All features are open during the trial; no card needed.
+          </p>
+          <p className="text-sm text-muted mt-1">Were you invited by your employer? Ask them to check the email they used for you.</p>
+          {isAdmin && (
+            <Link href="/admin" className="inline-block mt-2 text-sm font-semibold text-brand underline">Go to Super admin</Link>
+          )}
         </div>
         <fieldset className="flex flex-col gap-2">
           <legend className="text-sm font-semibold mb-1">Type of business</legend>
           {BUSINESS_TYPES.map((b) => (
             <label
               key={b.value}
-              className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer ${type === b.value ? "border-brand bg-orange-50" : "border-line"}`}
+              className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer ${type === b.value ? "border-brand bg-brand-soft" : "border-line"}`}
             >
               <input type="radio" name="btype" checked={type === b.value} onChange={() => setType(b.value)} className="mt-1 size-4 accent-brand" />
               <span>
@@ -361,10 +397,48 @@ function Onboarding({ email, onDone, onSignOut }: { email: string; onDone: () =>
         </label>
         {error && <p role="alert" className="text-sm text-nonveg">{error}</p>}
         <button disabled={busy} className="min-h-12 rounded-xl bg-brand text-white font-bold disabled:opacity-60">
-          {busy ? "Creating…" : "Create"}
+          {busy ? "Creating…" : "Start free trial"}
         </button>
         <button type="button" onClick={onSignOut} className="text-sm text-muted underline">Sign out</button>
       </form>
     </main>
+  );
+}
+
+type Support = { support_name: string; support_phone: string | null; support_email: string | null } | null;
+
+/** Trial days left, expiry warning, or a locked notice. */
+function PlanBanner({ restaurant, support, isOwner }: { restaurant: Restaurant; support: Support; isOwner: boolean }) {
+  const until = restaurant.valid_until ? new Date(restaurant.valid_until) : null;
+  const msLeft = until ? until.getTime() - Date.now() : Infinity;
+  const daysLeft = Math.ceil(msLeft / 86_400_000);
+  const contact = support
+    ? [support.support_phone, support.support_email].filter(Boolean).join(" · ")
+    : "";
+  const who = support?.support_name || "your software provider";
+
+  let tone = "";
+  let text = "";
+  if (restaurant.status === "suspended") {
+    tone = "bg-nonveg text-white";
+    text = `This account is paused. Billing is locked; you can still see reports. Contact ${who}.`;
+  } else if (until && msLeft <= 0) {
+    tone = "bg-nonveg text-white";
+    text = restaurant.status === "trial"
+      ? `Your free trial has ended. Billing is locked; your data is safe. Contact ${who} to continue.`
+      : `Your plan expired on ${until.toLocaleDateString("en-IN")}. Billing is locked; your data is safe. Contact ${who} to renew.`;
+  } else if (restaurant.status === "trial" && until) {
+    tone = daysLeft <= 3 ? "bg-amber-400 text-ink" : "bg-brand-soft text-ink border-b border-brand-line";
+    text = `Free trial: ${daysLeft} ${daysLeft === 1 ? "day" : "days"} left.${isOwner ? ` Contact ${who} to continue after the trial.` : ""}`;
+  } else if (until && daysLeft <= 7 && isOwner) {
+    tone = "bg-amber-400 text-ink";
+    text = `Your plan ends in ${daysLeft} ${daysLeft === 1 ? "day" : "days"} (${until.toLocaleDateString("en-IN")}). Contact ${who} to renew.`;
+  }
+  if (!text) return null;
+  return (
+    <div role="status" className={`no-print px-4 py-2.5 text-sm font-medium ${tone}`}>
+      {text}
+      {contact && <span className="block sm:inline sm:ml-2 font-semibold">{contact}</span>}
+    </div>
   );
 }

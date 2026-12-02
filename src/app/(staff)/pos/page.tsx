@@ -11,6 +11,7 @@ import type { CartLine, Category, DiningArea, DiningTable, MenuItem, Order, Orde
 import { enabledOrderTypes, fmtQty, orderTypeLabel, termsOf } from "@/lib/business";
 import { MenuCard } from "@/components/pos/MenuCard";
 import { SettleDialog, type PaymentInput } from "@/components/pos/SettleDialog";
+import { useNotify } from "@/components/Notify";
 import { usePrintQueue } from "@/components/PrintQueue";
 
 interface Customer {
@@ -67,6 +68,7 @@ function PosScreen() {
   const router = useRouter();
   const params = useSearchParams();
   const { restaurant, settings, can } = useStaff();
+  const { toast } = useNotify();
   const canSettle = can("settle");
   const mods = settings.modules;
   const terms = termsOf(restaurant.business_type);
@@ -97,7 +99,6 @@ function PosScreen() {
   const [search, setSearch] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [toast, setToast] = useState("");
   const [settle, setSettle] = useState<SettleState | null>(null);
 
   // Remind the cashier to open a cash shift before billing.
@@ -264,10 +265,7 @@ function PosScreen() {
     setLines((ls) => ls.map((l) => (l.key === key ? { ...l, note } : l)));
   }
 
-  function flash(msg: string) {
-    setToast(msg);
-    window.setTimeout(() => setToast(""), 3500);
-  }
+  const flash = (msg: string, kind: "ok" | "info" = "ok") => toast(msg, kind);
 
   function validate(): string | null {
     if (lines.filter((l) => l.qty > 0).length === 0) return "Add at least one item.";
@@ -330,6 +328,7 @@ function PosScreen() {
           r.kot_id || r.cancel_kot_id
             ? `${r.cancel_kot_id && !r.kot_id ? "Cancel sent to kitchen" : "KOT sent"} · ${billTitle(r.bill_no)}`
             : "Nothing new to send to the kitchen",
+          r.kot_id || r.cancel_kot_id ? "ok" : "info",
         );
         setSheetOpen(false);
         resetBill();
@@ -354,6 +353,7 @@ function PosScreen() {
       }
     } catch (err) {
       setError(errorText(err));
+      toast(errorText(err), "error");
     } finally {
       setBusy(false);
     }
@@ -659,11 +659,6 @@ function PosScreen() {
         </button>
       )}
 
-      {toast && (
-        <div role="status" className="fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-ink text-white rounded-xl px-4 py-3 text-sm shadow-lg">
-          {toast}
-        </div>
-      )}
 
       {settle && (
         <SettleDialog

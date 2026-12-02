@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowDownCircle, ArrowUpCircle, Printer, Wallet } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useStaff } from "@/lib/staff-context";
+import { useNotify } from "@/components/Notify";
 import { errorText, money, timeOf } from "@/lib/format";
 import { METHOD_LABEL, type ShiftSummary } from "@/lib/report-types";
 import { usePrintQueue } from "@/components/PrintQueue";
@@ -13,6 +14,7 @@ const NOTES = [500, 200, 100, 50, 20, 10];
 export default function ShiftPage() {
   const supabase = supabaseBrowser();
   const { restaurant, can } = useStaff();
+  const { confirm } = useNotify();
   const { enqueue, frame } = usePrintQueue();
   const [summary, setSummary] = useState<ShiftSummary | null>(null);
   const [lastClosed, setLastClosed] = useState<ShiftSummary | null>(null);
@@ -106,7 +108,15 @@ export default function ShiftPage() {
 
   async function closeShift() {
     if (!summary) return;
-    if (summary.open_bills > 0 && !window.confirm(`${summary.open_bills} bill(s) are still open. Close the shift anyway?`)) return;
+    if (
+      summary.open_bills > 0 &&
+      !(await confirm({
+        title: `${summary.open_bills} bill(s) are still open`,
+        body: "They stay open and will count in the next shift. Close this shift anyway?",
+        confirmLabel: "Close shift",
+      }))
+    )
+      return;
     const id = summary.shift_id;
     await run(
       () => supabase.rpc("close_shift", { p_shift: id, p_counted_cash: counted, p_note: note }),

@@ -1,0 +1,72 @@
+/** Per-business colours. The app's Tailwind colours read these CSS variables. */
+
+export const BRAND_PRESETS: { name: string; brand: string; sidebar: string }[] = [
+  { name: "Saffron", brand: "#c2410c", sidebar: "#1c1b19" },
+  { name: "Teal", brand: "#0f766e", sidebar: "#0f2a28" },
+  { name: "Royal blue", brand: "#1d4ed8", sidebar: "#111a33" },
+  { name: "Green", brand: "#15803d", sidebar: "#12261a" },
+  { name: "Maroon", brand: "#9f1239", sidebar: "#2a0f18" },
+  { name: "Purple", brand: "#7e22ce", sidebar: "#1f1030" },
+  { name: "Gold", brand: "#a16207", sidebar: "#2a2110" },
+  { name: "Slate", brand: "#334155", sidebar: "#0f172a" },
+  { name: "Light", brand: "#c2410c", sidebar: "#f4f2ee" },
+];
+
+export const DEFAULT_BRAND = "#c2410c";
+export const DEFAULT_SIDEBAR = "#1c1b19";
+export const HEX_RE = /^#[0-9a-fA-F]{6}$/;
+
+function rgb(hex: string): [number, number, number] {
+  const n = parseInt(hex.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+function toHex([r, g, b]: number[]) {
+  return "#" + [r, g, b].map((v) => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, "0")).join("");
+}
+/** Mix a colour with another; t = 0 keeps a, t = 1 gives b. */
+function mix(a: string, b: string, t: number) {
+  const x = rgb(a), y = rgb(b);
+  return toHex(x.map((v, i) => v + (y[i] - v) * t));
+}
+function luminance(hex: string) {
+  const c = rgb(hex).map((v) => {
+    const s = v / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+}
+export function contrast(a: string, b: string) {
+  const [l1, l2] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (l1 + 0.05) / (l2 + 0.05);
+}
+
+/** Button colours must stay readable with white text; very light picks are darkened. */
+export function safeBrand(hex: string) {
+  let c = HEX_RE.test(hex) ? hex : DEFAULT_BRAND;
+  for (let i = 0; i < 10 && contrast(c, "#ffffff") < 4.5; i++) c = mix(c, "#000000", 0.12);
+  return c;
+}
+
+export function themeVars(brandHex: string, sidebarHex: string): Record<string, string> {
+  const brand = safeBrand(brandHex);
+  const sidebar = HEX_RE.test(sidebarHex) ? sidebarHex : DEFAULT_SIDEBAR;
+  const darkSidebar = luminance(sidebar) < 0.4;
+  return {
+    "--color-brand": brand,
+    "--color-brand-dark": mix(brand, "#000000", 0.2),
+    "--color-brand-soft": mix(brand, "#ffffff", 0.93),
+    "--color-brand-line": mix(brand, "#ffffff", 0.7),
+    "--color-sidebar": sidebar,
+    "--color-sidebar-fg": darkSidebar ? "#f4f2ee" : "#1c1b19",
+    // Highlight for the active tab and the business name in the sidebar
+    "--color-sidebar-accent": darkSidebar ? mix(brand, "#ffffff", 0.55) : brand,
+    "--color-sidebar-hover": darkSidebar ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.06)",
+  };
+}
+
+export function applyTheme(brandHex: string, sidebarHex: string) {
+  const root = document.documentElement;
+  for (const [k, v] of Object.entries(themeVars(brandHex, sidebarHex))) root.style.setProperty(k, v);
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute("content", HEX_RE.test(sidebarHex) ? sidebarHex : DEFAULT_SIDEBAR);
+}

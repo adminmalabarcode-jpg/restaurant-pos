@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ImagePlus, Pencil, Plus, Trash2, X } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useStaff } from "@/lib/staff-context";
+import { useNotify } from "@/components/Notify";
 import { errorText, money } from "@/lib/format";
 import type { Category, MenuItem } from "@/lib/types";
 import { VegMark } from "@/components/pos/MenuCard";
@@ -33,6 +34,7 @@ const GST_SLABS = ["0", "5", "12", "18", "28"];
 export default function MenuPage() {
   const supabase = supabaseBrowser();
   const { restaurant, can, settings } = useStaff();
+  const { toast, confirm } = useNotify();
   const terms = termsOf(restaurant.business_type);
   const item = terms.item.toLowerCase();
   const isRestaurant = restaurant.business_type === "restaurant";
@@ -71,7 +73,7 @@ export default function MenuPage() {
   }
 
   async function deleteCategory(c: Category) {
-    if (!window.confirm(`Delete category "${c.name}"? Its ${terms.items.toLowerCase()} stay, without a category.`)) return;
+    if (!(await confirm({ title: `Delete category "${c.name}"?`, body: `Its ${terms.items.toLowerCase()} stay, without a category.`, confirmLabel: "Delete", danger: true }))) return;
     const { error } = await supabase.from("categories").delete().eq("id", c.id);
     if (error) setError(errorText(error));
     load();
@@ -128,6 +130,7 @@ export default function MenuPage() {
         ? await supabase.from("menu_items").update(row).eq("id", draft.id)
         : await supabase.from("menu_items").insert({ ...row, sort: items.length + 1 });
       if (error) throw error;
+      toast(draft.id ? `${draft.name.trim()} saved` : `${draft.name.trim()} added`);
       setDraft(null);
       setFile(null);
       load();
@@ -139,7 +142,7 @@ export default function MenuPage() {
   }
 
   async function deleteItem(item: MenuItem) {
-    if (!window.confirm(`Delete "${item.name}"? Old bills keep its name and price.`)) return;
+    if (!(await confirm({ title: `Delete "${item.name}"?`, body: "Old bills keep its name and price.", confirmLabel: "Delete", danger: true }))) return;
     const { error } = await supabase.from("menu_items").delete().eq("id", item.id);
     if (error) setError(errorText(error));
     load();

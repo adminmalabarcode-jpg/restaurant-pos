@@ -139,3 +139,16 @@ The owner opens **Staff → Invite staff**, enters the person's email, picks a j
 Permissions: make bills, take payment, give discount, cancel bills, kitchen screen, cash shift, reports, edit items, settings, edit customers. The owner can do everything. Payment, discount, cancel, shift and report actions are checked in the database, not only hidden in the app.
 
 Keep **Confirm email** turned on in Supabase → Authentication → Sign In / Providers, so nobody can sign up with a staff member's email before they do.
+
+## Super admin (software provider)
+
+The account `hishamv4@gmail.com` is the super admin (table `platform_admins`). It opens **/admin** (Super admin in the side bar) to:
+
+- create a business for an owner's email (they sign up with it and land in their business)
+- set the type, plan (free trial / paid / paused), valid-until date, features and staff-login limit
+- extend by a month or a year, pause or re-activate
+- set the support contact shown to businesses when a trial or plan ends
+
+Anyone can still sign up and start a **14-day free trial** (one business per person). When a trial or plan ends, or a business is paused, billing locks; data and reports stay readable. Owners cannot change their own type, plan, features or limits; the database enforces this.
+
+Each business chooses its own colours (buttons and side bar) and logo in **Settings → Colours and logo**.

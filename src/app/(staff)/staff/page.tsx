@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Copy, Mail, Pencil, Plus, Trash2, X } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useStaff } from "@/lib/staff-context";
+import { useNotify } from "@/components/Notify";
 import { errorText, timeAgo } from "@/lib/format";
 import { PERMS, rolePresets, type Perm } from "@/lib/permissions";
 import type { StaffRole } from "@/lib/types";
@@ -39,13 +40,13 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export default function StaffPage() {
   const supabase = supabaseBrowser();
   const { restaurant, isOwner, userId } = useStaff();
+  const { toast, confirm } = useNotify();
   const presets = rolePresets(restaurant.business_type);
   const [members, setMembers] = useState<Member[]>([]);
   const [invites, setInvites] = useState<Invite[]>([]);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [toast, setToast] = useState("");
 
   const load = useCallback(async () => {
     const [m, i] = await Promise.all([
@@ -65,14 +66,13 @@ export default function StaffPage() {
     if (isOwner) load();
   }, [load, isOwner]);
 
-  function flash(msg: string) {
-    setToast(msg);
-    window.setTimeout(() => setToast(""), 3000);
-  }
+  const flash = (msg: string) => toast(msg);
 
   if (!isOwner) return <p className="p-6 text-muted">Only the owner can manage staff.</p>;
 
   const appUrl = typeof window !== "undefined" ? window.location.origin : "";
+  const used = members.filter((m) => m.role !== "owner" && m.active).length + invites.filter((i) => (i as Invite & { role?: string }).role !== "owner").length;
+  const full = used >= restaurant.max_staff;
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -96,22 +96,29 @@ export default function StaffPage() {
   }
 
   async function setActive(m: Member, active: boolean) {
-    if (!active && !window.confirm(`Turn off access for ${m.display_name || m.email}? They will be signed out of this business.`)) return;
+    const who = m.display_name || m.email;
+    if (!active && !(await confirm({ title: `Turn off access for ${who}?`, body: "They will not be able to open this business until you turn it back on.", confirmLabel: "Turn off", danger: true })))
+      return;
     const { error } = await supabase.from("staff_members").update({ active }).eq("restaurant_id", restaurant.id).eq("user_id", m.user_id);
-    if (error) setError(errorText(error));
+    if (error) toast(errorText(error), "error");
+    else toast(active ? `${who} can sign in again` : `${who} can no longer sign in`);
     load();
   }
 
   async function removeMember(m: Member) {
-    if (!window.confirm(`Remove ${m.display_name || m.email} from the team? Their old bills stay.`)) return;
+    const who = m.display_name || m.email;
+    if (!(await confirm({ title: `Remove ${who} from the team?`, body: "Their old bills stay. You can invite them again later.", confirmLabel: "Remove", danger: true }))) return;
     const { error } = await supabase.from("staff_members").delete().eq("restaurant_id", restaurant.id).eq("user_id", m.user_id);
-    if (error) setError(errorText(error));
+    if (error) toast(errorText(error), "error");
+    else toast(`${who} removed`);
     load();
   }
 
   async function cancelInvite(i: Invite) {
+    if (!(await confirm({ title: `Cancel the invite for ${i.email}?`, confirmLabel: "Cancel invite", cancelLabel: "Keep", danger: true }))) return;
     const { error } = await supabase.from("staff_invites").delete().eq("id", i.id);
-    if (error) setError(errorText(error));
+    if (error) toast(errorText(error), "error");
+    else toast("Invite cancelled");
     load();
   }
 
@@ -124,7 +131,7 @@ export default function StaffPage() {
       await navigator.clipboard.writeText(shareText(email));
       flash("Message copied. Send it on WhatsApp or SMS.");
     } catch {
-      setError("Could not copy. Long-press the link to copy it.");
+      toast("Could not copy. Please copy the link by hand.", "error");
     }
   }
 
@@ -140,17 +147,21 @@ export default function StaffPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-2xl font-bold">Staff</h1>
         <button
+          disabled={full}
           onClick={() => {
             setError("");
             setDraft({ kind: "invite", email: "", name: "", title: presets[1].title, perms: presets[1].perms });
           }}
-          className="flex items-center gap-2 min-h-11 px-4 rounded-xl bg-brand text-white font-semibold"
+          className="flex items-center gap-2 min-h-11 px-4 rounded-xl bg-brand text-white font-semibold disabled:opacity-50"
         >
           <Plus size={18} /> Invite staff
         </button>
       </div>
       <p className="text-sm text-muted -mt-3">
         Each person signs in with their own email and password. Choose what each one can do. Money actions are checked on the server too.
+      </p>
+      <p className={`text-sm -mt-2 font-semibold ${full ? "text-nonveg" : "text-muted"}`}>
+        {used} of {restaurant.max_staff} staff logins used{full ? " · contact your software provider for more" : ""}
       </p>
 
       {error && !draft && <p role="alert" className="text-sm text-nonveg">{error}</p>}
@@ -260,11 +271,6 @@ export default function StaffPage() {
         </section>
       )}
 
-      {toast && (
-        <div role="status" className="fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-ink text-white rounded-xl px-4 py-3 text-sm shadow-lg">
-          {toast}
-        </div>
-      )}
 
       {draft && (
         <div className="fixed inset-0 z-40 bg-ink/50 flex items-end sm:items-center justify-center" role="dialog" aria-modal aria-label="Staff details">

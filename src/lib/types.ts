@@ -10,6 +10,19 @@ export interface Restaurant {
   phone: string | null;
   gstin: string | null;
   business_type: BusinessType;
+  status: "trial" | "active" | "suspended";
+  valid_until: string | null;
+  allowed_modules: AllowedModules;
+  max_staff: number;
+  brand_color: string;
+  sidebar_color: string;
+  logo_url: string | null;
+}
+
+/** Features the software provider has given this business. */
+export interface AllowedModules extends Modules {
+  customers: boolean;
+  reports: boolean;
 }
 
 export type BusinessType = "restaurant" | "retail" | "salon";

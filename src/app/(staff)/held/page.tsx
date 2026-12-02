@@ -7,6 +7,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { useStaff } from "@/lib/staff-context";
 import { errorText, money, timeAgo } from "@/lib/format";
 import { ORDER_TYPE_LABEL, type Order } from "@/lib/types";
+import { useNotify } from "@/components/Notify";
 import { usePrintQueue } from "@/components/PrintQueue";
 import { KITCHEN_BADGE, useKitchenStatus } from "@/lib/useKitchenStatus";
 
@@ -15,6 +16,7 @@ type Row = Order & { table: { code: string } | null };
 export default function OpenBillsPage() {
   const supabase = supabaseBrowser();
   const { restaurant, can } = useStaff();
+  const { toast, confirm } = useNotify();
   const { enqueue, frame } = usePrintQueue();
   const kitchen = useKitchenStatus(restaurant.id);
   const [rows, setRows] = useState<Row[]>([]);
@@ -45,10 +47,20 @@ export default function OpenBillsPage() {
   }, [load, supabase, restaurant.id]);
 
   async function cancel(o: Row) {
-    if (!window.confirm(`Cancel bill #${o.bill_no}? This cannot be undone.`)) return;
+    const ok = await confirm({
+      title: `Cancel bill #${o.bill_no}?`,
+      body: "The kitchen gets a cancel slip for anything not served. This cannot be undone.",
+      confirmLabel: "Cancel bill",
+      cancelLabel: "Keep bill",
+      danger: true,
+    });
+    if (!ok) return;
     const { error } = await supabase.rpc("cancel_order", { p_order_id: o.id });
-    if (error) setError(errorText(error));
-    else load();
+    if (error) toast(errorText(error), "error");
+    else {
+      toast(`Bill #${o.bill_no} cancelled`);
+      load();
+    }
   }
 
   return (
