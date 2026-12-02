@@ -1,0 +1,246 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { Trash2 } from "lucide-react";
+import { supabaseBrowser } from "@/lib/supabase/client";
+import { canManage, useStaff } from "@/lib/staff-context";
+import { errorText } from "@/lib/format";
+import type { DiningArea, DiningTable, Settings } from "@/lib/types";
+
+const TOGGLES: { key: keyof Settings; label: string; help: string }[] = [
+  { key: "show_images_pos", label: "Show item images (POS)", help: "Menu cards on the billing screen show the dish photo. Turn off for a compact list." },
+  { key: "show_images_qr", label: "Show item images (guest QR menu)", help: "Guests see dish photos when they scan the table QR." },
+  { key: "auto_print_bill", label: "Auto-print bill after settling", help: "The bill prints as soon as payment is taken." },
+  { key: "auto_send_kot", label: "Send KOT when settling", help: "Settling a bill also sends any new items to the kitchen." },
+];
+
+export default function SettingsPage() {
+  const supabase = supabaseBrowser();
+  const { restaurant, settings, role, updateSettings, reloadRestaurant } = useStaff();
+  const editable = canManage(role);
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState("");
+
+  const [info, setInfo] = useState({
+    name: restaurant.name,
+    address: restaurant.address ?? "",
+    phone: restaurant.phone ?? "",
+    gstin: restaurant.gstin ?? "",
+  });
+  const [billing, setBilling] = useState({
+    gst_rate: String(settings.gst_rate),
+    delivery_fee: String(settings.delivery_fee),
+    bill_footer: settings.bill_footer ?? "",
+  });
+
+  function ok(msg: string) {
+    setSaved(msg);
+    window.setTimeout(() => setSaved(""), 2500);
+  }
+
+  async function flip(key: keyof Settings) {
+    setError("");
+    try {
+      await updateSettings({ [key]: !settings[key] } as Partial<Settings>);
+    } catch (err) {
+      setError(errorText(err));
+    }
+  }
+
+  async function saveDetails(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+    const gst = Number(billing.gst_rate);
+    const fee = Number(billing.delivery_fee);
+    if (!info.name.trim()) return setError("Restaurant name is required.");
+    if (!Number.isFinite(gst) || gst < 0 || gst > 28) return setError("GST rate must be between 0 and 28.");
+    if (!Number.isFinite(fee) || fee < 0) return setError("Delivery charge must be 0 or more.");
+    const { error } = await supabase
+      .from("restaurants")
+      .update({
+        name: info.name.trim(),
+        address: info.address.trim() || null,
+        phone: info.phone.trim() || null,
+        gstin: info.gstin.trim() || null,
+      })
+      .eq("id", restaurant.id);
+    if (error) return setError(errorText(error));
+    try {
+      await updateSettings({ gst_rate: gst, delivery_fee: fee, bill_footer: billing.bill_footer.trim() || null });
+    } catch (err) {
+      return setError(errorText(err));
+    }
+    await reloadRestaurant();
+    ok("Details saved");
+  }
+
+  return (
+    <div className="p-4 md:p-6 flex flex-col gap-6 max-w-2xl">
+      <h1 className="font-display text-2xl font-bold">Settings</h1>
+      {!editable && <p className="text-sm text-muted -mt-4">Only the owner or a manager can change settings.</p>}
+      {error && <p role="alert" className="text-sm text-nonveg">{error}</p>}
+      {saved && <p role="status" className="text-sm text-ok">{saved}</p>}
+
+      <section className="bg-white border border-line rounded-2xl p-4 flex flex-col gap-1">
+        <h2 className="text-xs font-bold tracking-wider text-muted mb-1">MENU AND PRINTING</h2>
+        {TOGGLES.map((t) => {
+          const on = Boolean(settings[t.key]);
+          return (
+            <div key={t.key} className="flex items-center gap-4 py-3 border-b border-line last:border-0">
+              <div className="flex-1">
+                <div className="font-semibold">{t.label}</div>
+                <div className="text-sm text-muted">{t.help}</div>
+              </div>
+              <button
+                role="switch"
+                aria-checked={on}
+                aria-label={t.label}
+                disabled={!editable}
+                onClick={() => flip(t.key)}
+                className={`shrink-0 w-13 h-8 rounded-full p-1 flex disabled:opacity-60 ${on ? "bg-ok justify-end" : "bg-[#A8A39A] justify-start"}`}
+              >
+                <span className="size-6 rounded-full bg-white block" />
+              </button>
+            </div>
+          );
+        })}
+      </section>
+
+      <form onSubmit={saveDetails} className="bg-white border border-line rounded-2xl p-4 flex flex-col gap-3">
+        <h2 className="text-xs font-bold tracking-wider text-muted">RESTAURANT AND BILL</h2>
+        <Field label="Restaurant name" value={info.name} onChange={(v) => setInfo({ ...info, name: v })} disabled={!editable} />
+        <Field label="Address (printed on bill)" value={info.address} onChange={(v) => setInfo({ ...info, address: v })} disabled={!editable} />
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Phone" value={info.phone} onChange={(v) => setInfo({ ...info, phone: v })} disabled={!editable} />
+          <Field label="GSTIN" value={info.gstin} onChange={(v) => setInfo({ ...info, gstin: v })} disabled={!editable} />
+          <Field label="GST rate (%)" value={billing.gst_rate} onChange={(v) => setBilling({ ...billing, gst_rate: v })} disabled={!editable} />
+          <Field label="Delivery charge (₹)" value={billing.delivery_fee} onChange={(v) => setBilling({ ...billing, delivery_fee: v })} disabled={!editable} />
+        </div>
+        <Field label="Bill footer" value={billing.bill_footer} onChange={(v) => setBilling({ ...billing, bill_footer: v })} disabled={!editable} />
+        {editable && <button className="min-h-11 rounded-xl bg-brand text-white font-semibold">Save details</button>}
+      </form>
+
+      <TablesEditor editable={editable} onError={setError} />
+    </div>
+  );
+}
+
+function Field({ label, value, onChange, disabled }: { label: string; value: string; onChange: (v: string) => void; disabled?: boolean }) {
+  return (
+    <label className="flex flex-col gap-1 text-sm font-semibold">
+      {label}
+      <input
+        value={value}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.value)}
+        className="min-h-11 rounded-xl border border-line px-3 font-normal disabled:bg-sand"
+      />
+    </label>
+  );
+}
+
+function TablesEditor({ editable, onError }: { editable: boolean; onError: (m: string) => void }) {
+  const supabase = supabaseBrowser();
+  const { restaurant } = useStaff();
+  const [areas, setAreas] = useState<DiningArea[]>([]);
+  const [tables, setTables] = useState<DiningTable[]>([]);
+  const [areaName, setAreaName] = useState("");
+  const [table, setTable] = useState({ code: "", seats: "4", area_id: "" });
+
+  const load = useCallback(async () => {
+    const [a, t] = await Promise.all([
+      supabase.from("dining_areas").select("*").eq("restaurant_id", restaurant.id).order("sort"),
+      supabase.from("dining_tables").select("*").eq("restaurant_id", restaurant.id).order("sort"),
+    ]);
+    setAreas((a.data ?? []) as DiningArea[]);
+    setTables((t.data ?? []) as DiningTable[]);
+  }, [supabase, restaurant.id]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  async function addArea(e: React.FormEvent) {
+    e.preventDefault();
+    if (!areaName.trim()) return;
+    const { error } = await supabase.from("dining_areas").insert({ restaurant_id: restaurant.id, name: areaName.trim(), sort: areas.length + 1 });
+    if (error) return onError(errorText(error));
+    setAreaName("");
+    load();
+  }
+
+  async function addTable(e: React.FormEvent) {
+    e.preventDefault();
+    const seats = Number(table.seats);
+    if (!table.code.trim() || !Number.isInteger(seats) || seats < 1) return onError("Enter a table name and number of seats.");
+    const { error } = await supabase.from("dining_tables").insert({
+      restaurant_id: restaurant.id,
+      code: table.code.trim(),
+      seats,
+      area_id: table.area_id || null,
+      sort: tables.length + 1,
+    });
+    if (error) return onError(error.code === "23505" ? "A table with that name already exists." : errorText(error));
+    setTable({ ...table, code: "" });
+    load();
+  }
+
+  async function remove(kind: "dining_tables" | "dining_areas", id: string, name: string) {
+    if (!window.confirm(`Delete ${name}?`)) return;
+    const { error } = await supabase.from(kind).delete().eq("id", id);
+    if (error) onError(errorText(error));
+    load();
+  }
+
+  return (
+    <section className="bg-white border border-line rounded-2xl p-4 flex flex-col gap-3">
+      <h2 className="text-xs font-bold tracking-wider text-muted">TABLES</h2>
+      {[...areas, { id: "", name: "No area", sort: 999 }].map((a) => {
+        const list = tables.filter((t) => (t.area_id ?? "") === a.id);
+        if (!a.id && list.length === 0) return null;
+        return (
+          <div key={a.id || "none"} className="flex flex-col gap-2">
+            <div className="flex items-center justify-between">
+              <strong className="text-sm">{a.name}</strong>
+              {editable && a.id && (
+                <button aria-label={`Delete area ${a.name}`} onClick={() => remove("dining_areas", a.id, a.name)} className="p-2 text-muted">
+                  <Trash2 size={15} />
+                </button>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {list.map((t) => (
+                <span key={t.id} className="flex items-center gap-1 border border-line rounded-lg pl-3 text-sm">
+                  {t.code} · {t.seats}
+                  {editable && (
+                    <button aria-label={`Delete table ${t.code}`} onClick={() => remove("dining_tables", t.id, `table ${t.code}`)} className="size-9 grid place-items-center text-muted">
+                      <Trash2 size={14} />
+                    </button>
+                  )}
+                </span>
+              ))}
+              {list.length === 0 && <span className="text-sm text-muted">No tables</span>}
+            </div>
+          </div>
+        );
+      })}
+      {editable && (
+        <>
+          <form onSubmit={addTable} className="flex flex-wrap gap-2 pt-2 border-t border-line">
+            <input aria-label="Table name" placeholder="Table, e.g. T13" value={table.code} onChange={(e) => setTable({ ...table, code: e.target.value })} className="flex-1 min-w-24 min-h-11 rounded-xl border border-line px-3" />
+            <input aria-label="Seats" inputMode="numeric" value={table.seats} onChange={(e) => setTable({ ...table, seats: e.target.value.replace(/\D/g, "") })} className="w-16 min-h-11 rounded-xl border border-line px-3" />
+            <select aria-label="Area" value={table.area_id} onChange={(e) => setTable({ ...table, area_id: e.target.value })} className="min-h-11 rounded-xl border border-line px-2 bg-white">
+              <option value="">No area</option>
+              {areas.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+            </select>
+            <button className="min-h-11 px-4 rounded-xl border border-ink font-semibold">Add table</button>
+          </form>
+          <form onSubmit={addArea} className="flex gap-2">
+            <input aria-label="New area" placeholder="New area, e.g. Family hall" value={areaName} onChange={(e) => setAreaName(e.target.value)} className="flex-1 min-h-11 rounded-xl border border-line px-3" />
+            <button className="min-h-11 px-4 rounded-xl border border-ink font-semibold">Add area</button>
+          </form>
+        </>
+      )}
+    </section>
+  );
+}

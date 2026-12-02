@@ -1,0 +1,92 @@
+# Restaurant POS — Phase 1–2
+
+Billing for dine-in, takeaway and delivery: menu with photos, tables, open/held bills,
+KOT slips, settle with Cash / UPI / Card / Split, and 80 mm bill printing.
+Built with **Next.js 15 + Tailwind CSS 4 + Supabase**. Works on desktop, tablet and phone (installable as a PWA).
+
+## What's in this phase
+
+| Screen | Path | What it does |
+| --- | --- | --- |
+| Login / sign-up | `/login` | Email + password. The first account creates the restaurant and becomes the owner. |
+| POS billing | `/pos` | Order type tabs, category chips, search, menu cards (photo on/off from Settings), cart with per-item notes and an order note, **Hold**, **Send KOT**, **Settle**. |
+| Settle dialog | (on `/pos`) | Discount, GST, Cash (quick amounts + change), UPI, Card, Split. Totals are recalculated on the server. |
+| Tables | `/tables` | Free / occupied / bill-printed per table, live. Tap a free table to start an order, a busy one to open its bill. |
+| Open bills | `/held` | All open and held bills, live. Open, reprint or (owner/manager) cancel. |
+| Menu | `/menu` | Categories, dishes, price, veg/non-veg, photo upload, **available / sold-out switch**. |
+| Settings | `/settings` | Image toggles (POS and guest QR), auto-print bill, send KOT on settle, GST %, delivery charge, bill header/footer, tables and areas. |
+| Bill / KOT print | `/print/bill/[id]`, `/print/kot/[id]` | 80 mm thermal layout. Printed from a hidden frame so the cashier never leaves the POS. |
+
+Already in the database for the next phases: `kot_tickets` (kitchen display, realtime on),
+table `qr_token` (guest QR ordering), `feedback`, `payments.method = 'online'` (Razorpay), delivery fields.
+
+## Setup (about 15 minutes)
+
+1. **Create a Supabase project** at <https://supabase.com> (free plan is fine for testing).
+2. **Create the database**: Supabase dashboard → *SQL Editor* → paste all of
+   `supabase/migrations/0001_init.sql` → *Run*.
+3. **Environment**: copy `.env.example` to `.env.local` and fill in
+   *Project URL* and *anon public key* from *Project Settings → API*.
+4. **(Optional, for quick testing)** Supabase → *Authentication → Providers → Email* → turn off
+   "Confirm email", so new accounts can sign in straight away.
+5. Install and run (Node.js 20 or newer):
+
+   ```bash
+   npm install
+   npm run dev
+   ```
+
+   Open <http://localhost:3000>, create an account, enter the restaurant name.
+   Tick "Add a sample menu" to get 12 dishes and 12 tables to try with.
+
+## Going live (free to start)
+
+- Push this folder to GitHub, then import it in **Vercel** (or Cloudflare Pages).
+  Add the same two environment variables there.
+- Add your domain in Vercel.
+- When a real restaurant starts using it daily, move Supabase to the Pro plan
+  (free projects pause after a week with no activity).
+
+## Printing
+
+- Use an 80 mm thermal printer set as the computer's default printer.
+- Chrome shows a print dialog each time. To print silently on the counter PC,
+  start Chrome with `--kiosk-printing`.
+- Android tablet: install a thermal printer app such as RawBT and choose it in the print dialog.
+
+## How the money logic works
+
+- The app never writes orders directly. It calls two database functions:
+  - `save_order` — creates or updates a bill, re-reads prices from the menu, computes GST and
+    delivery charge, and (when asked) creates a KOT containing **only the new quantities**
+    since the last KOT.
+  - `settle_order` — applies the discount, recalculates the total, records payments and refuses
+    if the payment is less than the total.
+- Row-level security keeps every restaurant's data separate. Staff can only read their own
+  restaurant; menu and settings changes need the owner or manager role.
+
+## Known limits in this phase
+
+- Reducing an item after its KOT was sent does not send a "cancel" slip to the kitchen yet
+  (comes with the kitchen display in phase 3).
+- Staff invitations (adding cashier/waiter logins) come in a later phase; today the owner account
+  is used on every device.
+- Reports are not built yet.
+
+## Next phases (build order)
+
+3. KOT + kitchen display (realtime, Start → Ready → Served)
+4. Guest QR ordering + Razorpay payment (pay first, then bill prints and KOT goes to kitchen)
+5. Guest feedback and notes after serving (shown when the kitchen marks the order Served)
+6. Delivery orders and riders
+7. Reports (sales + feedback) and staff accounts
+
+---
+
+## മലയാളത്തിൽ — ചുരുക്കത്തിൽ
+
+1. supabase.com-ൽ ഒരു ഫ്രീ പ്രോജക്റ്റ് ഉണ്ടാക്കുക.
+2. SQL Editor-ൽ `supabase/migrations/0001_init.sql` മുഴുവനും പേസ്റ്റ് ചെയ്ത് Run ചെയ്യുക.
+3. `.env.example` എന്ന ഫയൽ `.env.local` എന്ന് കോപ്പി ചെയ്ത്, Supabase-ലെ URL-ഉം anon key-ഉം അതിൽ ചേർക്കുക.
+4. `npm install`, പിന്നെ `npm run dev`. ബ്രൗസറിൽ localhost:3000 തുറക്കുക.
+5. അക്കൗണ്ട് ഉണ്ടാക്കി റെസ്റ്റോറന്റിന്റെ പേര് കൊടുക്കുക. "sample menu" ടിക്ക് ചെയ്താൽ ടെസ്റ്റ് ചെയ്യാനുള്ള മെനുവും ടേബിളുകളും തനിയെ വരും.

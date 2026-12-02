@@ -1,0 +1,531 @@
+"use client";
+
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Minus, Plus, Search, StickyNote, Trash2 } from "lucide-react";
+import { supabaseBrowser } from "@/lib/supabase/client";
+import { useStaff } from "@/lib/staff-context";
+import { errorText, money } from "@/lib/format";
+import type { CartLine, Category, DiningArea, DiningTable, MenuItem, Order, OrderItem, OrderType } from "@/lib/types";
+import { ORDER_TYPE_LABEL } from "@/lib/types";
+import { MenuCard } from "@/components/pos/MenuCard";
+import { SettleDialog, type PaymentInput } from "@/components/pos/SettleDialog";
+import { usePrintQueue } from "@/components/PrintQueue";
+
+interface Customer {
+  name: string;
+  phone: string;
+  address: string;
+  guests: string;
+}
+const EMPTY_CUSTOMER: Customer = { name: "", phone: "", address: "", guests: "" };
+
+interface SettleState {
+  orderId: string;
+  title: string;
+  subtotal: number;
+  deliveryFee: number;
+}
+
+function newKey() {
+  return typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : String(Math.random());
+}
+
+function PosScreen() {
+  const supabase = supabaseBrowser();
+  const router = useRouter();
+  const params = useSearchParams();
+  const { restaurant, settings } = useStaff();
+  const { enqueue, frame } = usePrintQueue();
+
+  // Menu data
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [items, setItems] = useState<MenuItem[]>([]);
+  const [areas, setAreas] = useState<DiningArea[]>([]);
+  const [tables, setTables] = useState<DiningTable[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  // Current bill
+  const [orderId, setOrderId] = useState<string | null>(null);
+  const [billNo, setBillNo] = useState<number | null>(null);
+  const [orderType, setOrderType] = useState<OrderType>("dine_in");
+  const [tableId, setTableId] = useState<string>("");
+  const [customer, setCustomer] = useState<Customer>(EMPTY_CUSTOMER);
+  const [orderNote, setOrderNote] = useState("");
+  const [lines, setLines] = useState<CartLine[]>([]);
+  const [noteOpen, setNoteOpen] = useState<Record<string, boolean>>({});
+
+  // UI
+  const [cat, setCat] = useState<string>("all");
+  const [search, setSearch] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [toast, setToast] = useState("");
+  const [settle, setSettle] = useState<SettleState | null>(null);
+
+  // ---- Load menu, tables ----
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const [c, m, a, t] = await Promise.all([
+        supabase.from("categories").select("*").eq("restaurant_id", restaurant.id).order("sort"),
+        supabase.from("menu_items").select("*").eq("restaurant_id", restaurant.id).order("sort"),
+        supabase.from("dining_areas").select("*").eq("restaurant_id", restaurant.id).order("sort"),
+        supabase.from("dining_tables").select("*").eq("restaurant_id", restaurant.id).order("sort"),
+      ]);
+      if (!alive) return;
+      const firstError = c.error || m.error || a.error || t.error;
+      if (firstError) setError(errorText(firstError));
+      setCategories((c.data ?? []) as Category[]);
+      setItems(((m.data ?? []) as MenuItem[]).map((i) => ({ ...i, price: Number(i.price) })));
+      setAreas((a.data ?? []) as DiningArea[]);
+      setTables((t.data ?? []) as DiningTable[]);
+      setLoading(false);
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [supabase, restaurant.id]);
+
+  const resetBill = useCallback((keepType = true) => {
+    setOrderId(null);
+    setBillNo(null);
+    if (!keepType) setOrderType("dine_in");
+    setTableId("");
+    setCustomer(EMPTY_CUSTOMER);
+    setOrderNote("");
+    setLines([]);
+    setNoteOpen({});
+    setError("");
+  }, []);
+
+  // ---- Open an existing bill (?order=) or preset a table (?table=) ----
+  const paramOrder = params.get("order");
+  const paramTable = params.get("table");
+  useEffect(() => {
+    if (paramOrder) {
+      (async () => {
+        const { data: o, error: oErr } = await supabase.from("orders").select("*").eq("id", paramOrder).single();
+        const { data: its, error: iErr } = await supabase.from("order_items").select("*").eq("order_id", paramOrder);
+        if (oErr || iErr || !o) {
+          setError(errorText(oErr || iErr));
+          return;
+        }
+        const order = o as Order;
+        if (order.status === "settled" || order.status === "cancelled") {
+          setError(`Bill #${order.bill_no} is already ${order.status}.`);
+          return;
+        }
+        setOrderId(order.id);
+        setBillNo(order.bill_no);
+        setOrderType(order.order_type);
+        setTableId(order.table_id ?? "");
+        setCustomer({
+          name: order.customer_name ?? "",
+          phone: order.customer_phone ?? "",
+          address: order.delivery_address ?? "",
+          guests: order.guests ? String(order.guests) : "",
+        });
+        setOrderNote(order.order_note ?? "");
+        setLines(
+          ((its ?? []) as OrderItem[])
+            .filter((i) => i.menu_item_id)
+            .map((i) => ({ key: newKey(), menuItemId: i.menu_item_id!, name: i.name, price: Number(i.unit_price), qty: i.qty, note: i.note })),
+        );
+      })();
+    } else if (paramTable) {
+      resetBill();
+      setOrderType("dine_in");
+      setTableId(paramTable);
+    }
+  }, [paramOrder, paramTable, supabase, resetBill]);
+
+  // ---- Derived ----
+  const catName = useMemo(() => Object.fromEntries(categories.map((c) => [c.id, c.name])), [categories]);
+  const visibleItems = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return items.filter(
+      (i) =>
+        i.is_available &&
+        (cat === "all" || i.category_id === cat) &&
+        (!q || i.name.toLowerCase().includes(q)),
+    );
+  }, [items, cat, search]);
+  const qtyByItem = useMemo(() => {
+    const m: Record<string, number> = {};
+    lines.forEach((l) => (m[l.menuItemId] = (m[l.menuItemId] ?? 0) + l.qty));
+    return m;
+  }, [lines]);
+
+  const subtotal = lines.reduce((s, l) => s + l.price * l.qty, 0);
+  const tax = Math.round(subtotal * settings.gst_rate) / 100;
+  const deliveryFee = orderType === "delivery" ? settings.delivery_fee : 0;
+  const total = subtotal + tax + deliveryFee;
+  const itemCount = lines.reduce((s, l) => s + l.qty, 0);
+  const table = tables.find((t) => t.id === tableId);
+
+  // ---- Cart actions ----
+  function addItem(item: MenuItem) {
+    setLines((ls) => {
+      const i = ls.findIndex((l) => l.menuItemId === item.id && l.note === "");
+      if (i >= 0) return ls.map((l, j) => (j === i ? { ...l, qty: l.qty + 1 } : l));
+      return [...ls, { key: newKey(), menuItemId: item.id, name: item.name, price: item.price, qty: 1, note: "" }];
+    });
+  }
+  function changeQty(key: string, delta: number) {
+    setLines((ls) => ls.map((l) => (l.key === key ? { ...l, qty: l.qty + delta } : l)).filter((l) => l.qty > 0));
+  }
+  function setLineNote(key: string, note: string) {
+    setLines((ls) => ls.map((l) => (l.key === key ? { ...l, note } : l)));
+  }
+
+  function flash(msg: string) {
+    setToast(msg);
+    window.setTimeout(() => setToast(""), 3500);
+  }
+
+  function validate(): string | null {
+    if (lines.length === 0) return "Add at least one item.";
+    if (orderType === "dine_in" && !tableId) return "Choose a table for dine-in.";
+    if (orderType === "delivery" && (!customer.phone.trim() || !customer.address.trim()))
+      return "Enter the customer's phone and address for delivery.";
+    return null;
+  }
+
+  async function save(status: "open" | "held", sendKot: boolean) {
+    const { data, error } = await supabase.rpc("save_order", {
+      p_restaurant: restaurant.id,
+      p_order_id: orderId,
+      p_order_type: orderType,
+      p_table_id: orderType === "dine_in" ? tableId : null,
+      p_customer: customer,
+      p_note: orderNote,
+      p_items: lines.map((l) => ({ menu_item_id: l.menuItemId, qty: l.qty, note: l.note.trim() })),
+      p_status: status,
+      p_send_kot: sendKot,
+    });
+    if (error) throw error;
+    const r = data as { order_id: string; bill_no: number; token_no: number; kot_id: string | null };
+    setOrderId(r.order_id);
+    setBillNo(r.bill_no);
+    if (r.kot_id) enqueue(`/print/kot/${r.kot_id}?auto=1`);
+    return r;
+  }
+
+  function billTitle(no: number) {
+    if (orderType === "dine_in" && table) return `Table ${table.code} · #${no}`;
+    return `Bill #${no}`;
+  }
+
+  async function run(action: "hold" | "kot" | "settle") {
+    const problem = validate();
+    if (problem) {
+      setError(problem);
+      return;
+    }
+    setError("");
+    setBusy(true);
+    try {
+      if (action === "hold") {
+        const r = await save("held", false);
+        flash(`${billTitle(r.bill_no)} held`);
+        resetBill();
+        router.replace("/pos");
+      } else if (action === "kot") {
+        const r = await save("open", true);
+        flash(r.kot_id ? `KOT sent · ${billTitle(r.bill_no)}` : "Nothing new to send to the kitchen");
+        resetBill();
+        router.replace("/pos");
+      } else {
+        const r = await save("open", settings.auto_send_kot);
+        const { data: o, error } = await supabase.from("orders").select("subtotal, delivery_fee").eq("id", r.order_id).single();
+        if (error) throw error;
+        setSettle({
+          orderId: r.order_id,
+          title: billTitle(r.bill_no),
+          subtotal: Number(o.subtotal),
+          deliveryFee: Number(o.delivery_fee),
+        });
+      }
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function confirmSettle(payments: PaymentInput[], discount: number) {
+    if (!settle) return;
+    const { error } = await supabase.rpc("settle_order", {
+      p_order_id: settle.orderId,
+      p_payments: payments,
+      p_discount: discount,
+    });
+    if (error) throw new Error(errorText(error));
+    if (settings.auto_print_bill) enqueue(`/print/bill/${settle.orderId}?auto=1`);
+    flash(`${settle.title} settled`);
+    setSettle(null);
+    resetBill();
+    router.replace("/pos");
+  }
+
+  const typeTabs: OrderType[] = ["dine_in", "takeaway", "delivery"];
+
+  return (
+    <div className="flex flex-wrap min-h-screen">
+      {/* ---------- Menu ---------- */}
+      <main className="flex-[999_1_520px] min-w-0 p-4 md:p-6 flex flex-col gap-4">
+        <div className="flex flex-wrap items-center gap-3 justify-between">
+          <div role="tablist" aria-label="Order type" className="flex bg-white border border-line rounded-xl p-1 gap-1">
+            {typeTabs.map((t) => (
+              <button
+                key={t}
+                role="tab"
+                aria-selected={orderType === t}
+                onClick={() => setOrderType(t)}
+                className={`px-4 min-h-10 rounded-lg text-sm font-semibold ${orderType === t ? "bg-ink text-white" : "text-ink-2"}`}
+              >
+                {ORDER_TYPE_LABEL[t]}
+              </button>
+            ))}
+          </div>
+          <label className="flex-[1_1_220px] max-w-sm flex items-center gap-2 bg-white border border-line rounded-xl px-3 min-h-11">
+            <Search size={18} className="text-muted" aria-hidden />
+            <span className="sr-only">Search menu</span>
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search item"
+              className="flex-1 min-w-0 bg-transparent outline-none text-sm"
+            />
+          </label>
+        </div>
+
+        <div className="flex gap-2 overflow-x-auto pb-1">
+          {[{ id: "all", name: "All" }, ...categories].map((c) => (
+            <button
+              key={c.id}
+              onClick={() => setCat(c.id)}
+              className={`whitespace-nowrap px-4 min-h-10 rounded-full text-sm font-medium border ${
+                cat === c.id ? "bg-brand text-white border-brand" : "bg-white border-line text-ink-2"
+              }`}
+            >
+              {c.name}
+            </button>
+          ))}
+        </div>
+
+        {loading ? (
+          <p className="text-muted">Loading menu…</p>
+        ) : visibleItems.length === 0 ? (
+          <p className="text-muted py-10 text-center">No available items here. Add dishes in Menu.</p>
+        ) : (
+          <div className="grid gap-3 grid-cols-[repeat(auto-fill,minmax(150px,1fr))]">
+            {visibleItems.map((item) => (
+              <MenuCard
+                key={item.id}
+                item={item}
+                qty={qtyByItem[item.id] ?? 0}
+                showImage={settings.show_images_pos}
+                categoryName={item.category_id ? catName[item.category_id] ?? "" : ""}
+                onAdd={() => addItem(item)}
+              />
+            ))}
+          </div>
+        )}
+      </main>
+
+      {/* ---------- Bill ---------- */}
+      <aside id="bill" aria-label="Current bill" className="flex-[1_1_340px] max-w-full bg-white border-l border-line p-4 md:p-5 flex flex-col gap-3 md:sticky md:top-0 md:h-screen md:overflow-auto">
+        <div className="flex items-baseline justify-between">
+          <h2 className="font-display text-xl font-bold">{billNo ? `Bill #${billNo}` : "New bill"}</h2>
+          <button onClick={() => { resetBill(); router.replace("/pos"); }} className="text-sm text-muted underline">
+            Clear
+          </button>
+        </div>
+
+        <div className="bg-brand-soft border border-brand-line rounded-xl p-3 flex flex-col gap-2 text-sm">
+          {orderType === "dine_in" && (
+            <div className="flex gap-2">
+              <label className="flex-1 flex flex-col gap-1 font-semibold">
+                Table
+                <select
+                  value={tableId}
+                  onChange={(e) => setTableId(e.target.value)}
+                  className="min-h-10 rounded-lg border border-line bg-white px-2 font-normal"
+                >
+                  <option value="">Choose…</option>
+                  {areas.map((a) => (
+                    <optgroup key={a.id} label={a.name}>
+                      {tables.filter((t) => t.area_id === a.id).map((t) => (
+                        <option key={t.id} value={t.id}>{t.code} ({t.seats})</option>
+                      ))}
+                    </optgroup>
+                  ))}
+                  {tables.filter((t) => !t.area_id).map((t) => (
+                    <option key={t.id} value={t.id}>{t.code} ({t.seats})</option>
+                  ))}
+                </select>
+              </label>
+              <label className="w-20 flex flex-col gap-1 font-semibold">
+                Guests
+                <input
+                  inputMode="numeric"
+                  value={customer.guests}
+                  onChange={(e) => setCustomer({ ...customer, guests: e.target.value.replace(/\D/g, "") })}
+                  className="min-h-10 rounded-lg border border-line bg-white px-2 font-normal"
+                />
+              </label>
+            </div>
+          )}
+          {orderType !== "dine_in" && (
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                aria-label="Customer name"
+                placeholder="Customer name"
+                value={customer.name}
+                onChange={(e) => setCustomer({ ...customer, name: e.target.value })}
+                className="min-h-10 rounded-lg border border-line bg-white px-2"
+              />
+              <input
+                aria-label="Phone"
+                placeholder="Phone"
+                inputMode="tel"
+                value={customer.phone}
+                onChange={(e) => setCustomer({ ...customer, phone: e.target.value })}
+                className="min-h-10 rounded-lg border border-line bg-white px-2"
+              />
+              {orderType === "delivery" && (
+                <textarea
+                  aria-label="Delivery address"
+                  placeholder="House, street, landmark"
+                  rows={2}
+                  value={customer.address}
+                  onChange={(e) => setCustomer({ ...customer, address: e.target.value })}
+                  className="col-span-2 rounded-lg border border-line bg-white p-2 resize-none"
+                />
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className="flex-1 flex flex-col gap-2 min-h-24">
+          {lines.length === 0 && <p className="text-sm text-muted text-center py-8">Tap a menu item to add it</p>}
+          {lines.map((l) => (
+            <div key={l.key} className="flex flex-col gap-1.5 pb-2 border-b border-dashed border-line">
+              <div className="flex items-center gap-2">
+                <div className="flex-1 min-w-0">
+                  <div className="text-sm font-semibold truncate">{l.name}</div>
+                  <div className="text-xs text-muted">{money(l.price)} each</div>
+                </div>
+                <div className="flex items-center border border-line rounded-lg">
+                  <button aria-label={`Decrease ${l.name}`} onClick={() => changeQty(l.key, -1)} className="size-9 grid place-items-center">
+                    {l.qty === 1 ? <Trash2 size={15} /> : <Minus size={15} />}
+                  </button>
+                  <span className="min-w-6 text-center font-semibold text-sm">{l.qty}</span>
+                  <button aria-label={`Increase ${l.name}`} onClick={() => changeQty(l.key, 1)} className="size-9 grid place-items-center">
+                    <Plus size={15} />
+                  </button>
+                </div>
+                <div className="w-16 text-right text-sm font-semibold">{money(l.price * l.qty)}</div>
+              </div>
+              {noteOpen[l.key] || l.note ? (
+                <input
+                  aria-label={`Note for ${l.name}`}
+                  autoFocus={noteOpen[l.key] && !l.note}
+                  value={l.note}
+                  onChange={(e) => setLineNote(l.key, e.target.value)}
+                  placeholder="Less spicy, no onion…"
+                  className="min-h-9 rounded-lg border border-brand-line bg-brand-soft px-2 text-sm"
+                />
+              ) : (
+                <button
+                  onClick={() => setNoteOpen({ ...noteOpen, [l.key]: true })}
+                  className="self-start flex items-center gap-1 text-xs text-brand font-semibold"
+                >
+                  <StickyNote size={13} aria-hidden /> Add note
+                </button>
+              )}
+            </div>
+          ))}
+          {lines.length > 0 && (
+            <input
+              aria-label="Note for the whole order"
+              value={orderNote}
+              onChange={(e) => setOrderNote(e.target.value)}
+              placeholder="Note for the whole order (optional)"
+              className="min-h-9 rounded-lg border border-line px-2 text-sm"
+            />
+          )}
+        </div>
+
+        <div className="flex flex-col gap-1 text-sm">
+          <div className="flex justify-between"><span>Subtotal</span><span>{money(subtotal)}</span></div>
+          <div className="flex justify-between text-muted"><span>GST ({settings.gst_rate}%)</span><span>{money(tax)}</span></div>
+          {deliveryFee > 0 && (
+            <div className="flex justify-between text-muted"><span>Delivery charge</span><span>{money(deliveryFee)}</span></div>
+          )}
+          <div className="flex justify-between font-display text-2xl font-bold pt-1 border-t border-line">
+            <span>Total</span><span>{money(total)}</span>
+          </div>
+        </div>
+
+        {error && <p role="alert" className="text-sm text-nonveg">{error}</p>}
+
+        <div className="grid grid-cols-2 gap-2">
+          <button disabled={busy} onClick={() => run("hold")} className="min-h-12 rounded-xl border border-ink font-semibold text-sm disabled:opacity-50">
+            Hold bill
+          </button>
+          <button disabled={busy} onClick={() => run("kot")} className="min-h-12 rounded-xl border border-ink font-semibold text-sm disabled:opacity-50">
+            Send KOT
+          </button>
+          <button
+            disabled={busy}
+            onClick={() => run("settle")}
+            className="col-span-2 min-h-13 rounded-xl bg-brand text-white font-bold disabled:opacity-50"
+          >
+            {busy ? "Saving…" : `Settle ${money(total)}`}
+          </button>
+        </div>
+      </aside>
+
+      {/* Mobile shortcut to the bill */}
+      {itemCount > 0 && (
+        <a
+          href="#bill"
+          className="md:hidden no-print fixed bottom-3 left-3 right-3 z-30 bg-brand text-white rounded-2xl px-4 py-3 flex justify-between font-semibold shadow-lg"
+        >
+          <span>{itemCount} items · {money(total)}</span>
+          <span>View bill</span>
+        </a>
+      )}
+
+      {toast && (
+        <div role="status" className="fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-ink text-white rounded-xl px-4 py-3 text-sm shadow-lg">
+          {toast}
+        </div>
+      )}
+
+      {settle && (
+        <SettleDialog
+          title={settle.title}
+          subtotal={settle.subtotal}
+          deliveryFee={settle.deliveryFee}
+          gstRate={settings.gst_rate}
+          onClose={() => setSettle(null)}
+          onConfirm={confirmSettle}
+        />
+      )}
+
+      {frame}
+    </div>
+  );
+}
+
+export default function PosPage() {
+  return (
+    <Suspense fallback={<p className="p-6 text-muted">Loading…</p>}>
+      <PosScreen />
+    </Suspense>
+  );
+}

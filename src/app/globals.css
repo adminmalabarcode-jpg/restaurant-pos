@@ -1,0 +1,41 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-display: var(--font-grotesk), var(--font-inter), system-ui, sans-serif;
+}
+
+@theme {
+  --color-brand: #c2410c;
+  --color-brand-dark: #9a3412;
+  --color-brand-soft: #fff4ec;
+  --color-brand-line: #fbd5ba;
+  --color-ink: #1c1b19;
+  --color-ink-2: #3d3a35;
+  --color-muted: #5e5a52;
+  --color-sand: #f4f2ee;
+  --color-line: #e2ded6;
+  --color-ok: #15803d;
+  --color-veg: #15803d;
+  --color-nonveg: #b91c1c;
+}
+
+html,
+body {
+  background: var(--color-sand);
+  color: var(--color-ink);
+}
+
+button {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: not-allowed;
+}
+
+/* Hide app chrome when printing a bill or KOT */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}

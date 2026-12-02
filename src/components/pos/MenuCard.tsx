@@ -1,0 +1,63 @@
+"use client";
+
+import type { MenuItem } from "@/lib/types";
+import { money } from "@/lib/format";
+
+const TINTS = ["#FBE3CF", "#F6E7C1", "#F9D9B8", "#EFE3D0", "#E1EDDF", "#F3DCD4"];
+
+export function VegMark({ veg }: { veg: boolean }) {
+  return (
+    <span
+      aria-label={veg ? "Veg" : "Non-veg"}
+      title={veg ? "Veg" : "Non-veg"}
+      className={`inline-grid place-items-center size-3.5 border-[1.5px] rounded-[3px] shrink-0 ${veg ? "border-veg" : "border-nonveg"}`}
+    >
+      <span className={`size-1.5 rounded-full ${veg ? "bg-veg" : "bg-nonveg"}`} />
+    </span>
+  );
+}
+
+export function MenuCard({
+  item,
+  qty,
+  showImage,
+  categoryName,
+  onAdd,
+}: {
+  item: MenuItem;
+  qty: number;
+  showImage: boolean;
+  categoryName: string;
+  onAdd: () => void;
+}) {
+  const tint = TINTS[item.name.length % TINTS.length];
+  return (
+    <button
+      type="button"
+      onClick={onAdd}
+      className="text-left bg-white border border-line rounded-2xl p-2.5 flex flex-col gap-2 min-h-28 hover:border-brand focus-visible:outline-2 focus-visible:outline-brand"
+    >
+      {showImage && (
+        <span className="block h-24 w-full rounded-xl overflow-hidden" style={{ background: tint }}>
+          {item.image_url ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={item.image_url} alt="" loading="lazy" className="h-full w-full object-cover" />
+          ) : (
+            <span className="h-full w-full grid place-items-center font-display text-2xl font-bold text-[#6B4A33]">
+              {item.name.slice(0, 2).toUpperCase()}
+            </span>
+          )}
+        </span>
+      )}
+      <span className="flex items-center gap-1.5 text-xs text-muted">
+        <VegMark veg={item.is_veg} />
+        {categoryName}
+      </span>
+      <span className="text-[15px] font-semibold leading-tight">{item.name}</span>
+      <span className="mt-auto flex items-center justify-between w-full">
+        <span className="font-display font-semibold">{money(item.price)}</span>
+        {qty > 0 && <span className="bg-brand text-white rounded-full text-xs font-bold px-2.5 py-0.5">×{qty}</span>}
+      </span>
+    </button>
+  );
+}

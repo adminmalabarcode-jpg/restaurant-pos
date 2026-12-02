@@ -1,0 +1,11 @@
+{
+  "name": "Restaurant POS",
+  "short_name": "POS",
+  "start_url": "/pos",
+  "display": "standalone",
+  "background_color": "#f4f2ee",
+  "theme_color": "#1c1b19",
+  "icons": [
+    { "src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

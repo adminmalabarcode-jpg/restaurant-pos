@@ -1,0 +1,230 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { ClipboardList, LayoutGrid, LogOut, ReceiptText, Settings as SettingsIcon, UtensilsCrossed } from "lucide-react";
+import { supabaseBrowser } from "@/lib/supabase/client";
+import { StaffContext, type StaffContextValue } from "@/lib/staff-context";
+import type { Restaurant, Settings, StaffRole } from "@/lib/types";
+import { errorText } from "@/lib/format";
+
+type LoadState =
+  | { kind: "loading" }
+  | { kind: "error"; message: string }
+  | { kind: "onboarding"; userId: string; email: string }
+  | { kind: "ready"; userId: string; email: string; role: StaffRole; restaurant: Restaurant; settings: Settings };
+
+export default function StaffLayout({ children }: { children: React.ReactNode }) {
+  const supabase = supabaseBrowser();
+  const router = useRouter();
+  const pathname = usePathname();
+  const [state, setState] = useState<LoadState>({ kind: "loading" });
+  const [openBills, setOpenBills] = useState(0);
+
+  const load = useCallback(async () => {
+    try {
+      const { data: auth } = await supabase.auth.getUser();
+      const user = auth.user;
+      if (!user) {
+        router.replace("/login");
+        return;
+      }
+      const { data: member, error } = await supabase
+        .from("staff_members")
+        .select("role, restaurant:restaurants(id, name, address, phone, gstin)")
+        .eq("user_id", user.id)
+        .limit(1)
+        .maybeSingle();
+      if (error) throw error;
+      if (!member) {
+        setState({ kind: "onboarding", userId: user.id, email: user.email ?? "" });
+        return;
+      }
+      const restaurant = member.restaurant as unknown as Restaurant;
+      const { data: settings, error: sErr } = await supabase
+        .from("restaurant_settings")
+        .select("*")
+        .eq("restaurant_id", restaurant.id)
+        .single();
+      if (sErr) throw sErr;
+      setState({
+        kind: "ready",
+        userId: user.id,
+        email: user.email ?? "",
+        role: member.role as StaffRole,
+        restaurant,
+        settings: { ...settings, gst_rate: Number(settings.gst_rate), delivery_fee: Number(settings.delivery_fee) } as Settings,
+      });
+    } catch (err) {
+      setState({ kind: "error", message: errorText(err) });
+    }
+  }, [supabase, router]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  // Count of open + held bills for the nav badge.
+  const restaurantId = state.kind === "ready" ? state.restaurant.id : null;
+  useEffect(() => {
+    if (!restaurantId) return;
+    let alive = true;
+    const refresh = async () => {
+      const { count } = await supabase
+        .from("orders")
+        .select("id", { count: "exact", head: true })
+        .eq("restaurant_id", restaurantId)
+        .in("status", ["open", "held"]);
+      if (alive) setOpenBills(count ?? 0);
+    };
+    refresh();
+    const channel = supabase
+      .channel("orders-badge")
+      .on("postgres_changes", { event: "*", schema: "public", table: "orders", filter: `restaurant_id=eq.${restaurantId}` }, refresh)
+      .subscribe();
+    return () => {
+      alive = false;
+      supabase.removeChannel(channel);
+    };
+  }, [restaurantId, pathname, supabase]);
+
+  const ctx = useMemo<StaffContextValue | null>(() => {
+    if (state.kind !== "ready") return null;
+    return {
+      userId: state.userId,
+      email: state.email,
+      role: state.role,
+      restaurant: state.restaurant,
+      settings: state.settings,
+      reloadRestaurant: load,
+      updateSettings: async (patch) => {
+        const { error } = await supabase
+          .from("restaurant_settings")
+          .update(patch)
+          .eq("restaurant_id", state.restaurant.id);
+        if (error) throw error;
+        setState((s) => (s.kind === "ready" ? { ...s, settings: { ...s.settings, ...patch } } : s));
+      },
+    };
+  }, [state, supabase, load]);
+
+  async function signOut() {
+    await supabase.auth.signOut();
+    router.replace("/login");
+    router.refresh();
+  }
+
+  if (state.kind === "loading") {
+    return <div className="min-h-screen grid place-items-center text-muted">Loading…</div>;
+  }
+  if (state.kind === "error") {
+    return (
+      <div className="min-h-screen grid place-items-center p-6 text-center">
+        <div className="flex flex-col gap-3 items-center">
+          <p className="text-nonveg">{state.message}</p>
+          <button onClick={load} className="min-h-11 px-4 rounded-xl border border-ink font-semibold">Try again</button>
+        </div>
+      </div>
+    );
+  }
+  if (state.kind === "onboarding") {
+    return <Onboarding email={state.email} onDone={load} onSignOut={signOut} />;
+  }
+
+  const nav = [
+    { href: "/pos", label: "New order", icon: ReceiptText },
+    { href: "/tables", label: "Tables", icon: LayoutGrid },
+    { href: "/held", label: "Open bills", icon: ClipboardList, badge: openBills },
+    { href: "/menu", label: "Menu", icon: UtensilsCrossed },
+    { href: "/settings", label: "Settings", icon: SettingsIcon },
+  ];
+
+  return (
+    <StaffContext.Provider value={ctx}>
+      <div className="min-h-screen flex flex-col md:flex-row">
+        <nav aria-label="Main" className="no-print bg-ink text-sand md:w-52 md:min-h-screen flex md:flex-col gap-1 p-2 md:p-3 overflow-x-auto shrink-0">
+          <div className="hidden md:block font-display font-bold text-lg text-orange-300 px-2 pt-1 pb-4 truncate">
+            {state.restaurant.name}
+          </div>
+          {nav.map(({ href, label, icon: Icon, badge }) => {
+            const active = pathname === href || (href !== "/pos" && pathname.startsWith(href));
+            return (
+              <Link
+                key={href}
+                href={href}
+                className={`flex items-center gap-2 px-3 min-h-11 rounded-xl text-sm whitespace-nowrap ${
+                  active ? "bg-brand text-white font-semibold" : "hover:bg-white/10"
+                }`}
+              >
+                <Icon size={18} aria-hidden />
+                {label}
+                {badge ? (
+                  <span className="ml-auto bg-orange-300 text-ink rounded-full px-2 text-xs font-bold">{badge}</span>
+                ) : null}
+              </Link>
+            );
+          })}
+          <button
+            onClick={signOut}
+            className="md:mt-auto flex items-center gap-2 px-3 min-h-11 rounded-xl text-sm whitespace-nowrap hover:bg-white/10"
+          >
+            <LogOut size={18} aria-hidden />
+            Sign out
+          </button>
+        </nav>
+        <div className="flex-1 min-w-0">{children}</div>
+      </div>
+    </StaffContext.Provider>
+  );
+}
+
+function Onboarding({ email, onDone, onSignOut }: { email: string; onDone: () => void; onSignOut: () => void }) {
+  const [name, setName] = useState("");
+  const [sample, setSample] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function create(e: React.FormEvent) {
+    e.preventDefault();
+    if (!name.trim()) {
+      setError("Enter your restaurant's name.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    const { error } = await supabaseBrowser().rpc("create_restaurant", { p_name: name.trim(), p_with_sample: sample });
+    setBusy(false);
+    if (error) setError(errorText(error));
+    else onDone();
+  }
+
+  return (
+    <main className="min-h-screen grid place-items-center p-6">
+      <form onSubmit={create} className="w-full max-w-md bg-white border border-line rounded-2xl p-6 flex flex-col gap-4">
+        <div>
+          <h1 className="font-display text-2xl font-bold">Set up your restaurant</h1>
+          <p className="text-sm text-muted">Signed in as {email}. You will be the owner.</p>
+        </div>
+        <label className="flex flex-col gap-1 text-sm font-semibold">
+          Restaurant name
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            className="min-h-11 border border-line rounded-xl px-3 font-normal text-base"
+            placeholder="Hotel Malabar"
+          />
+        </label>
+        <label className="flex items-center gap-3 text-sm">
+          <input type="checkbox" checked={sample} onChange={(e) => setSample(e.target.checked)} className="size-5 accent-brand" />
+          Add a sample menu and 12 tables (you can edit or delete them later)
+        </label>
+        {error && <p role="alert" className="text-sm text-nonveg">{error}</p>}
+        <button disabled={busy} className="min-h-12 rounded-xl bg-brand text-white font-bold disabled:opacity-60">
+          {busy ? "Creating…" : "Create restaurant"}
+        </button>
+        <button type="button" onClick={onSignOut} className="text-sm text-muted underline">Sign out</button>
+      </form>
+    </main>
+  );
+}
