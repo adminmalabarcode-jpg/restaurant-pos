@@ -28,12 +28,14 @@ interface Draft {
   reorder: string;
   cost: string;
   barcode: string;
+  wholesale: string;
+  contractor: string;
 }
 
 const EMPTY: Draft = {
   name: "", description: "", price: "", category_id: "", is_veg: true, is_available: true, image_url: null,
   unit: "nos", allow_decimal: false, tax_rate: "", hsn: "",
-  track_stock: false, opening: "", reorder: "", cost: "", barcode: "",
+  track_stock: false, opening: "", reorder: "", cost: "", barcode: "", wholesale: "", contractor: "",
 };
 const GST_SLABS = ["0", "5", "12", "18", "28"];
 
@@ -135,6 +137,8 @@ export default function MenuPage() {
         reorder_level: draft.reorder === "" ? null : Number(draft.reorder),
         cost_price: draft.cost === "" ? null : Number(draft.cost),
         barcode: draft.barcode.trim() || null,
+        wholesale_price: draft.wholesale === "" ? null : Number(draft.wholesale),
+        contractor_price: draft.contractor === "" ? null : Number(draft.contractor),
       };
       const { data: saved, error } = draft.id
         ? await supabase.from("menu_items").update(row).eq("id", draft.id).select("id").single()
@@ -271,6 +275,8 @@ export default function MenuPage() {
                             reorder: i.reorder_level === null || i.reorder_level === undefined ? "" : String(Number(i.reorder_level)),
                             cost: i.cost_price === null || i.cost_price === undefined ? "" : String(Number(i.cost_price)),
                             barcode: i.barcode ?? "",
+                            wholesale: i.wholesale_price === null || i.wholesale_price === undefined ? "" : String(Number(i.wholesale_price)),
+                            contractor: i.contractor_price === null || i.contractor_price === undefined ? "" : String(Number(i.contractor_price)),
                           });
                           setFile(null);
                         }}
@@ -348,6 +354,18 @@ export default function MenuPage() {
                 <input value={draft.hsn} onChange={(e) => setDraft({ ...draft, hsn: e.target.value.replace(/[^0-9]/g, "").slice(0, 8) })} inputMode="numeric" className="min-h-11 rounded-xl border border-line px-3 font-normal" />
               </label>
             </div>
+            {!isRestaurant && (
+              <div className="grid grid-cols-2 gap-3">
+                <label className="flex flex-col gap-1 text-sm font-semibold">
+                  Wholesale price (₹)
+                  <input inputMode="decimal" value={draft.wholesale} placeholder="Same as price" onChange={(e) => setDraft({ ...draft, wholesale: e.target.value.replace(/[^0-9.]/g, "") })} className="min-h-11 rounded-xl border border-line px-3 font-normal" />
+                </label>
+                <label className="flex flex-col gap-1 text-sm font-semibold">
+                  Contractor price (₹)
+                  <input inputMode="decimal" value={draft.contractor} placeholder="Same as price" onChange={(e) => setDraft({ ...draft, contractor: e.target.value.replace(/[^0-9.]/g, "") })} className="min-h-11 rounded-xl border border-line px-3 font-normal" />
+                </label>
+              </div>
+            )}
             <section className="rounded-2xl bg-sand p-3 flex flex-col gap-3">
               <label className="flex items-center gap-3 text-sm font-semibold">
                 <input type="checkbox" checked={draft.track_stock} onChange={(e) => setDraft({ ...draft, track_stock: e.target.checked })} className="size-5 accent-brand" />

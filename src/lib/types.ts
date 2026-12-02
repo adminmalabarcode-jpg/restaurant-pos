@@ -37,6 +37,8 @@ export interface Modules {
   delivery: boolean;
   stock: boolean;
   khata: boolean;
+  quotes: boolean;
+  returns: boolean;
 }
 
 export interface Customer {
@@ -94,7 +96,11 @@ export interface MenuItem {
   reorder_level: number | null;
   cost_price: number | null;
   barcode: string | null;
+  wholesale_price: number | null;
+  contractor_price: number | null;
 }
+
+export type PriceLevel = "retail" | "wholesale" | "contractor";
 
 export interface DiningArea {
   id: string;
@@ -125,6 +131,7 @@ export interface Order {
   delivery_address: string | null;
   customer_id: string | null;
   customer_gstin: string | null;
+  price_level?: string;
   order_note: string | null;
   subtotal: number;
   tax: number;

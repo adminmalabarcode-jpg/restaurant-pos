@@ -128,6 +128,7 @@ export default function ReportsPage() {
             <Stat label="Discounts given" value={money(t.discount)} />
             <Stat label="Delivery charges" value={money(t.delivery_fee)} />
             <Stat label="Cancelled bills" value={`${report.cancelled.bills} · ${money(report.cancelled.total)}`} />
+            {Number(report.returns?.count) > 0 && <Stat label="Returns (credit notes)" value={`${report.returns!.count} · ${money(Number(report.returns!.total))}`} />}
           </div>
 
           <div className="grid md:grid-cols-2 gap-3">

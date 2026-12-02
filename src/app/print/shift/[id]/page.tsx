@@ -51,6 +51,7 @@ function ShiftPrint() {
           <Line l="Opening cash" r={n2(s.opening_cash)} />
           <Line l="+ Cash sales" r={n2(s.cash_sales)} />
           {Number(s.khata_cash) > 0 && <Line l="+ Khata cash" r={n2(Number(s.khata_cash))} />}
+          {Number(s.cash_refunds) > 0 && <Line l="- Cash refunds" r={n2(Number(s.cash_refunds))} />}
           <Line l="+ Cash in" r={n2(s.cash_in)} />
           <Line l="- Cash out" r={n2(s.cash_out)} />
           <div className="flex justify-between font-bold"><span>Expected cash</span><span>{n2(s.expected_cash)}</span></div>

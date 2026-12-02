@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { BarChart3, BookOpen, ChevronRight, Package, Settings, Truck, UserCog, Users, UtensilsCrossed, Wallet } from "lucide-react";
+import { BarChart3, BookOpen, ChevronRight, FileText, RotateCcw, Package, Settings, Truck, UserCog, Users, UtensilsCrossed, Wallet } from "lucide-react";
 import { termsOf } from "@/lib/business";
 import { useStaff } from "@/lib/staff-context";
 
@@ -13,6 +13,15 @@ export default function MorePage() {
     ...(can("shift") ? [{ href: "/shift", label: "Cash shift", help: "Open, cash in/out, close and count", icon: Wallet }] : []),
     ...(can("reports") && restaurant.allowed_modules?.reports !== false ? [{ href: "/reports", label: "Day-end report", help: "Sales, payments, top items, CSV", icon: BarChart3 }] : []),
     ...(restaurant.allowed_modules?.customers !== false ? [{ href: "/customers", label: "Customers", help: "Phone, GSTIN, visits and spend", icon: Users }] : []),
+    ...(m.quotes && restaurant.allowed_modules?.quotes !== false && can("billing")
+      ? [
+          { href: "/quotes", label: "Quotations", help: "Quotes that turn into bills", icon: FileText },
+          { href: "/challans", label: "Delivery challans", help: "Vehicle, driver, site delivery", icon: Truck },
+        ]
+      : []),
+    ...(m.returns && restaurant.allowed_modules?.returns !== false && (can("cancel_bill") || can("settle"))
+      ? [{ href: "/returns", label: "Returns", help: "Credit notes, refunds, exchange", icon: RotateCcw }]
+      : []),
     ...(m.khata && restaurant.allowed_modules?.khata !== false && (can("settle") || can("customers"))
       ? [{ href: "/khata", label: "Khata (credit)", help: "Who owes you, collect, remind", icon: BookOpen }]
       : []),

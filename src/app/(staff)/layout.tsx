@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { BarChart3, ChefHat, ClipboardList, BookOpen, LayoutGrid, LogOut, Package, Truck, UserCog, Users, Menu as MoreIcon, ReceiptText, Settings as SettingsIcon, UtensilsCrossed, Wallet, X } from "lucide-react";
+import { BarChart3, ChefHat, ClipboardList, BookOpen, FileText, LayoutGrid, LogOut, Package, RotateCcw, Truck, UserCog, Users, Menu as MoreIcon, ReceiptText, Settings as SettingsIcon, UtensilsCrossed, Wallet, X } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { StaffContext, type StaffContextValue } from "@/lib/staff-context";
 import type { Restaurant, Settings, StaffRole } from "@/lib/types";
@@ -239,6 +239,8 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
   const stockOn = Boolean(mods.stock) && allowedMod("stock") && (can("stock") || can("menu"));
   const khataOn = Boolean(mods.khata) && allowedMod("khata") && (can("settle") || can("customers"));
   const customersOn = allowedMod("customers");
+  const quotesOn = Boolean(mods.quotes) && allowedMod("quotes") && can("billing");
+  const returnsOn = Boolean(mods.returns) && allowedMod("returns") && (can("cancel_bill") || can("settle"));
   type NavItem = { href: string; label: string; short: string; icon: typeof ReceiptText; badge?: number; where: "both" | "desktop" | "mobile"; also?: string[] };
 
   // Phones show 5 tabs at most: Order, Bills and More, plus the most useful
@@ -263,6 +265,9 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
     ...(stockOn ? [{ href: "/stock", label: "Stock", short: "Stock", icon: Package, where: where("/stock") }] : []),
     ...(customersOn ? [{ href: "/customers", label: "Customers", short: "Customers", icon: Users, where: where("/customers") }] : []),
     ...(stockOn && can("stock") ? [{ href: "/purchases", label: "Purchases", short: "Purchases", icon: Truck, where: "desktop" as const }] : []),
+    ...(quotesOn ? [{ href: "/quotes", label: "Quotations", short: "Quotes", icon: FileText, where: "desktop" as const }] : []),
+    ...(quotesOn ? [{ href: "/challans", label: "Challans", short: "Challans", icon: Truck, where: "desktop" as const }] : []),
+    ...(returnsOn ? [{ href: "/returns", label: "Returns", short: "Returns", icon: RotateCcw, where: "desktop" as const }] : []),
     ...(can("shift") ? [{ href: "/shift", label: "Cash shift", short: "Shift", icon: Wallet, where: "desktop" as const }] : []),
     ...(can("reports") && allowedMod("reports") ? [{ href: "/reports", label: "Reports", short: "Reports", icon: BarChart3, where: "desktop" as const }] : []),
     { href: "/menu", label: terms.catalog, short: terms.catalog, icon: UtensilsCrossed, where: "desktop" },
@@ -287,6 +292,11 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
   if (!stockOn) blockedOnMore.add("/stock");
   if (!(stockOn && can("stock"))) blockedOnMore.add("/purchases");
   if (!khataOn) blockedOnMore.add("/khata");
+  if (!quotesOn) {
+    blockedOnMore.add("/quotes");
+    blockedOnMore.add("/challans");
+  }
+  if (!returnsOn) blockedOnMore.add("/returns");
   const pathAllowed =
     !blockedOnMore.has("/" + pathname.split("/")[1]) &&
     allowedPaths.some((p) => pathname === p || pathname.startsWith(p + "/"));

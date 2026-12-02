@@ -17,7 +17,7 @@ export const PERMS: { key: Perm; label: string; hint: string }[] = [
   { key: "billing", label: "Make bills", hint: "Add items, hold bills, send KOT" },
   { key: "settle", label: "Take payment", hint: "Settle bills by cash, UPI or card" },
   { key: "discount", label: "Give discount", hint: "Reduce the bill when settling" },
-  { key: "cancel_bill", label: "Cancel bills", hint: "Cancel an unpaid bill" },
+  { key: "cancel_bill", label: "Cancel bills and returns", hint: "Cancel unpaid bills, take returns on paid ones" },
   { key: "kitchen", label: "Kitchen screen", hint: "See and update orders to prepare" },
   { key: "shift", label: "Cash shift", hint: "Open, cash in/out, close and count" },
   { key: "reports", label: "Reports", hint: "Day-end sales report and CSV" },

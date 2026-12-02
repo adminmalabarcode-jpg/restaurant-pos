@@ -30,9 +30,11 @@ export const MODULE_LABELS: { key: keyof Modules; label: string; hint: string }[
   { key: "delivery", label: "Delivery", hint: "Address, delivery charge" },
   { key: "stock", label: "Stock and purchases", hint: "Stock counts, low-stock alerts, supplier bills" },
   { key: "khata", label: "Khata (credit)", hint: "Sell on credit, limits, collect later" },
+  { key: "quotes", label: "Quotations and challans", hint: "Quotes that become bills, delivery challans" },
+  { key: "returns", label: "Returns and credit notes", hint: "Take items back, refund or reduce khata" },
 ];
 
-export const DEFAULT_MODULES: Modules = { dine_in: true, tables: true, kot: true, kitchen: true, delivery: true, stock: false, khata: false };
+export const DEFAULT_MODULES: Modules = { dine_in: true, tables: true, kot: true, kitchen: true, delivery: true, stock: false, khata: false, quotes: false, returns: false };
 
 export function modulesOf(m: Partial<Modules> | null | undefined): Modules {
   return { ...DEFAULT_MODULES, ...(m ?? {}) };
@@ -66,4 +68,17 @@ export function fmtQty(q: number) {
 export function qtyWithUnit(q: number, unit?: string | null) {
   const u = unit && unit !== "nos" && unit !== "service" && unit !== "plate" ? ` ${unit}` : "";
   return `${fmtQty(q)}${u}`;
+}
+
+export const PRICE_LEVELS: { value: "retail" | "wholesale" | "contractor"; label: string }[] = [
+  { value: "retail", label: "Retail" },
+  { value: "wholesale", label: "Wholesale" },
+  { value: "contractor", label: "Contractor" },
+];
+
+/** The item's price at a price level; falls back to the normal price. */
+export function priceAt(i: { price: number; wholesale_price?: number | null; contractor_price?: number | null }, level: string) {
+  if (level === "wholesale" && i.wholesale_price !== null && i.wholesale_price !== undefined) return Number(i.wholesale_price);
+  if (level === "contractor" && i.contractor_price !== null && i.contractor_price !== undefined) return Number(i.contractor_price);
+  return Number(i.price);
 }

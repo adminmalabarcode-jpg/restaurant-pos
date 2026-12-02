@@ -202,6 +202,7 @@ export default function ShiftPage() {
             <Row label="Opening cash" value={money(summary.opening_cash)} />
             <Row label="+ Cash sales" value={money(summary.cash_sales)} />
             {Number(summary.khata_cash) > 0 && <Row label="+ Khata collected (cash)" value={money(Number(summary.khata_cash))} />}
+            {Number(summary.cash_refunds) > 0 && <Row label="− Cash refunds (returns)" value={money(Number(summary.cash_refunds))} />}
             <Row label="+ Cash added" value={money(summary.cash_in)} />
             <Row label="− Cash paid out" value={money(summary.cash_out)} />
             <div className="border-t border-line my-1" />

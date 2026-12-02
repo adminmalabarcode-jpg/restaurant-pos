@@ -7,8 +7,8 @@ import { ChevronRight, Minus, Plus, Search, StickyNote, Trash2, X } from "lucide
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useStaff } from "@/lib/staff-context";
 import { errorText, money } from "@/lib/format";
-import type { CartLine, Category, DiningArea, DiningTable, MenuItem, Order, OrderItem, OrderType } from "@/lib/types";
-import { enabledOrderTypes, fmtQty, orderTypeLabel, termsOf } from "@/lib/business";
+import type { PriceLevel, CartLine, Category, DiningArea, DiningTable, MenuItem, Order, OrderItem, OrderType } from "@/lib/types";
+import { PRICE_LEVELS, enabledOrderTypes, fmtQty, orderTypeLabel, priceAt, termsOf } from "@/lib/business";
 import { MenuCard } from "@/components/pos/MenuCard";
 import { SettleDialog, type CreditCustomer, type PaymentInput } from "@/components/pos/SettleDialog";
 import { useNotify } from "@/components/Notify";
@@ -94,6 +94,8 @@ function PosScreen() {
   const [orderNote, setOrderNote] = useState("");
   const [lines, setLines] = useState<CartLine[]>([]);
   const [noteOpen, setNoteOpen] = useState<Record<string, boolean>>({});
+  const [priceLevel, setPriceLevel] = useState<PriceLevel>("retail");
+  const [quoteId, setQuoteId] = useState<string | null>(null);
 
   // UI
   const [cat, setCat] = useState<string>("all");
@@ -148,12 +150,40 @@ function PosScreen() {
     setLines([]);
     setNoteOpen({});
     setError("");
+    setPriceLevel("retail");
+    setQuoteId(null);
   }, [defaultType]);
 
   // ---- Open an existing bill (?order=) or preset a table (?table=) ----
   const paramOrder = params.get("order");
   const paramTable = params.get("table");
+  const paramQuote = params.get("quote");
   useEffect(() => {
+    if (paramQuote) {
+      // Turn a quotation into a bill: same customer, price level and items.
+      (async () => {
+        const [{ data: q, error: qErr }, { data: qi }] = await Promise.all([
+          supabase.from("quotes").select("*").eq("id", paramQuote).single(),
+          supabase.from("quote_items").select("*").eq("quote_id", paramQuote),
+        ]);
+        if (qErr || !q) return setError(errorText(qErr));
+        const quote = q as { id: string; quote_no: number; status: string; customer_name: string | null; customer_phone: string | null; customer_gstin: string | null; site_address: string | null; price_level: PriceLevel; note: string | null };
+        if (quote.status === "billed" || quote.status === "cancelled") return setError(`Quotation Q-${quote.quote_no} is already ${quote.status}.`);
+        resetBill();
+        setOrderType(typeTabs.includes("takeaway") ? "takeaway" : defaultType);
+        setCustomer({ ...EMPTY_CUSTOMER, name: quote.customer_name ?? "", phone: quote.customer_phone ?? "", gstin: quote.customer_gstin ?? "", address: quote.site_address ?? "" });
+        setOrderNote(quote.note ?? "");
+        setPriceLevel(quote.price_level ?? "retail");
+        setQuoteId(quote.id);
+        setLines(
+          ((qi ?? []) as { menu_item_id: string | null; name: string; unit_price: number; qty: number; unit: string }[])
+            .filter((i) => i.menu_item_id)
+            .map((i) => ({ key: newKey(), menuItemId: i.menu_item_id!, name: i.name, price: Number(i.unit_price), qty: Number(i.qty), note: "", unit: i.unit ?? "nos" })),
+        );
+        toast(`Quotation Q-${quote.quote_no} loaded. Prices are today's prices.`, "info");
+      })();
+      return;
+    }
     if (paramOrder) {
       (async () => {
         const { data: o, error: oErr } = await supabase.from("orders").select("*").eq("id", paramOrder).single();
@@ -179,6 +209,7 @@ function PosScreen() {
           gstin: order.customer_gstin ?? "",
         });
         setOrderNote(order.order_note ?? "");
+        setPriceLevel(((order.price_level as PriceLevel) ?? "retail"));
         setLines(
           ((its ?? []) as OrderItem[])
             .filter((i) => i.menu_item_id)
@@ -190,7 +221,8 @@ function PosScreen() {
       setOrderType("dine_in");
       setTableId(paramTable);
     }
-  }, [paramOrder, paramTable, supabase, resetBill]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paramOrder, paramTable, paramQuote, supabase, resetBill]);
 
   // ---- Derived ----
   const catName = useMemo(() => Object.fromEntries(categories.map((c) => [c.id, c.name])), [categories]);
@@ -233,7 +265,7 @@ function PosScreen() {
     setLines((ls) => {
       const i = ls.findIndex((l) => l.menuItemId === item.id && l.note === "");
       if (i >= 0) return ls.map((l, j) => (j === i ? { ...l, qty: r3(l.qty + 1) } : l));
-      return [...ls, { key: newKey(), menuItemId: item.id, name: item.name, price: item.price, qty: 1, note: "", unit: item.unit ?? "nos" }];
+      return [...ls, { key: newKey(), menuItemId: item.id, name: item.name, price: priceAt(item, priceLevel), qty: 1, note: "", unit: item.unit ?? "nos" }];
     });
   }
   function changeQty(key: string, delta: number) {
@@ -249,12 +281,16 @@ function PosScreen() {
     if (phone.length < 8) return;
     const { data } = await supabase
       .from("customers")
-      .select("name, gstin, address")
+      .select("name, gstin, address, price_level")
       .eq("restaurant_id", restaurant.id)
       .eq("phone", phone)
       .maybeSingle();
     if (!data) return;
-    const c = data as { name: string | null; gstin: string | null; address: string | null };
+    const c = data as { name: string | null; gstin: string | null; address: string | null; price_level?: PriceLevel };
+    if (c.price_level && c.price_level !== "retail" && priceLevel === "retail") {
+      changeLevel(c.price_level);
+      toast(`${PRICE_LEVELS.find((p) => p.value === c.price_level)?.label} prices for this customer`, "info");
+    }
     setCustomer((cur) => ({
       ...cur,
       name: cur.name || c.name || "",
@@ -267,6 +303,35 @@ function PosScreen() {
   }
 
   const flash = (msg: string, kind: "ok" | "info" = "ok") => toast(msg, kind);
+
+  // Price level (retail / wholesale / contractor) re-prices every line.
+  const hasLevels = items.some((i) => i.wholesale_price !== null && i.wholesale_price !== undefined || i.contractor_price !== null && i.contractor_price !== undefined);
+  function changeLevel(level: PriceLevel) {
+    setPriceLevel(level);
+    setLines((ls) => ls.map((l) => (itemById[l.menuItemId] ? { ...l, price: priceAt(itemById[l.menuItemId], level) } : l)));
+  }
+
+  async function saveQuote() {
+    const problem = validate();
+    if (problem && !problem.startsWith("Choose a table")) return setError(problem);
+    setBusy(true);
+    const { data, error } = await supabase.rpc("save_quote", {
+      p_restaurant: restaurant.id,
+      p_quote: null,
+      p_customer: { ...customer, price_level: priceLevel },
+      p_items: lines.filter((l) => l.qty > 0).map((l) => ({ menu_item_id: l.menuItemId, qty: l.qty })),
+      p_note: orderNote,
+      p_valid_days: 15,
+      p_site: customer.address,
+    });
+    setBusy(false);
+    if (error) return toast(errorText(error), "error");
+    const r = data as { quote_id: string; quote_no: number };
+    toast(`Quotation Q-${r.quote_no} saved`);
+    setSheetOpen(false);
+    resetBill();
+    router.push(`/quotes/${r.quote_id}`);
+  }
 
   function validate(): string | null {
     if (lines.filter((l) => l.qty > 0).length === 0) return "Add at least one item.";
@@ -286,7 +351,7 @@ function PosScreen() {
       p_order_id: orderId,
       p_order_type: orderType,
       p_table_id: orderType === "dine_in" ? tableId : null,
-      p_customer: customer,
+      p_customer: { ...customer, price_level: priceLevel },
       p_note: orderNote,
       p_items: lines.filter((l) => l.qty > 0).map((l) => ({ menu_item_id: l.menuItemId, qty: l.qty, note: l.note.trim() })),
       p_status: status,
@@ -296,6 +361,10 @@ function PosScreen() {
     const r = data as { order_id: string; bill_no: number; token_no: number; kot_id: string | null; cancel_kot_id: string | null };
     setOrderId(r.order_id);
     setBillNo(r.bill_no);
+    if (quoteId) {
+      await supabase.rpc("set_quote_status", { p_quote: quoteId, p_status: "billed", p_order: r.order_id });
+      setQuoteId(null);
+    }
     if (settings.print_kot) {
       if (r.cancel_kot_id) enqueue(`/print/kot/${r.cancel_kot_id}?auto=1`);
       if (r.kot_id) enqueue(`/print/kot/${r.kot_id}?auto=1`);
@@ -411,6 +480,21 @@ function PosScreen() {
               </button>
             ))}
           </div>
+          {hasLevels && (
+            <div role="tablist" aria-label="Price level" className="w-full sm:w-auto flex bg-track rounded-2xl p-1 gap-1">
+              {PRICE_LEVELS.map((pl) => (
+                <button
+                  key={pl.value}
+                  role="tab"
+                  aria-selected={priceLevel === pl.value}
+                  onClick={() => changeLevel(pl.value)}
+                  className={`flex-1 sm:flex-none px-3 min-h-10 rounded-xl text-sm font-bold ${priceLevel === pl.value ? "bg-white text-ink shadow-[0_1px_3px_rgba(22,21,26,0.14)]" : "text-muted"}`}
+                >
+                  {pl.label}
+                </button>
+              ))}
+            </div>
+          )}
           <label className="w-full sm:w-auto sm:flex-[1_1_220px] sm:max-w-sm flex items-center gap-2 bg-white border border-line rounded-xl px-3 min-h-11">
             <Search size={18} className="text-muted" aria-hidden />
             <span className="sr-only">Search menu</span>
@@ -645,10 +729,15 @@ function PosScreen() {
             <button
               disabled={busy}
               onClick={() => run("hold")}
-              className={`${mods.kot ? "" : "col-span-2 "}min-h-12 rounded-xl border border-ink font-semibold text-sm disabled:opacity-50`}
+              className={`${mods.kot || mods.quotes ? "" : "col-span-2 "}min-h-12 rounded-xl border border-ink font-semibold text-sm disabled:opacity-50`}
             >
               Hold bill
             </button>
+            {mods.quotes && (
+              <button disabled={busy} onClick={saveQuote} className="min-h-12 rounded-xl border border-ink font-semibold text-sm disabled:opacity-50">
+                Save as quote
+              </button>
+            )}
             {mods.kot && (
               <button disabled={busy} onClick={() => run("kot")} className="min-h-12 rounded-xl border border-ink font-semibold text-sm disabled:opacity-50">
                 Send KOT

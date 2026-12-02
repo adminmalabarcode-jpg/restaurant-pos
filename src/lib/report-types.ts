@@ -7,6 +7,7 @@ export interface ShiftSummary {
   payments: Record<string, number>;
   cash_sales: number;
   khata_cash?: number;
+  cash_refunds?: number;
   cash_in: number;
   cash_out: number;
   expected_cash: number;
@@ -37,6 +38,7 @@ export interface DayReport {
   top_items: { name: string; qty: number; amount: number }[];
   hours: { hour: number; bills: number; total: number }[];
   cancelled: { bills: number; total: number };
+  returns?: { count: number; total: number; cash: number };
   open_now: { bills: number; total: number };
   shifts: {
     id: string;
