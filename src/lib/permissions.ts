@@ -1,0 +1,45 @@
+import type { BusinessType } from "./types";
+
+export type Perm =
+  | "billing"
+  | "settle"
+  | "discount"
+  | "cancel_bill"
+  | "kitchen"
+  | "shift"
+  | "reports"
+  | "menu"
+  | "settings"
+  | "customers";
+
+export const PERMS: { key: Perm; label: string; hint: string }[] = [
+  { key: "billing", label: "Make bills", hint: "Add items, hold bills, send KOT" },
+  { key: "settle", label: "Take payment", hint: "Settle bills by cash, UPI or card" },
+  { key: "discount", label: "Give discount", hint: "Reduce the bill when settling" },
+  { key: "cancel_bill", label: "Cancel bills", hint: "Cancel an unpaid bill" },
+  { key: "kitchen", label: "Kitchen screen", hint: "See and update orders to prepare" },
+  { key: "shift", label: "Cash shift", hint: "Open, cash in/out, close and count" },
+  { key: "reports", label: "Reports", hint: "Day-end sales report and CSV" },
+  { key: "menu", label: "Edit items", hint: "Add or change items, prices, photos" },
+  { key: "settings", label: "Settings", hint: "Business details, GST, features, tables" },
+  { key: "customers", label: "Edit customers", hint: "Change or delete customer details" },
+];
+
+export const ALL_PERMS: Perm[] = PERMS.map((p) => p.key);
+
+export interface RolePreset {
+  title: string;
+  perms: Perm[];
+}
+
+/** Ready-made jobs. The owner can still tick or untick any permission. */
+export function rolePresets(type: BusinessType): RolePreset[] {
+  const manager: RolePreset = { title: "Manager", perms: ALL_PERMS };
+  const cashier: RolePreset = { title: "Cashier", perms: ["billing", "settle", "shift", "customers"] };
+  const accountant: RolePreset = { title: "Accountant", perms: ["reports"] };
+  if (type === "retail")
+    return [manager, cashier, { title: "Sales staff", perms: ["billing"] }, { title: "Store keeper", perms: ["billing", "menu"] }, accountant];
+  if (type === "salon")
+    return [manager, { title: "Receptionist", perms: ["billing", "settle", "shift", "customers"] }, { title: "Stylist", perms: ["billing"] }, accountant];
+  return [manager, cashier, { title: "Waiter", perms: ["billing"] }, { title: "Kitchen", perms: ["kitchen"] }, accountant];
+}

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { LogOut, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
-import { canManage, useStaff } from "@/lib/staff-context";
+import { useStaff } from "@/lib/staff-context";
 import { errorText } from "@/lib/format";
 import type { BusinessType, DiningArea, DiningTable, Modules, Settings } from "@/lib/types";
 import { BUSINESS_TYPES, MODULE_LABELS, termsOf } from "@/lib/business";
@@ -19,8 +19,8 @@ const TOGGLES: { key: keyof Settings; label: string; help: string; needs?: keyof
 
 export default function SettingsPage() {
   const supabase = supabaseBrowser();
-  const { restaurant, settings, role, updateSettings, reloadRestaurant } = useStaff();
-  const editable = canManage(role);
+  const { restaurant, settings, can, updateSettings, reloadRestaurant } = useStaff();
+  const editable = can("settings");
   const [error, setError] = useState("");
   const [saved, setSaved] = useState("");
 
@@ -106,7 +106,7 @@ export default function SettingsPage() {
   return (
     <div className="p-4 md:p-6 flex flex-col gap-6 max-w-2xl">
       <h1 className="font-display text-2xl font-bold">Settings</h1>
-      {!editable && <p className="text-sm text-muted -mt-4">Only the owner or a manager can change settings.</p>}
+      {!editable && <p className="text-sm text-muted -mt-4">You can see these settings, but you do not have permission to change them.</p>}
       {error && <p role="alert" className="text-sm text-nonveg">{error}</p>}
       {saved && <p role="status" className="text-sm text-ok">{saved}</p>}
 

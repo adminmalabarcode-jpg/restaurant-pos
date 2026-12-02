@@ -66,7 +66,8 @@ function PosScreen() {
   const supabase = supabaseBrowser();
   const router = useRouter();
   const params = useSearchParams();
-  const { restaurant, settings } = useStaff();
+  const { restaurant, settings, can } = useStaff();
+  const canSettle = can("settle");
   const mods = settings.modules;
   const terms = termsOf(restaurant.business_type);
   const typeTabs = enabledOrderTypes(mods);
@@ -378,7 +379,7 @@ function PosScreen() {
     <div className="md:flex min-h-screen">
       {/* ---------- Menu ---------- */}
       <main className="flex-1 min-w-0 px-3 pt-3 pb-40 md:p-6 flex flex-col gap-3 md:gap-4">
-        {!shiftOpen && (
+        {!shiftOpen && can("shift") && (
           <Link href="/shift" className="bg-brand-soft border border-brand-line rounded-xl px-3 py-2 text-sm flex items-center justify-between gap-2">
             <span><strong>No cash shift open.</strong> Open one to track the cash drawer.</span>
             <span className="font-semibold text-brand whitespace-nowrap">Open shift ›</span>
@@ -629,13 +630,17 @@ function PosScreen() {
                 Send KOT
               </button>
             )}
-            <button
-              disabled={busy}
-              onClick={() => run("settle")}
-              className="col-span-2 min-h-13 rounded-xl bg-brand text-white font-bold disabled:opacity-50"
-            >
-              {busy ? "Saving…" : `Settle ${money(total)}`}
-            </button>
+            {canSettle ? (
+              <button
+                disabled={busy}
+                onClick={() => run("settle")}
+                className="col-span-2 min-h-13 rounded-xl bg-brand text-white font-bold disabled:opacity-50"
+              >
+                {busy ? "Saving…" : `Settle ${money(total)}`}
+              </button>
+            ) : (
+              <p className="col-span-2 text-center text-xs text-muted">The cashier takes payment from Open bills.</p>
+            )}
           </div>
         </div>
       </aside>
@@ -667,6 +672,7 @@ function PosScreen() {
           deliveryFee={settle.deliveryFee}
           taxSum={settle.taxSum}
           gstLabel={settle.gstLabel}
+          allowDiscount={can("discount")}
           onClose={() => setSettle(null)}
           onConfirm={confirmSettle}
         />

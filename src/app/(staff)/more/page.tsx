@@ -1,24 +1,28 @@
 "use client";
 
 import Link from "next/link";
-import { BarChart3, ChevronRight, Settings, Users, UtensilsCrossed, Wallet } from "lucide-react";
+import { BarChart3, ChevronRight, Settings, UserCog, Users, UtensilsCrossed, Wallet } from "lucide-react";
 import { termsOf } from "@/lib/business";
-import { canManage, useStaff } from "@/lib/staff-context";
+import { useStaff } from "@/lib/staff-context";
 
 export default function MorePage() {
-  const { restaurant, role, settings } = useStaff();
+  const { restaurant, can, isOwner, settings, title, email } = useStaff();
   const terms = termsOf(restaurant.business_type);
   const m = settings.modules;
   const links = [
-    { href: "/shift", label: "Cash shift", help: "Open, cash in/out, close and count", icon: Wallet },
-    ...(canManage(role) ? [{ href: "/reports", label: "Day-end report", help: "Sales, payments, top items, CSV", icon: BarChart3 }] : []),
+    ...(can("shift") ? [{ href: "/shift", label: "Cash shift", help: "Open, cash in/out, close and count", icon: Wallet }] : []),
+    ...(can("reports") ? [{ href: "/reports", label: "Day-end report", help: "Sales, payments, top items, CSV", icon: BarChart3 }] : []),
     ...(m.tables && m.kitchen ? [{ href: "/customers", label: "Customers", help: "Phone, GSTIN, visits and spend", icon: Users }] : []),
     { href: "/menu", label: terms.catalog, help: `${terms.items}, prices, GST, photos`, icon: UtensilsCrossed },
+    ...(isOwner ? [{ href: "/staff", label: "Staff", help: "Logins, jobs and what each person can do", icon: UserCog }] : []),
     { href: "/settings", label: "Settings", help: "Features, printing, GST, sign out", icon: Settings },
   ];
   return (
     <div className="p-4 flex flex-col gap-3 max-w-xl">
-      <h1 className="font-display text-2xl font-bold">{restaurant.name}</h1>
+      <div>
+        <h1 className="font-display text-2xl font-bold">{restaurant.name}</h1>
+        <p className="text-sm text-muted">{email} · {title}</p>
+      </div>
       <ul className="bg-white border border-line rounded-2xl divide-y divide-line">
         {links.map(({ href, label, help, icon: Icon }) => (
           <li key={href}>

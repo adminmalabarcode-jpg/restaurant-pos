@@ -24,6 +24,7 @@ export function SettleDialog({
   deliveryFee,
   taxSum,
   gstLabel,
+  allowDiscount = true,
   onClose,
   onConfirm,
 }: {
@@ -33,6 +34,7 @@ export function SettleDialog({
   /** Sum of (line amount × GST %) over the bill's lines, as saved on the server. */
   taxSum: number;
   gstLabel: string;
+  allowDiscount?: boolean;
   onClose: () => void;
   onConfirm: (payments: PaymentInput[], discount: number) => Promise<void>;
 }) {
@@ -113,6 +115,7 @@ export function SettleDialog({
 
         <div className="bg-sand rounded-2xl p-3 text-sm flex flex-col gap-1">
           <Row label="Subtotal" value={money(subtotal)} />
+          {allowDiscount && (
           <label className="flex items-center justify-between gap-2">
             <span>Discount (₹)</span>
             <input
@@ -123,6 +126,7 @@ export function SettleDialog({
               className="w-24 min-h-9 text-right border border-line rounded-lg px-2 bg-white"
             />
           </label>
+          )}
           <Row label={gstLabel} value={money(fromPaise(calc.taxP))} muted />
           {deliveryFee > 0 && <Row label="Delivery charge" value={money(deliveryFee)} muted />}
           <div className="flex justify-between font-display text-2xl font-bold pt-1 border-t border-line mt-1">

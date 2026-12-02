@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, Download, Printer } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
-import { canManage, useStaff } from "@/lib/staff-context";
+import { useStaff } from "@/lib/staff-context";
 import { errorText, money, prettyDay, shiftDate, timeOf, todayLocal } from "@/lib/format";
 import { ORDER_TYPE_LABEL, type OrderType } from "@/lib/types";
 import { hourLabel, METHOD_LABEL, type DayReport } from "@/lib/report-types";
@@ -11,7 +11,8 @@ import { usePrintQueue } from "@/components/PrintQueue";
 
 export default function ReportsPage() {
   const supabase = supabaseBrowser();
-  const { restaurant, role } = useStaff();
+  const { restaurant, can } = useStaff();
+  const allowed = can("reports");
   const { enqueue, frame } = usePrintQueue();
   const today = todayLocal();
   const [day, setDay] = useState(today);
@@ -33,8 +34,8 @@ export default function ReportsPage() {
   }, [supabase, restaurant.id, day]);
 
   useEffect(() => {
-    if (canManage(role)) load();
-  }, [load, role]);
+    if (allowed) load();
+  }, [load, allowed]);
 
   async function downloadCsv() {
     const { data, error } = await supabase.rpc("day_bills", { p_restaurant: restaurant.id, p_day: day });
@@ -70,8 +71,8 @@ export default function ReportsPage() {
     URL.revokeObjectURL(url);
   }
 
-  if (!canManage(role)) {
-    return <p className="p-6 text-muted">Only the owner or a manager can see reports.</p>;
+  if (!allowed) {
+    return <p className="p-6 text-muted">You do not have permission to see reports. Ask the owner.</p>;
   }
 
   const t = report?.totals;

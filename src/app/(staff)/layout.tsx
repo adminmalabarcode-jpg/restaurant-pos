@@ -3,19 +3,30 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { BarChart3, ChefHat, ClipboardList, LayoutGrid, LogOut, Users, Menu as MoreIcon, ReceiptText, Settings as SettingsIcon, UtensilsCrossed, Wallet, X } from "lucide-react";
+import { BarChart3, ChefHat, ClipboardList, LayoutGrid, LogOut, UserCog, Users, Menu as MoreIcon, ReceiptText, Settings as SettingsIcon, UtensilsCrossed, Wallet, X } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { StaffContext, type StaffContextValue } from "@/lib/staff-context";
 import type { Restaurant, Settings, StaffRole } from "@/lib/types";
 import { errorText } from "@/lib/format";
 import { BUSINESS_TYPES, modulesOf, termsOf } from "@/lib/business";
 import type { BusinessType } from "@/lib/types";
+import { ALL_PERMS, type Perm } from "@/lib/permissions";
 
 type LoadState =
   | { kind: "loading" }
   | { kind: "error"; message: string }
   | { kind: "onboarding"; userId: string; email: string }
-  | { kind: "ready"; userId: string; email: string; role: StaffRole; restaurant: Restaurant; settings: Settings };
+  | { kind: "removed"; email: string; business: string }
+  | {
+      kind: "ready";
+      userId: string;
+      email: string;
+      role: StaffRole;
+      title: string;
+      perms: Perm[];
+      restaurant: Restaurant;
+      settings: Settings;
+    };
 
 export default function StaffLayout({ children }: { children: React.ReactNode }) {
   const supabase = supabaseBrowser();
@@ -32,15 +43,26 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
         router.replace("/login");
         return;
       }
-      const { data: member, error } = await supabase
+      // Join any business that invited this email.
+      await supabase.rpc("accept_invites");
+      const { data: members, error } = await supabase
         .from("staff_members")
-        .select("role, restaurant:restaurants(id, name, address, phone, gstin, business_type)")
+        .select("role, title, perms, active, created_at, restaurant:restaurants(id, name, address, phone, gstin, business_type)")
         .eq("user_id", user.id)
-        .limit(1)
-        .maybeSingle();
+        .order("active", { ascending: false })
+        .order("created_at", { ascending: true })
+        .limit(1);
       if (error) throw error;
+      const member = members?.[0] as
+        | { role: StaffRole; title: string | null; perms: Perm[] | null; active: boolean; restaurant: unknown }
+        | undefined;
       if (!member) {
         setState({ kind: "onboarding", userId: user.id, email: user.email ?? "" });
+        return;
+      }
+      if (!member.active) {
+        const r = member.restaurant as { name?: string } | null;
+        setState({ kind: "removed", email: user.email ?? "", business: r?.name ?? "this business" });
         return;
       }
       const restaurant = member.restaurant as unknown as Restaurant;
@@ -54,7 +76,9 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
         kind: "ready",
         userId: user.id,
         email: user.email ?? "",
-        role: member.role as StaffRole,
+        role: member.role,
+        title: member.title ?? (member.role === "owner" ? "Owner" : "Staff"),
+        perms: member.role === "owner" ? ALL_PERMS : (member.perms ?? []),
         restaurant,
         settings: { ...settings, gst_rate: Number(settings.gst_rate), delivery_fee: Number(settings.delivery_fee), modules: modulesOf(settings.modules) } as Settings,
       });
@@ -115,12 +139,25 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
     };
   }, [restaurantId, onKitchen, supabase]);
 
+  // People who cannot make bills land on the screen they use (kitchen, open bills…).
+  useEffect(() => {
+    if (state.kind !== "ready" || state.role === "owner") return;
+    const has = (p: Perm) => state.perms.includes(p);
+    if (pathname.startsWith("/pos") && !has("billing")) {
+      router.replace(has("kitchen") ? "/kitchen" : has("settle") ? "/held" : has("reports") ? "/reports" : "/more");
+    }
+  }, [state, pathname, router]);
+
   const ctx = useMemo<StaffContextValue | null>(() => {
     if (state.kind !== "ready") return null;
     return {
       userId: state.userId,
       email: state.email,
       role: state.role,
+      title: state.title,
+      perms: state.perms,
+      isOwner: state.role === "owner",
+      can: (p: Perm) => state.role === "owner" || state.perms.includes(p),
       restaurant: state.restaurant,
       settings: state.settings,
       reloadRestaurant: load,
@@ -154,27 +191,43 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
       </div>
     );
   }
+  if (state.kind === "removed") {
+    return (
+      <div className="min-h-screen grid place-items-center p-6 text-center">
+        <div className="flex flex-col gap-3 items-center max-w-sm">
+          <h1 className="font-display text-xl font-bold">Access turned off</h1>
+          <p className="text-muted">
+            {state.email} no longer has access to {state.business}. Ask the owner to turn it back on.
+          </p>
+          <button onClick={signOut} className="min-h-11 px-4 rounded-xl border border-ink font-semibold">Sign out</button>
+        </div>
+      </div>
+    );
+  }
   if (state.kind === "onboarding") {
     return <Onboarding email={state.email} onDone={load} onSignOut={signOut} />;
   }
 
   // where: shown on both, only on the desktop rail, or only in the phone tab bar.
-  const manager = state.role === "owner" || state.role === "manager";
+  const can = (p: Perm) => state.role === "owner" || state.perms.includes(p);
+  const isOwner = state.role === "owner";
   const mods = state.settings.modules;
   const terms = termsOf(state.restaurant.business_type);
   // Phones have room for 5 tabs. Customers gets a tab when tables or kitchen are switched off.
   const customersOnTab = !(mods.tables && mods.kitchen);
-  const nav: { href: string; label: string; short: string; icon: typeof ReceiptText; badge?: number; where: "both" | "desktop" | "mobile"; also?: string[] }[] = [
-    { href: "/pos", label: "New order", short: "Order", icon: ReceiptText, where: "both" },
-    ...(mods.tables ? [{ href: "/tables", label: "Tables", short: "Tables", icon: LayoutGrid, where: "both" as const }] : []),
-    { href: "/held", label: "Open bills", short: "Bills", icon: ClipboardList, badge: openBills, where: "both" },
-    ...(mods.kitchen ? [{ href: "/kitchen", label: "Kitchen", short: "Kitchen", icon: ChefHat, where: "both" as const }] : []),
+  type NavItem = { href: string; label: string; short: string; icon: typeof ReceiptText; badge?: number; where: "both" | "desktop" | "mobile"; also?: string[] };
+  const nav: NavItem[] = [
+    ...(can("billing") ? [{ href: "/pos", label: "New order", short: "Order", icon: ReceiptText, where: "both" as const }] : []),
+    ...(mods.tables && can("billing") ? [{ href: "/tables", label: "Tables", short: "Tables", icon: LayoutGrid, where: "both" as const }] : []),
+    ...(can("billing") || can("settle") ? [{ href: "/held", label: "Open bills", short: "Bills", icon: ClipboardList, badge: openBills, where: "both" as const }] : []),
+    ...(mods.kitchen && (can("kitchen") || can("billing")) ? [{ href: "/kitchen", label: "Kitchen", short: "Kitchen", icon: ChefHat, where: "both" as const }] : []),
     { href: "/customers", label: "Customers", short: "Customers", icon: Users, where: customersOnTab ? "both" : "desktop" },
-    { href: "/shift", label: "Cash shift", short: "Shift", icon: Wallet, where: "desktop" },
-    ...(manager ? [{ href: "/reports", label: "Reports", short: "Reports", icon: BarChart3, where: "desktop" as const }] : []),
+    ...(can("shift") ? [{ href: "/shift", label: "Cash shift", short: "Shift", icon: Wallet, where: "desktop" as const }] : []),
+    ...(can("reports") ? [{ href: "/reports", label: "Reports", short: "Reports", icon: BarChart3, where: "desktop" as const }] : []),
     { href: "/menu", label: terms.catalog, short: terms.catalog, icon: UtensilsCrossed, where: "desktop" },
+    ...(isOwner ? [{ href: "/staff", label: "Staff", short: "Staff", icon: UserCog, where: "desktop" as const }] : []),
     { href: "/settings", label: "Settings", short: "Settings", icon: SettingsIcon, where: "desktop" },
-    { href: "/more", label: "More", short: "More", icon: MoreIcon, where: "mobile", also: ["/shift", "/reports", "/menu", "/settings", ...(customersOnTab ? [] : ["/customers"])] },
+    { href: "/more", label: "More", short: "More", icon: MoreIcon, where: "mobile", also: ["/shift", "/reports", "/menu", "/settings", "/staff", ...(customersOnTab ? [] : ["/customers"])] },
   ];
   const phoneTabs = nav.filter((n) => n.where !== "desktop").length;
 

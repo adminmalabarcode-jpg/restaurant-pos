@@ -12,7 +12,7 @@ const NOTES = [500, 200, 100, 50, 20, 10];
 
 export default function ShiftPage() {
   const supabase = supabaseBrowser();
-  const { restaurant } = useStaff();
+  const { restaurant, can } = useStaff();
   const { enqueue, frame } = usePrintQueue();
   const [summary, setSummary] = useState<ShiftSummary | null>(null);
   const [lastClosed, setLastClosed] = useState<ShiftSummary | null>(null);
@@ -122,6 +122,10 @@ export default function ShiftPage() {
   }
 
   if (loading) return <p className="p-6 text-muted">Loading shift…</p>;
+
+  if (!can("shift")) {
+    return <p className="p-6 text-muted">You do not have permission to handle the cash shift. Ask the owner.</p>;
+  }
 
   return (
     <div className="p-4 md:p-6 flex flex-col gap-4 max-w-2xl">

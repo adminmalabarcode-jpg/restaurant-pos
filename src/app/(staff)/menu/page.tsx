@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ImagePlus, Pencil, Plus, Trash2, X } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
-import { canManage, useStaff } from "@/lib/staff-context";
+import { useStaff } from "@/lib/staff-context";
 import { errorText, money } from "@/lib/format";
 import type { Category, MenuItem } from "@/lib/types";
 import { VegMark } from "@/components/pos/MenuCard";
@@ -32,11 +32,11 @@ const GST_SLABS = ["0", "5", "12", "18", "28"];
 
 export default function MenuPage() {
   const supabase = supabaseBrowser();
-  const { restaurant, role, settings } = useStaff();
+  const { restaurant, can, settings } = useStaff();
   const terms = termsOf(restaurant.business_type);
   const item = terms.item.toLowerCase();
   const isRestaurant = restaurant.business_type === "restaurant";
-  const editable = canManage(role);
+  const editable = can("menu");
   const [categories, setCategories] = useState<Category[]>([]);
   const [items, setItems] = useState<MenuItem[]>([]);
   const [draft, setDraft] = useState<Draft | null>(null);

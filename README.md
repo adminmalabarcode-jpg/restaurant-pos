@@ -131,3 +131,11 @@ Every feature can be switched on or off per business. Each item has its own GST 
 Customers are saved automatically from the phone number on a bill; the **Customers** page shows visits and spend.
 
 The sample GST rates and HSN codes for the shop and salon are examples only. Check them with your accountant before using them on real bills.
+
+## Staff logins
+
+The owner opens **Staff → Invite staff**, enters the person's email, picks a job (Cashier, Waiter, Kitchen, Stylist, Store keeper…) and ticks what they can do. The person opens the app, taps **Create an account** and signs up with that email; they join automatically. The owner can edit permissions, turn access off or remove a person at any time.
+
+Permissions: make bills, take payment, give discount, cancel bills, kitchen screen, cash shift, reports, edit items, settings, edit customers. The owner can do everything. Payment, discount, cancel, shift and report actions are checked in the database, not only hidden in the app.
+
+Keep **Confirm email** turned on in Supabase → Authentication → Sign In / Providers, so nobody can sign up with a staff member's email before they do.

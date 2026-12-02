@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Printer, XCircle } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
-import { canManage, useStaff } from "@/lib/staff-context";
+import { useStaff } from "@/lib/staff-context";
 import { errorText, money, timeAgo } from "@/lib/format";
 import { ORDER_TYPE_LABEL, type Order } from "@/lib/types";
 import { usePrintQueue } from "@/components/PrintQueue";
@@ -14,7 +14,7 @@ type Row = Order & { table: { code: string } | null };
 
 export default function OpenBillsPage() {
   const supabase = supabaseBrowser();
-  const { restaurant, role } = useStaff();
+  const { restaurant, can } = useStaff();
   const { enqueue, frame } = usePrintQueue();
   const kitchen = useKitchenStatus(restaurant.id);
   const [rows, setRows] = useState<Row[]>([]);
@@ -89,7 +89,7 @@ export default function OpenBillsPage() {
               >
                 <Printer size={18} />
               </button>
-              {canManage(role) && (
+              {can("cancel_bill") && (
                 <button
                   aria-label={`Cancel bill ${o.bill_no}`}
                   onClick={() => cancel(o)}
