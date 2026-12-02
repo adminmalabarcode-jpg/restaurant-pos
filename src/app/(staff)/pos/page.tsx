@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Minus, Plus, Search, StickyNote, Trash2 } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
@@ -162,6 +162,18 @@ function PosScreen() {
   const deliveryFee = orderType === "delivery" ? settings.delivery_fee : 0;
   const total = subtotal + tax + deliveryFee;
   const itemCount = lines.reduce((s, l) => s + l.qty, 0);
+
+  // On phones a floating "View bill" bar jumps to the bill. Hide it once the bill
+  // panel is on screen, so it never covers the Settle / Hold / KOT buttons.
+  const billRef = useRef<HTMLElement | null>(null);
+  const [billVisible, setBillVisible] = useState(false);
+  useEffect(() => {
+    const el = billRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([entry]) => setBillVisible(entry.isIntersecting), { threshold: 0 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
   const table = tables.find((t) => t.id === tableId);
 
   // ---- Cart actions ----
@@ -336,7 +348,7 @@ function PosScreen() {
       </main>
 
       {/* ---------- Bill ---------- */}
-      <aside id="bill" aria-label="Current bill" className="flex-[1_1_340px] max-w-full bg-white border-l border-line p-4 md:p-5 flex flex-col gap-3 md:sticky md:top-0 md:h-screen md:overflow-auto">
+      <aside ref={billRef} id="bill" aria-label="Current bill" className="flex-[1_1_340px] max-w-full bg-white border-l border-line p-4 pb-8 md:p-5 flex flex-col gap-3 md:sticky md:top-0 md:h-screen md:overflow-auto">
         <div className="flex items-baseline justify-between">
           <h2 className="font-display text-xl font-bold">{billNo ? `Bill #${billNo}` : "New bill"}</h2>
           <button onClick={() => { resetBill(); router.replace("/pos"); }} className="text-sm text-muted underline">
@@ -490,7 +502,7 @@ function PosScreen() {
       </aside>
 
       {/* Mobile shortcut to the bill */}
-      {itemCount > 0 && (
+      {itemCount > 0 && !billVisible && (
         <a
           href="#bill"
           className="md:hidden no-print fixed bottom-3 left-3 right-3 z-30 bg-brand text-white rounded-2xl px-4 py-3 flex justify-between font-semibold shadow-lg"
