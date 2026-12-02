@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { MenuItem } from "@/lib/types";
 import { money } from "@/lib/format";
+import { fmtQty } from "@/lib/business";
 
 const TINTS = ["#FBE3CF", "#F6E7C1", "#F9D9B8", "#EFE3D0", "#E1EDDF", "#F3DCD4"];
 
@@ -23,12 +24,14 @@ export function MenuCard({
   qty,
   showImage,
   categoryName,
+  showVeg = true,
   onAdd,
 }: {
   item: MenuItem;
   qty: number;
   showImage: boolean;
   categoryName: string;
+  showVeg?: boolean;
   onAdd: () => void;
 }) {
   const tint = TINTS[item.name.length % TINTS.length];
@@ -52,13 +55,16 @@ export function MenuCard({
         </span>
       )}
       <span className="flex items-center gap-1.5 text-xs text-muted">
-        <VegMark veg={item.is_veg} />
+        {showVeg && <VegMark veg={item.is_veg} />}
         {categoryName}
       </span>
       <span className="text-[15px] font-semibold leading-tight">{item.name}</span>
       <span className="mt-auto flex items-center justify-between w-full">
-        <span className="font-display font-semibold">{money(item.price)}</span>
-        {qty > 0 && <span className="bg-brand text-white rounded-full text-xs font-bold px-2.5 py-0.5">×{qty}</span>}
+        <span className="font-display font-semibold">
+          {money(item.price)}
+          {item.unit && !["nos", "plate", "service"].includes(item.unit) && <span className="text-xs font-sans font-normal text-muted"> /{item.unit}</span>}
+        </span>
+        {qty > 0 && <span className="bg-brand text-white rounded-full text-xs font-bold px-2.5 py-0.5">×{fmtQty(qty)}</span>}
       </span>
     </button>
   );

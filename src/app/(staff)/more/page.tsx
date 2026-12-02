@@ -1,16 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { BarChart3, ChevronRight, Settings, UtensilsCrossed, Wallet } from "lucide-react";
+import { BarChart3, ChevronRight, Settings, Users, UtensilsCrossed, Wallet } from "lucide-react";
+import { termsOf } from "@/lib/business";
 import { canManage, useStaff } from "@/lib/staff-context";
 
 export default function MorePage() {
-  const { restaurant, role } = useStaff();
+  const { restaurant, role, settings } = useStaff();
+  const terms = termsOf(restaurant.business_type);
+  const m = settings.modules;
   const links = [
     { href: "/shift", label: "Cash shift", help: "Open, cash in/out, close and count", icon: Wallet },
     ...(canManage(role) ? [{ href: "/reports", label: "Day-end report", help: "Sales, payments, top items, CSV", icon: BarChart3 }] : []),
-    { href: "/menu", label: "Menu", help: "Dishes, photos, sold out", icon: UtensilsCrossed },
-    { href: "/settings", label: "Settings", help: "Printing, GST, tables, sign out", icon: Settings },
+    ...(m.tables && m.kitchen ? [{ href: "/customers", label: "Customers", help: "Phone, GSTIN, visits and spend", icon: Users }] : []),
+    { href: "/menu", label: terms.catalog, help: `${terms.items}, prices, GST, photos`, icon: UtensilsCrossed },
+    { href: "/settings", label: "Settings", help: "Features, printing, GST, sign out", icon: Settings },
   ];
   return (
     <div className="p-4 flex flex-col gap-3 max-w-xl">

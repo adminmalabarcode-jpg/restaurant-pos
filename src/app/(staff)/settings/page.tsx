@@ -6,14 +6,15 @@ import { useRouter } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { canManage, useStaff } from "@/lib/staff-context";
 import { errorText } from "@/lib/format";
-import type { DiningArea, DiningTable, Settings } from "@/lib/types";
+import type { BusinessType, DiningArea, DiningTable, Modules, Settings } from "@/lib/types";
+import { BUSINESS_TYPES, MODULE_LABELS, termsOf } from "@/lib/business";
 
-const TOGGLES: { key: keyof Settings; label: string; help: string }[] = [
+const TOGGLES: { key: keyof Settings; label: string; help: string; needs?: keyof Modules; restaurantOnly?: boolean }[] = [
   { key: "show_images_pos", label: "Show item images (POS)", help: "Menu cards on the billing screen show the dish photo. Turn off for a compact list." },
-  { key: "show_images_qr", label: "Show item images (guest QR menu)", help: "Guests see dish photos when they scan the table QR." },
+  { key: "show_images_qr", label: "Show item images (guest QR menu)", help: "Guests see dish photos when they scan the table QR.", restaurantOnly: true },
   { key: "auto_print_bill", label: "Auto-print bill after settling", help: "The bill prints as soon as payment is taken." },
-  { key: "auto_send_kot", label: "Send KOT when settling", help: "Settling a bill also sends any new items to the kitchen." },
-  { key: "print_kot", label: "Print KOT slips", help: "Print a paper slip for every KOT. Turn off if the kitchen works only from the Kitchen screen." },
+  { key: "auto_send_kot", label: "Send KOT when settling", help: "Settling a bill also sends any new items to the kitchen.", needs: "kot" },
+  { key: "print_kot", label: "Print KOT slips", help: "Print a paper slip for every KOT. Turn off if the kitchen works only from the Kitchen screen.", needs: "kot" },
 ];
 
 export default function SettingsPage() {
@@ -35,6 +36,32 @@ export default function SettingsPage() {
     bill_footer: settings.bill_footer ?? "",
   });
 
+  const terms = termsOf(restaurant.business_type);
+  const mods = settings.modules;
+
+  async function flipModule(key: keyof Modules) {
+    setError("");
+    const next = { ...mods, [key]: !mods[key] };
+    // Tables need dine-in, and the kitchen screen needs KOT.
+    if (key === "dine_in" && !next.dine_in) next.tables = false;
+    if (key === "tables" && next.tables) next.dine_in = true;
+    if (key === "kot" && !next.kot) next.kitchen = false;
+    if (key === "kitchen" && next.kitchen) next.kot = true;
+    try {
+      await updateSettings({ modules: next });
+    } catch (err) {
+      setError(errorText(err));
+    }
+  }
+
+  async function changeType(t: BusinessType) {
+    setError("");
+    const { error } = await supabase.from("restaurants").update({ business_type: t }).eq("id", restaurant.id);
+    if (error) return setError(errorText(error));
+    await reloadRestaurant();
+    ok("Business type changed. Turn features on or off below.");
+  }
+
   function ok(msg: string) {
     setSaved(msg);
     window.setTimeout(() => setSaved(""), 2500);
@@ -54,8 +81,8 @@ export default function SettingsPage() {
     setError("");
     const gst = Number(billing.gst_rate);
     const fee = Number(billing.delivery_fee);
-    if (!info.name.trim()) return setError("Restaurant name is required.");
-    if (!Number.isFinite(gst) || gst < 0 || gst > 28) return setError("GST rate must be between 0 and 28.");
+    if (!info.name.trim()) return setError("Business name is required.");
+    if (!Number.isFinite(gst) || gst < 0 || gst > 40) return setError("GST rate must be between 0 and 40.");
     if (!Number.isFinite(fee) || fee < 0) return setError("Delivery charge must be 0 or more.");
     const { error } = await supabase
       .from("restaurants")
@@ -84,8 +111,27 @@ export default function SettingsPage() {
       {saved && <p role="status" className="text-sm text-ok">{saved}</p>}
 
       <section className="bg-white border border-line rounded-2xl p-4 flex flex-col gap-1">
-        <h2 className="text-xs font-bold tracking-wider text-muted mb-1">MENU AND PRINTING</h2>
-        {TOGGLES.map((t) => {
+        <h2 className="text-xs font-bold tracking-wider text-muted mb-1">BUSINESS AND FEATURES</h2>
+        <label className="flex flex-col gap-1 text-sm font-semibold pb-3 border-b border-line">
+          Type of business
+          <select
+            value={restaurant.business_type}
+            disabled={!editable}
+            onChange={(e) => changeType(e.target.value as BusinessType)}
+            className="min-h-11 rounded-xl border border-line px-2 font-normal bg-white disabled:bg-sand"
+          >
+            {BUSINESS_TYPES.map((b) => <option key={b.value} value={b.value}>{b.label} — {b.blurb}</option>)}
+          </select>
+          <span className="font-normal text-muted">Changes the words used in the app ({terms.catalog}, {terms.takeaway}). Your data stays the same.</span>
+        </label>
+        {MODULE_LABELS.map((m) => (
+          <Switch key={m.key} label={m.label} help={m.hint} on={mods[m.key]} disabled={!editable} onFlip={() => flipModule(m.key)} />
+        ))}
+      </section>
+
+      <section className="bg-white border border-line rounded-2xl p-4 flex flex-col gap-1">
+        <h2 className="text-xs font-bold tracking-wider text-muted mb-1">{terms.catalog.toUpperCase()} AND PRINTING</h2>
+        {TOGGLES.filter((t) => (!t.needs || mods[t.needs]) && (!t.restaurantOnly || restaurant.business_type === "restaurant")).map((t) => {
           const on = Boolean(settings[t.key]);
           return (
             <div key={t.key} className="flex items-center gap-4 py-3 border-b border-line last:border-0">
@@ -109,22 +155,43 @@ export default function SettingsPage() {
       </section>
 
       <form onSubmit={saveDetails} className="bg-white border border-line rounded-2xl p-4 flex flex-col gap-3">
-        <h2 className="text-xs font-bold tracking-wider text-muted">RESTAURANT AND BILL</h2>
-        <Field label="Restaurant name" value={info.name} onChange={(v) => setInfo({ ...info, name: v })} disabled={!editable} />
+        <h2 className="text-xs font-bold tracking-wider text-muted">{terms.business.toUpperCase()} AND BILL</h2>
+        <Field label={`${terms.business} name`} value={info.name} onChange={(v) => setInfo({ ...info, name: v })} disabled={!editable} />
         <Field label="Address (printed on bill)" value={info.address} onChange={(v) => setInfo({ ...info, address: v })} disabled={!editable} />
         <div className="grid grid-cols-2 gap-3">
           <Field label="Phone" value={info.phone} onChange={(v) => setInfo({ ...info, phone: v })} disabled={!editable} />
           <Field label="GSTIN" value={info.gstin} onChange={(v) => setInfo({ ...info, gstin: v })} disabled={!editable} />
-          <Field label="GST rate (%)" value={billing.gst_rate} onChange={(v) => setBilling({ ...billing, gst_rate: v })} disabled={!editable} />
-          <Field label="Delivery charge (₹)" value={billing.delivery_fee} onChange={(v) => setBilling({ ...billing, delivery_fee: v })} disabled={!editable} />
+          <Field label="Default GST rate (%)" value={billing.gst_rate} onChange={(v) => setBilling({ ...billing, gst_rate: v })} disabled={!editable} />
+          {mods.delivery && <Field label="Delivery charge (₹)" value={billing.delivery_fee} onChange={(v) => setBilling({ ...billing, delivery_fee: v })} disabled={!editable} />}
         </div>
         <Field label="Bill footer" value={billing.bill_footer} onChange={(v) => setBilling({ ...billing, bill_footer: v })} disabled={!editable} />
         {editable && <button className="min-h-11 rounded-xl bg-brand text-white font-semibold">Save details</button>}
       </form>
 
-      <TablesEditor editable={editable} onError={setError} />
+      {mods.tables && <TablesEditor editable={editable} onError={setError} />}
 
       <SignOutButton />
+    </div>
+  );
+}
+
+function Switch({ label, help, on, disabled, onFlip }: { label: string; help: string; on: boolean; disabled?: boolean; onFlip: () => void }) {
+  return (
+    <div className="flex items-center gap-4 py-3 border-b border-line last:border-0">
+      <div className="flex-1">
+        <div className="font-semibold">{label}</div>
+        <div className="text-sm text-muted">{help}</div>
+      </div>
+      <button
+        role="switch"
+        aria-checked={on}
+        aria-label={label}
+        disabled={disabled}
+        onClick={onFlip}
+        className={`shrink-0 w-13 h-8 rounded-full p-1 flex disabled:opacity-60 ${on ? "bg-ok justify-end" : "bg-[#A8A39A] justify-start"}`}
+      >
+        <span className="size-6 rounded-full bg-white block" />
+      </button>
     </div>
   );
 }

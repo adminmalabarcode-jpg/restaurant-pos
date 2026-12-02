@@ -6,6 +6,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { useStaff } from "@/lib/staff-context";
 import { errorText } from "@/lib/format";
 import { ORDER_TYPE_LABEL, type KotStatus, type KotTicket, type OrderType } from "@/lib/types";
+import { qtyWithUnit } from "@/lib/business";
 
 type Ticket = KotTicket & {
   order: { bill_no: number; order_type: OrderType; order_note: string | null; source: string } | null;
@@ -226,7 +227,7 @@ export default function KitchenPage() {
                       <ul className="px-3 py-2 flex flex-col gap-1.5">
                         {t.items.map((i, idx) => (
                           <li key={idx} className="flex gap-2 text-[15px]">
-                            <strong className={`min-w-8 ${cancel ? "text-red-700" : ""}`}>{cancel ? "−" : ""}{i.qty}×</strong>
+                            <strong className={`min-w-8 ${cancel ? "text-red-700" : ""}`}>{cancel ? "−" : ""}{qtyWithUnit(Number(i.qty), i.unit)}×</strong>
                             <span className="flex flex-col">
                               <span className={cancel ? "line-through decoration-red-600" : ""}>{i.name}</span>
                               {i.note && <span className="text-sm font-bold text-amber-700">↳ {i.note}</span>}

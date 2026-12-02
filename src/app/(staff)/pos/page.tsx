@@ -8,7 +8,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { useStaff } from "@/lib/staff-context";
 import { errorText, money } from "@/lib/format";
 import type { CartLine, Category, DiningArea, DiningTable, MenuItem, Order, OrderItem, OrderType } from "@/lib/types";
-import { ORDER_TYPE_LABEL } from "@/lib/types";
+import { enabledOrderTypes, fmtQty, orderTypeLabel, termsOf } from "@/lib/business";
 import { MenuCard } from "@/components/pos/MenuCard";
 import { SettleDialog, type PaymentInput } from "@/components/pos/SettleDialog";
 import { usePrintQueue } from "@/components/PrintQueue";
@@ -18,14 +18,44 @@ interface Customer {
   phone: string;
   address: string;
   guests: string;
+  gstin: string;
 }
-const EMPTY_CUSTOMER: Customer = { name: "", phone: "", address: "", guests: "" };
+const EMPTY_CUSTOMER: Customer = { name: "", phone: "", address: "", guests: "", gstin: "" };
+
+const r3 = (n: number) => Math.round(n * 1000) / 1000;
+const phoneDigits = (p: string) => p.replace(/[^0-9+]/g, "");
+
+/** Quantity box for items sold by weight or length (2.5 kg, 12.75 sqft). */
+function DecimalQty({ value, label, onChange }: { value: number; label: string; onChange: (n: number) => void }) {
+  const [text, setText] = useState(fmtQty(value));
+  useEffect(() => {
+    if (Number(text) !== value) setText(fmtQty(value));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
+  return (
+    <input
+      aria-label={`Quantity of ${label}`}
+      inputMode="decimal"
+      value={text}
+      onChange={(e) => {
+        const t = e.target.value.replace(/[^0-9.]/g, "");
+        setText(t);
+        const n = Number(t);
+        if (t !== "" && !Number.isNaN(n)) onChange(r3(n));
+      }}
+      onBlur={() => setText(fmtQty(value))}
+      className="w-16 min-h-9 text-center font-semibold text-sm outline-none"
+    />
+  );
+}
 
 interface SettleState {
   orderId: string;
   title: string;
   subtotal: number;
   deliveryFee: number;
+  taxSum: number;
+  gstLabel: string;
 }
 
 function newKey() {
@@ -37,6 +67,11 @@ function PosScreen() {
   const router = useRouter();
   const params = useSearchParams();
   const { restaurant, settings } = useStaff();
+  const mods = settings.modules;
+  const terms = termsOf(restaurant.business_type);
+  const typeTabs = enabledOrderTypes(mods);
+  const defaultType = typeTabs[0];
+  const isRestaurant = restaurant.business_type === "restaurant";
   const { enqueue, frame } = usePrintQueue();
 
   // Menu data
@@ -49,7 +84,7 @@ function PosScreen() {
   // Current bill
   const [orderId, setOrderId] = useState<string | null>(null);
   const [billNo, setBillNo] = useState<number | null>(null);
-  const [orderType, setOrderType] = useState<OrderType>("dine_in");
+  const [orderType, setOrderType] = useState<OrderType>(defaultType);
   const [tableId, setTableId] = useState<string>("");
   const [customer, setCustomer] = useState<Customer>(EMPTY_CUSTOMER);
   const [orderNote, setOrderNote] = useState("");
@@ -103,14 +138,14 @@ function PosScreen() {
   const resetBill = useCallback((keepType = true) => {
     setOrderId(null);
     setBillNo(null);
-    if (!keepType) setOrderType("dine_in");
+    if (!keepType) setOrderType(defaultType);
     setTableId("");
     setCustomer(EMPTY_CUSTOMER);
     setOrderNote("");
     setLines([]);
     setNoteOpen({});
     setError("");
-  }, []);
+  }, [defaultType]);
 
   // ---- Open an existing bill (?order=) or preset a table (?table=) ----
   const paramOrder = params.get("order");
@@ -138,12 +173,13 @@ function PosScreen() {
           phone: order.customer_phone ?? "",
           address: order.delivery_address ?? "",
           guests: order.guests ? String(order.guests) : "",
+          gstin: order.customer_gstin ?? "",
         });
         setOrderNote(order.order_note ?? "");
         setLines(
           ((its ?? []) as OrderItem[])
             .filter((i) => i.menu_item_id)
-            .map((i) => ({ key: newKey(), menuItemId: i.menu_item_id!, name: i.name, price: Number(i.unit_price), qty: i.qty, note: i.note })),
+            .map((i) => ({ key: newKey(), menuItemId: i.menu_item_id!, name: i.name, price: Number(i.unit_price), qty: Number(i.qty), note: i.note, unit: i.unit ?? "nos" })),
         );
       })();
     } else if (paramTable) {
@@ -170,11 +206,20 @@ function PosScreen() {
     return m;
   }, [lines]);
 
-  const subtotal = lines.reduce((s, l) => s + l.price * l.qty, 0);
-  const tax = Math.round(subtotal * settings.gst_rate) / 100;
+  const itemById = useMemo(() => Object.fromEntries(items.map((i) => [i.id, i])), [items]);
+  const rateOf = (menuItemId: string) => {
+    const r = itemById[menuItemId]?.tax_rate;
+    return r === null || r === undefined ? settings.gst_rate : Number(r);
+  };
+  const lineAmount = (l: CartLine) => Math.round(l.price * l.qty * 100) / 100;
+  const subtotal = lines.reduce((s, l) => s + lineAmount(l), 0);
+  const tax = Math.round(lines.reduce((s, l) => s + lineAmount(l) * rateOf(l.menuItemId), 0)) / 100;
+  const rates = Array.from(new Set(lines.map((l) => rateOf(l.menuItemId))));
+  const gstLabel = rates.length === 1 ? `GST (${rates[0]}%)` : "GST";
   const deliveryFee = orderType === "delivery" ? settings.delivery_fee : 0;
   const total = subtotal + tax + deliveryFee;
-  const itemCount = lines.reduce((s, l) => s + l.qty, 0);
+  // Whole-number items count by quantity; kg / sq.ft lines count as one item each.
+  const itemCount = lines.reduce((s, l) => s + (Number.isInteger(l.qty) ? l.qty : 1), 0);
 
   // Phones: the bill opens as a full-screen sheet with its buttons pinned to the bottom.
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -184,12 +229,35 @@ function PosScreen() {
   function addItem(item: MenuItem) {
     setLines((ls) => {
       const i = ls.findIndex((l) => l.menuItemId === item.id && l.note === "");
-      if (i >= 0) return ls.map((l, j) => (j === i ? { ...l, qty: l.qty + 1 } : l));
-      return [...ls, { key: newKey(), menuItemId: item.id, name: item.name, price: item.price, qty: 1, note: "" }];
+      if (i >= 0) return ls.map((l, j) => (j === i ? { ...l, qty: r3(l.qty + 1) } : l));
+      return [...ls, { key: newKey(), menuItemId: item.id, name: item.name, price: item.price, qty: 1, note: "", unit: item.unit ?? "nos" }];
     });
   }
   function changeQty(key: string, delta: number) {
-    setLines((ls) => ls.map((l) => (l.key === key ? { ...l, qty: l.qty + delta } : l)).filter((l) => l.qty > 0));
+    setLines((ls) => ls.map((l) => (l.key === key ? { ...l, qty: r3(l.qty + delta) } : l)).filter((l) => l.qty > 0));
+  }
+  function setQty(key: string, qty: number) {
+    setLines((ls) => ls.map((l) => (l.key === key ? { ...l, qty } : l)));
+  }
+
+  // Fill in a returning customer's details from their phone number.
+  async function lookupCustomer() {
+    const phone = phoneDigits(customer.phone);
+    if (phone.length < 8) return;
+    const { data } = await supabase
+      .from("customers")
+      .select("name, gstin, address")
+      .eq("restaurant_id", restaurant.id)
+      .eq("phone", phone)
+      .maybeSingle();
+    if (!data) return;
+    const c = data as { name: string | null; gstin: string | null; address: string | null };
+    setCustomer((cur) => ({
+      ...cur,
+      name: cur.name || c.name || "",
+      gstin: cur.gstin || c.gstin || "",
+      address: cur.address || c.address || "",
+    }));
   }
   function setLineNote(key: string, note: string) {
     setLines((ls) => ls.map((l) => (l.key === key ? { ...l, note } : l)));
@@ -201,7 +269,11 @@ function PosScreen() {
   }
 
   function validate(): string | null {
-    if (lines.length === 0) return "Add at least one item.";
+    if (lines.filter((l) => l.qty > 0).length === 0) return "Add at least one item.";
+    for (const l of lines) {
+      if (l.qty > 0 && !Number.isInteger(l.qty) && !itemById[l.menuItemId]?.allow_decimal)
+        return `${l.name} is sold in whole numbers only.`;
+    }
     if (orderType === "dine_in" && !tableId) return "Choose a table for dine-in.";
     if (orderType === "delivery" && (!customer.phone.trim() || !customer.address.trim()))
       return "Enter the customer's phone and address for delivery.";
@@ -216,7 +288,7 @@ function PosScreen() {
       p_table_id: orderType === "dine_in" ? tableId : null,
       p_customer: customer,
       p_note: orderNote,
-      p_items: lines.map((l) => ({ menu_item_id: l.menuItemId, qty: l.qty, note: l.note.trim() })),
+      p_items: lines.filter((l) => l.qty > 0).map((l) => ({ menu_item_id: l.menuItemId, qty: l.qty, note: l.note.trim() })),
       p_status: status,
       p_send_kot: sendKot,
     });
@@ -262,14 +334,21 @@ function PosScreen() {
         resetBill();
         router.replace("/pos");
       } else {
-        const r = await save("open", settings.auto_send_kot);
-        const { data: o, error } = await supabase.from("orders").select("subtotal, delivery_fee").eq("id", r.order_id).single();
-        if (error) throw error;
+        const r = await save("open", settings.auto_send_kot && mods.kot);
+        const [{ data: o, error }, { data: its, error: iErr }] = await Promise.all([
+          supabase.from("orders").select("subtotal, delivery_fee").eq("id", r.order_id).single(),
+          supabase.from("order_items").select("line_total, tax_rate").eq("order_id", r.order_id),
+        ]);
+        if (error || iErr) throw error || iErr;
+        const lineRates = ((its ?? []) as { line_total: number; tax_rate: number }[]).map((i) => ({ amt: Number(i.line_total), rate: Number(i.tax_rate) }));
+        const distinct = Array.from(new Set(lineRates.map((x) => x.rate)));
         setSettle({
           orderId: r.order_id,
           title: billTitle(r.bill_no),
           subtotal: Number(o.subtotal),
           deliveryFee: Number(o.delivery_fee),
+          taxSum: lineRates.reduce((s, x) => s + x.amt * x.rate, 0),
+          gstLabel: distinct.length === 1 ? `GST (${distinct[0]}%)` : "GST",
         });
       }
     } catch (err) {
@@ -295,8 +374,6 @@ function PosScreen() {
     router.replace("/pos");
   }
 
-  const typeTabs: OrderType[] = ["dine_in", "takeaway", "delivery"];
-
   return (
     <div className="md:flex min-h-screen">
       {/* ---------- Menu ---------- */}
@@ -317,7 +394,7 @@ function PosScreen() {
                 onClick={() => setOrderType(t)}
                 className={`flex-1 sm:flex-none px-4 min-h-10 rounded-lg text-sm font-semibold ${orderType === t ? "bg-ink text-white" : "text-ink-2"}`}
               >
-                {ORDER_TYPE_LABEL[t]}
+                {orderTypeLabel(t, terms)}
               </button>
             ))}
           </div>
@@ -327,7 +404,7 @@ function PosScreen() {
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search item"
+              placeholder={`Search ${terms.item.toLowerCase()}`}
               className="flex-1 min-w-0 bg-transparent outline-none text-sm"
             />
           </label>
@@ -350,7 +427,7 @@ function PosScreen() {
         {loading ? (
           <p className="text-muted">Loading menu…</p>
         ) : visibleItems.length === 0 ? (
-          <p className="text-muted py-10 text-center">No available items here. Add dishes in Menu.</p>
+          <p className="text-muted py-10 text-center">{`Nothing available here. Add ${terms.items.toLowerCase()} in ${terms.catalog}.`}</p>
         ) : (
           <div className="grid gap-2.5 sm:gap-3 grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(150px,1fr))]">
             {visibleItems.map((item) => (
@@ -359,6 +436,7 @@ function PosScreen() {
                 item={item}
                 qty={qtyByItem[item.id] ?? 0}
                 showImage={settings.show_images_pos}
+                showVeg={isRestaurant}
                 categoryName={item.category_id ? catName[item.category_id] ?? "" : ""}
                 onAdd={() => addItem(item)}
               />
@@ -439,8 +517,19 @@ function PosScreen() {
                   inputMode="tel"
                   value={customer.phone}
                   onChange={(e) => setCustomer({ ...customer, phone: e.target.value })}
+                  onBlur={lookupCustomer}
                   className="min-h-10 rounded-lg border border-line bg-white px-2"
                 />
+                {!isRestaurant && (
+                  <input
+                    aria-label="Customer GSTIN"
+                    placeholder="GSTIN (for business bills)"
+                    value={customer.gstin}
+                    onChange={(e) => setCustomer({ ...customer, gstin: e.target.value.toUpperCase().replace(/\s/g, "") })}
+                    maxLength={15}
+                    className="col-span-2 min-h-10 rounded-lg border border-line bg-white px-2 uppercase"
+                  />
+                )}
                 {orderType === "delivery" && (
                   <textarea
                     aria-label="Delivery address"
@@ -456,24 +545,30 @@ function PosScreen() {
           </div>
 
           <div className="flex flex-col gap-2 min-h-24">
-            {lines.length === 0 && <p className="text-sm text-muted text-center py-8">Tap a menu item to add it</p>}
+            {lines.length === 0 && <p className="text-sm text-muted text-center py-8">Tap a {terms.item.toLowerCase()} to add it</p>}
             {lines.map((l) => (
               <div key={l.key} className="flex flex-col gap-1.5 pb-2 border-b border-dashed border-line">
                 <div className="flex items-center gap-2">
                   <div className="flex-1 min-w-0">
                     <div className="text-sm font-semibold truncate">{l.name}</div>
-                    <div className="text-xs text-muted">{money(l.price)} each</div>
+                    <div className="text-xs text-muted">
+                      {money(l.price)} {["nos", "plate", "service"].includes(l.unit) ? "each" : `/ ${l.unit}`}
+                    </div>
                   </div>
                   <div className="flex items-center border border-line rounded-lg">
                     <button aria-label={`Decrease ${l.name}`} onClick={() => changeQty(l.key, -1)} className="size-9 grid place-items-center">
-                      {l.qty === 1 ? <Trash2 size={15} /> : <Minus size={15} />}
+                      {l.qty <= 1 ? <Trash2 size={15} /> : <Minus size={15} />}
                     </button>
-                    <span className="min-w-6 text-center font-semibold text-sm">{l.qty}</span>
+                    {itemById[l.menuItemId]?.allow_decimal ? (
+                      <DecimalQty value={l.qty} label={l.name} onChange={(n) => setQty(l.key, n)} />
+                    ) : (
+                      <span className="min-w-6 text-center font-semibold text-sm">{fmtQty(l.qty)}</span>
+                    )}
                     <button aria-label={`Increase ${l.name}`} onClick={() => changeQty(l.key, 1)} className="size-9 grid place-items-center">
                       <Plus size={15} />
                     </button>
                   </div>
-                  <div className="w-16 text-right text-sm font-semibold">{money(l.price * l.qty)}</div>
+                  <div className="w-20 text-right text-sm font-semibold">{money(lineAmount(l))}</div>
                 </div>
                 {noteOpen[l.key] || l.note ? (
                   <input
@@ -481,7 +576,7 @@ function PosScreen() {
                     autoFocus={noteOpen[l.key] && !l.note}
                     value={l.note}
                     onChange={(e) => setLineNote(l.key, e.target.value)}
-                    placeholder="Less spicy, no onion…"
+                    placeholder={isRestaurant ? "Less spicy, no onion…" : "Note for this line"}
                     className="min-h-9 rounded-lg border border-brand-line bg-brand-soft px-2 text-sm"
                   />
                 ) : (
@@ -510,7 +605,7 @@ function PosScreen() {
         <div className="shrink-0 border-t border-line bg-white px-4 md:px-5 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))] flex flex-col gap-2">
           <div className="flex flex-col gap-1 text-sm">
             <div className="flex justify-between"><span>Subtotal</span><span>{money(subtotal)}</span></div>
-            <div className="flex justify-between text-muted"><span>GST ({settings.gst_rate}%)</span><span>{money(tax)}</span></div>
+            <div className="flex justify-between text-muted"><span>{gstLabel}</span><span>{money(tax)}</span></div>
             {deliveryFee > 0 && (
               <div className="flex justify-between text-muted"><span>Delivery charge</span><span>{money(deliveryFee)}</span></div>
             )}
@@ -522,12 +617,18 @@ function PosScreen() {
           {error && <p role="alert" className="text-sm text-nonveg">{error}</p>}
 
           <div className="grid grid-cols-2 gap-2">
-            <button disabled={busy} onClick={() => run("hold")} className="min-h-12 rounded-xl border border-ink font-semibold text-sm disabled:opacity-50">
+            <button
+              disabled={busy}
+              onClick={() => run("hold")}
+              className={`${mods.kot ? "" : "col-span-2 "}min-h-12 rounded-xl border border-ink font-semibold text-sm disabled:opacity-50`}
+            >
               Hold bill
             </button>
-            <button disabled={busy} onClick={() => run("kot")} className="min-h-12 rounded-xl border border-ink font-semibold text-sm disabled:opacity-50">
-              Send KOT
-            </button>
+            {mods.kot && (
+              <button disabled={busy} onClick={() => run("kot")} className="min-h-12 rounded-xl border border-ink font-semibold text-sm disabled:opacity-50">
+                Send KOT
+              </button>
+            )}
             <button
               disabled={busy}
               onClick={() => run("settle")}
@@ -547,7 +648,7 @@ function PosScreen() {
         >
           <span className="flex flex-col items-start leading-tight">
             <span>{itemCount} {itemCount === 1 ? "item" : "items"} · {money(total)}</span>
-            <span className="text-xs font-normal opacity-90">{orderType === "dine_in" ? (table ? `Table ${table.code}` : "Choose a table") : ORDER_TYPE_LABEL[orderType]}</span>
+            <span className="text-xs font-normal opacity-90">{orderType === "dine_in" ? (table ? `Table ${table.code}` : "Choose a table") : orderTypeLabel(orderType, terms)}</span>
           </span>
           <span className="flex items-center gap-1">View bill <ChevronRight size={18} aria-hidden /></span>
         </button>
@@ -564,7 +665,8 @@ function PosScreen() {
           title={settle.title}
           subtotal={settle.subtotal}
           deliveryFee={settle.deliveryFee}
-          gstRate={settings.gst_rate}
+          taxSum={settle.taxSum}
+          gstLabel={settle.gstLabel}
           onClose={() => setSettle(null)}
           onConfirm={confirmSettle}
         />

@@ -9,6 +9,30 @@ export interface Restaurant {
   address: string | null;
   phone: string | null;
   gstin: string | null;
+  business_type: BusinessType;
+}
+
+export type BusinessType = "restaurant" | "retail" | "salon";
+
+/** Feature switches. Each business turns on only what it uses. */
+export interface Modules {
+  dine_in: boolean;
+  tables: boolean;
+  kot: boolean;
+  kitchen: boolean;
+  delivery: boolean;
+}
+
+export interface Customer {
+  id: string;
+  phone: string;
+  name: string | null;
+  gstin: string | null;
+  address: string | null;
+  notes: string | null;
+  visits?: number;
+  spent?: number;
+  last_visit?: string | null;
 }
 
 export interface Settings {
@@ -21,6 +45,7 @@ export interface Settings {
   delivery_fee: number;
   bill_footer: string | null;
   print_kot: boolean;
+  modules: Modules;
 }
 
 export interface Category {
@@ -41,6 +66,10 @@ export interface MenuItem {
   image_url: string | null;
   is_available: boolean;
   sort: number;
+  tax_rate: number | null;
+  hsn: string | null;
+  unit: string;
+  allow_decimal: boolean;
 }
 
 export interface DiningArea {
@@ -70,6 +99,8 @@ export interface Order {
   customer_name: string | null;
   customer_phone: string | null;
   delivery_address: string | null;
+  customer_id: string | null;
+  customer_gstin: string | null;
   order_note: string | null;
   subtotal: number;
   tax: number;
@@ -90,6 +121,9 @@ export interface OrderItem {
   qty: number;
   note: string;
   line_total: number;
+  unit: string;
+  hsn: string | null;
+  tax_rate: number;
 }
 
 export interface KotItem {
@@ -97,6 +131,7 @@ export interface KotItem {
   name: string;
   note: string;
   qty: number;
+  unit?: string;
 }
 
 export interface KotTicket {
@@ -121,6 +156,7 @@ export interface CartLine {
   price: number;
   qty: number;
   note: string;
+  unit: string;
 }
 
 export const ORDER_TYPE_LABEL: Record<OrderType, string> = {

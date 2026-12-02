@@ -5,6 +5,7 @@ import { useParams, useSearchParams } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { errorText } from "@/lib/format";
 import { ORDER_TYPE_LABEL, type KotTicket, type OrderType } from "@/lib/types";
+import { qtyWithUnit } from "@/lib/business";
 import { Dashes, Receipt } from "@/components/Receipt";
 
 type Ticket = KotTicket & { order: { bill_no: number; order_type: OrderType; order_note: string | null } };
@@ -46,7 +47,7 @@ function KotPrint() {
           {kot.items.map((i, idx) => (
             <div key={idx} className="mb-1">
               <div className="flex text-[15px] font-bold">
-                <span className="w-9">{kot.kind === "cancel" ? "−" : ""}{i.qty} ×</span>
+                <span className="w-9">{kot.kind === "cancel" ? "−" : ""}{qtyWithUnit(Number(i.qty), i.unit)} ×</span>
                 <span className="flex-1">{i.name}</span>
               </div>
               {i.note && <div className="pl-9">↳ {i.note}</div>}

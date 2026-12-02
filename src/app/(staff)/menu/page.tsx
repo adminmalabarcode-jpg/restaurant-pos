@@ -7,6 +7,7 @@ import { canManage, useStaff } from "@/lib/staff-context";
 import { errorText, money } from "@/lib/format";
 import type { Category, MenuItem } from "@/lib/types";
 import { VegMark } from "@/components/pos/MenuCard";
+import { UNITS, termsOf } from "@/lib/business";
 
 interface Draft {
   id?: string;
@@ -17,13 +18,24 @@ interface Draft {
   is_veg: boolean;
   is_available: boolean;
   image_url: string | null;
+  unit: string;
+  allow_decimal: boolean;
+  tax_rate: string; // "" = use the default GST rate from Settings
+  hsn: string;
 }
 
-const EMPTY: Draft = { name: "", description: "", price: "", category_id: "", is_veg: true, is_available: true, image_url: null };
+const EMPTY: Draft = {
+  name: "", description: "", price: "", category_id: "", is_veg: true, is_available: true, image_url: null,
+  unit: "nos", allow_decimal: false, tax_rate: "", hsn: "",
+};
+const GST_SLABS = ["0", "5", "12", "18", "28"];
 
 export default function MenuPage() {
   const supabase = supabaseBrowser();
-  const { restaurant, role } = useStaff();
+  const { restaurant, role, settings } = useStaff();
+  const terms = termsOf(restaurant.business_type);
+  const item = terms.item.toLowerCase();
+  const isRestaurant = restaurant.business_type === "restaurant";
   const editable = canManage(role);
   const [categories, setCategories] = useState<Category[]>([]);
   const [items, setItems] = useState<MenuItem[]>([]);
@@ -59,7 +71,7 @@ export default function MenuPage() {
   }
 
   async function deleteCategory(c: Category) {
-    if (!window.confirm(`Delete category "${c.name}"? Its dishes stay, without a category.`)) return;
+    if (!window.confirm(`Delete category "${c.name}"? Its ${terms.items.toLowerCase()} stay, without a category.`)) return;
     const { error } = await supabase.from("categories").delete().eq("id", c.id);
     if (error) setError(errorText(error));
     load();
@@ -82,6 +94,11 @@ export default function MenuPage() {
       setError("Enter a name and a valid price.");
       return;
     }
+    const taxRate = draft.tax_rate === "" ? null : Number(draft.tax_rate);
+    if (taxRate !== null && (!Number.isFinite(taxRate) || taxRate < 0 || taxRate > 40)) {
+      setError("GST must be between 0 and 40%.");
+      return;
+    }
     setBusy(true);
     setError("");
     try {
@@ -102,6 +119,10 @@ export default function MenuPage() {
         is_veg: draft.is_veg,
         is_available: draft.is_available,
         image_url,
+        unit: draft.unit.trim() || "nos",
+        allow_decimal: draft.allow_decimal,
+        tax_rate: taxRate,
+        hsn: draft.hsn.trim() || null,
       };
       const { error } = draft.id
         ? await supabase.from("menu_items").update(row).eq("id", draft.id)
@@ -132,7 +153,7 @@ export default function MenuPage() {
   return (
     <div className="p-4 md:p-6 flex flex-col gap-5 max-w-4xl">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-2xl font-bold">Menu</h1>
+        <h1 className="font-display text-2xl font-bold">{terms.catalog}</h1>
         {editable && (
           <button
             onClick={() => {
@@ -141,11 +162,11 @@ export default function MenuPage() {
             }}
             className="flex items-center gap-2 min-h-11 px-4 rounded-xl bg-brand text-white font-semibold"
           >
-            <Plus size={18} /> Add dish
+            <Plus size={18} /> Add {item}
           </button>
         )}
       </div>
-      <p className="text-sm text-muted -mt-3">Switch a dish off when it runs out. It disappears from POS and the guest QR menu.</p>
+      <p className="text-sm text-muted -mt-3">{`Switch a ${item} off when it runs out or is unavailable. It disappears from billing${isRestaurant ? " and the guest QR menu" : ""}.`}</p>
 
       {error && <p role="alert" className="text-sm text-nonveg">{error}</p>}
 
@@ -155,7 +176,7 @@ export default function MenuPage() {
             aria-label="New category"
             value={newCat}
             onChange={(e) => setNewCat(e.target.value)}
-            placeholder="New category, e.g. Desserts"
+            placeholder={isRestaurant ? "New category, e.g. Desserts" : "New category"}
             className="flex-1 min-h-11 rounded-xl border border-line px-3 bg-white"
           />
           <button className="min-h-11 px-4 rounded-xl border border-ink font-semibold">Add category</button>
@@ -176,7 +197,7 @@ export default function MenuPage() {
               )}
             </div>
             <ul className="bg-white border border-line rounded-2xl divide-y divide-line">
-              {list.length === 0 && <li className="p-4 text-sm text-muted">No dishes yet.</li>}
+              {list.length === 0 && <li className="p-4 text-sm text-muted">{`No ${terms.items.toLowerCase()} yet.`}</li>}
               {list.map((i) => (
                 <li key={i.id} className="flex items-center gap-3 p-3">
                   <span className="size-12 rounded-xl bg-sand overflow-hidden shrink-0 grid place-items-center text-xs text-muted">
@@ -188,8 +209,12 @@ export default function MenuPage() {
                     )}
                   </span>
                   <span className="flex-1 min-w-0">
-                    <span className="flex items-center gap-1.5 font-semibold text-sm"><VegMark veg={i.is_veg} /> {i.name}</span>
-                    <span className="text-sm text-muted">{money(i.price)}</span>
+                    <span className="flex items-center gap-1.5 font-semibold text-sm">{isRestaurant && <VegMark veg={i.is_veg} />} {i.name}</span>
+                    <span className="text-sm text-muted">
+                      {money(i.price)}{i.unit && !["nos", "plate", "service"].includes(i.unit) ? ` / ${i.unit}` : ""}
+                      {` · GST ${i.tax_rate ?? settings.gst_rate}%`}
+                      {i.hsn ? ` · HSN ${i.hsn}` : ""}
+                    </span>
                   </span>
                   <label className="flex items-center gap-2 text-xs text-muted">
                     <span className="hidden sm:inline">{i.is_available ? "Available" : "Sold out"}</span>
@@ -218,6 +243,10 @@ export default function MenuPage() {
                             is_veg: i.is_veg,
                             is_available: i.is_available,
                             image_url: i.image_url,
+                            unit: i.unit ?? "nos",
+                            allow_decimal: i.allow_decimal,
+                            tax_rate: i.tax_rate === null || i.tax_rate === undefined ? "" : String(Number(i.tax_rate)),
+                            hsn: i.hsn ?? "",
                           });
                           setFile(null);
                         }}
@@ -238,10 +267,10 @@ export default function MenuPage() {
       })}
 
       {draft && (
-        <div className="fixed inset-0 z-40 bg-ink/50 flex items-end sm:items-center justify-center" role="dialog" aria-modal aria-label="Dish details">
+        <div className="fixed inset-0 z-40 bg-ink/50 flex items-end sm:items-center justify-center" role="dialog" aria-modal aria-label={`${terms.item} details`}>
           <form onSubmit={saveItem} className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 flex flex-col gap-3 max-h-[95vh] overflow-auto">
             <div className="flex items-center justify-between">
-              <h2 className="font-display text-xl font-bold">{draft.id ? "Edit dish" : "Add dish"}</h2>
+              <h2 className="font-display text-xl font-bold">{draft.id ? `Edit ${item}` : `Add ${item}`}</h2>
               <button type="button" aria-label="Close" onClick={() => setDraft(null)} className="size-11 grid place-items-center rounded-xl border border-line">
                 <X size={20} />
               </button>
@@ -264,12 +293,44 @@ export default function MenuPage() {
               </label>
             </div>
             <label className="flex flex-col gap-1 text-sm font-semibold">
-              Short description (shown to guests)
+              {isRestaurant ? "Short description (shown to guests)" : "Short description"}
               <input value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} className="min-h-11 rounded-xl border border-line px-3 font-normal" />
             </label>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="flex flex-col gap-1 text-sm font-semibold">
+                Sold per (unit)
+                <input
+                  list="units"
+                  value={draft.unit}
+                  onChange={(e) => setDraft({ ...draft, unit: e.target.value.toLowerCase() })}
+                  className="min-h-11 rounded-xl border border-line px-3 font-normal"
+                />
+                <datalist id="units">{UNITS.map((u) => <option key={u} value={u} />)}</datalist>
+              </label>
+              <label className="flex items-center gap-2 text-sm self-end min-h-11">
+                <input type="checkbox" checked={draft.allow_decimal} onChange={(e) => setDraft({ ...draft, allow_decimal: e.target.checked })} className="size-5 accent-brand" />
+                Allow 2.5, 0.75…
+              </label>
+              <label className="flex flex-col gap-1 text-sm font-semibold">
+                GST %
+                <select value={draft.tax_rate} onChange={(e) => setDraft({ ...draft, tax_rate: e.target.value })} className="min-h-11 rounded-xl border border-line px-2 font-normal bg-white">
+                  <option value="">Default ({settings.gst_rate}%)</option>
+                  {GST_SLABS.map((r) => <option key={r} value={r}>{r}%</option>)}
+                  {draft.tax_rate !== "" && !GST_SLABS.includes(draft.tax_rate) && <option value={draft.tax_rate}>{draft.tax_rate}%</option>}
+                </select>
+              </label>
+              <label className="flex flex-col gap-1 text-sm font-semibold">
+                {isRestaurant ? "HSN / SAC (optional)" : "HSN / SAC"}
+                <input value={draft.hsn} onChange={(e) => setDraft({ ...draft, hsn: e.target.value.replace(/[^0-9]/g, "").slice(0, 8) })} inputMode="numeric" className="min-h-11 rounded-xl border border-line px-3 font-normal" />
+              </label>
+            </div>
             <div className="flex gap-4 text-sm">
-              <label className="flex items-center gap-2"><input type="radio" checked={draft.is_veg} onChange={() => setDraft({ ...draft, is_veg: true })} className="size-5 accent-veg" /> Veg</label>
-              <label className="flex items-center gap-2"><input type="radio" checked={!draft.is_veg} onChange={() => setDraft({ ...draft, is_veg: false })} className="size-5 accent-nonveg" /> Non-veg</label>
+              {isRestaurant && (
+                <>
+                  <label className="flex items-center gap-2"><input type="radio" checked={draft.is_veg} onChange={() => setDraft({ ...draft, is_veg: true })} className="size-5 accent-veg" /> Veg</label>
+                  <label className="flex items-center gap-2"><input type="radio" checked={!draft.is_veg} onChange={() => setDraft({ ...draft, is_veg: false })} className="size-5 accent-nonveg" /> Non-veg</label>
+                </>
+              )}
               <label className="flex items-center gap-2 ml-auto"><input type="checkbox" checked={draft.is_available} onChange={(e) => setDraft({ ...draft, is_available: e.target.checked })} className="size-5 accent-ok" /> Available</label>
             </div>
             <label className="flex items-center gap-3 min-h-14 rounded-xl border border-dashed border-line px-3 text-sm cursor-pointer">
@@ -284,7 +345,7 @@ export default function MenuPage() {
             )}
             {error && <p role="alert" className="text-sm text-nonveg">{error}</p>}
             <button disabled={busy} className="min-h-12 rounded-xl bg-brand text-white font-bold disabled:opacity-60">
-              {busy ? "Saving…" : "Save dish"}
+              {busy ? "Saving…" : `Save ${item}`}
             </button>
           </form>
         </div>

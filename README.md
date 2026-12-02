@@ -114,3 +114,20 @@ Replace them with your own photos from **Menu → Edit dish → Add a photo** be
 | Beef Fry | File:Traditional Beef Ularthiyathu.JPG |
 
 If a linked photo ever fails to load, the card falls back to the dish's initials.
+
+## Business types (restaurant, shop, salon)
+
+One app, three kinds of business. Pick the type when you create the business, or change it later in **Settings → Business and features**.
+
+| | Restaurant | Shop / Hardware | Salon / Spa |
+|---|---|---|---|
+| Item list is called | Menu | Products | Services |
+| Counter order is called | Takeaway | Counter sale | Walk-in |
+| Dine-in, tables, KOT, kitchen screen | on | off | off |
+| Delivery | on | on | off |
+
+Every feature can be switched on or off per business. Each item has its own GST rate (or uses the default), HSN/SAC code and unit (nos, kg, bag, sqft, cft…). Turn on **Allow 2.5, 0.75…** for items sold by weight or length. The printed bill splits CGST/SGST by rate and shows HSN and the customer's GSTIN.
+
+Customers are saved automatically from the phone number on a bill; the **Customers** page shows visits and spend.
+
+The sample GST rates and HSN codes for the shop and salon are examples only. Check them with your accountant before using them on real bills.

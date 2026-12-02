@@ -3,11 +3,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { BarChart3, ChefHat, ClipboardList, LayoutGrid, LogOut, Menu as MoreIcon, ReceiptText, Settings as SettingsIcon, UtensilsCrossed, Wallet, X } from "lucide-react";
+import { BarChart3, ChefHat, ClipboardList, LayoutGrid, LogOut, Users, Menu as MoreIcon, ReceiptText, Settings as SettingsIcon, UtensilsCrossed, Wallet, X } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { StaffContext, type StaffContextValue } from "@/lib/staff-context";
 import type { Restaurant, Settings, StaffRole } from "@/lib/types";
 import { errorText } from "@/lib/format";
+import { BUSINESS_TYPES, modulesOf, termsOf } from "@/lib/business";
+import type { BusinessType } from "@/lib/types";
 
 type LoadState =
   | { kind: "loading" }
@@ -32,7 +34,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
       }
       const { data: member, error } = await supabase
         .from("staff_members")
-        .select("role, restaurant:restaurants(id, name, address, phone, gstin)")
+        .select("role, restaurant:restaurants(id, name, address, phone, gstin, business_type)")
         .eq("user_id", user.id)
         .limit(1)
         .maybeSingle();
@@ -54,7 +56,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
         email: user.email ?? "",
         role: member.role as StaffRole,
         restaurant,
-        settings: { ...settings, gst_rate: Number(settings.gst_rate), delivery_fee: Number(settings.delivery_fee) } as Settings,
+        settings: { ...settings, gst_rate: Number(settings.gst_rate), delivery_fee: Number(settings.delivery_fee), modules: modulesOf(settings.modules) } as Settings,
       });
     } catch (err) {
       setState({ kind: "error", message: errorText(err) });
@@ -158,17 +160,23 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
 
   // where: shown on both, only on the desktop rail, or only in the phone tab bar.
   const manager = state.role === "owner" || state.role === "manager";
+  const mods = state.settings.modules;
+  const terms = termsOf(state.restaurant.business_type);
+  // Phones have room for 5 tabs. Customers gets a tab when tables or kitchen are switched off.
+  const customersOnTab = !(mods.tables && mods.kitchen);
   const nav: { href: string; label: string; short: string; icon: typeof ReceiptText; badge?: number; where: "both" | "desktop" | "mobile"; also?: string[] }[] = [
     { href: "/pos", label: "New order", short: "Order", icon: ReceiptText, where: "both" },
-    { href: "/tables", label: "Tables", short: "Tables", icon: LayoutGrid, where: "both" },
+    ...(mods.tables ? [{ href: "/tables", label: "Tables", short: "Tables", icon: LayoutGrid, where: "both" as const }] : []),
     { href: "/held", label: "Open bills", short: "Bills", icon: ClipboardList, badge: openBills, where: "both" },
-    { href: "/kitchen", label: "Kitchen", short: "Kitchen", icon: ChefHat, where: "both" },
+    ...(mods.kitchen ? [{ href: "/kitchen", label: "Kitchen", short: "Kitchen", icon: ChefHat, where: "both" as const }] : []),
+    { href: "/customers", label: "Customers", short: "Customers", icon: Users, where: customersOnTab ? "both" : "desktop" },
     { href: "/shift", label: "Cash shift", short: "Shift", icon: Wallet, where: "desktop" },
     ...(manager ? [{ href: "/reports", label: "Reports", short: "Reports", icon: BarChart3, where: "desktop" as const }] : []),
-    { href: "/menu", label: "Menu", short: "Menu", icon: UtensilsCrossed, where: "desktop" },
+    { href: "/menu", label: terms.catalog, short: terms.catalog, icon: UtensilsCrossed, where: "desktop" },
     { href: "/settings", label: "Settings", short: "Settings", icon: SettingsIcon, where: "desktop" },
-    { href: "/more", label: "More", short: "More", icon: MoreIcon, where: "mobile", also: ["/shift", "/reports", "/menu", "/settings"] },
+    { href: "/more", label: "More", short: "More", icon: MoreIcon, where: "mobile", also: ["/shift", "/reports", "/menu", "/settings", ...(customersOnTab ? [] : ["/customers"])] },
   ];
+  const phoneTabs = nav.filter((n) => n.where !== "desktop").length;
 
   return (
     <StaffContext.Provider value={ctx}>
@@ -176,7 +184,8 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
         {/* Tablet/desktop: side rail. Phones: tab bar fixed to the bottom of the screen. */}
         <nav
           aria-label="Main"
-          className="no-print bg-ink text-sand fixed bottom-0 inset-x-0 z-30 grid grid-cols-5 pb-[env(safe-area-inset-bottom)] md:static md:z-auto md:w-52 md:min-h-screen md:flex md:flex-col md:gap-1 md:p-3 md:pb-3 shrink-0"
+          style={{ gridTemplateColumns: `repeat(${phoneTabs}, minmax(0, 1fr))` }}
+          className="no-print bg-ink text-sand fixed bottom-0 inset-x-0 z-30 grid pb-[env(safe-area-inset-bottom)] md:static md:z-auto md:w-52 md:min-h-screen md:flex md:flex-col md:gap-1 md:p-3 md:pb-3 shrink-0"
         >
           <div className="hidden md:block font-display font-bold text-lg text-orange-300 px-2 pt-1 pb-4 truncate">
             {state.restaurant.name}
@@ -244,18 +253,19 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
 function Onboarding({ email, onDone, onSignOut }: { email: string; onDone: () => void; onSignOut: () => void }) {
   const [name, setName] = useState("");
   const [sample, setSample] = useState(true);
+  const [type, setType] = useState<BusinessType>("restaurant");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   async function create(e: React.FormEvent) {
     e.preventDefault();
     if (!name.trim()) {
-      setError("Enter your restaurant's name.");
+      setError("Enter your business name.");
       return;
     }
     setBusy(true);
     setError("");
-    const { error } = await supabaseBrowser().rpc("create_restaurant", { p_name: name.trim(), p_with_sample: sample });
+    const { error } = await supabaseBrowser().rpc("create_restaurant", { p_name: name.trim(), p_with_sample: sample, p_business_type: type });
     setBusy(false);
     if (error) setError(errorText(error));
     else onDone();
@@ -265,11 +275,26 @@ function Onboarding({ email, onDone, onSignOut }: { email: string; onDone: () =>
     <main className="min-h-screen grid place-items-center p-6">
       <form onSubmit={create} className="w-full max-w-md bg-white border border-line rounded-2xl p-6 flex flex-col gap-4">
         <div>
-          <h1 className="font-display text-2xl font-bold">Set up your restaurant</h1>
+          <h1 className="font-display text-2xl font-bold">Set up your business</h1>
           <p className="text-sm text-muted">Signed in as {email}. You will be the owner.</p>
         </div>
+        <fieldset className="flex flex-col gap-2">
+          <legend className="text-sm font-semibold mb-1">Type of business</legend>
+          {BUSINESS_TYPES.map((b) => (
+            <label
+              key={b.value}
+              className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer ${type === b.value ? "border-brand bg-orange-50" : "border-line"}`}
+            >
+              <input type="radio" name="btype" checked={type === b.value} onChange={() => setType(b.value)} className="mt-1 size-4 accent-brand" />
+              <span>
+                <span className="block font-semibold">{b.label}</span>
+                <span className="block text-sm text-muted">{b.blurb}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
         <label className="flex flex-col gap-1 text-sm font-semibold">
-          Restaurant name
+          Business name
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -279,11 +304,11 @@ function Onboarding({ email, onDone, onSignOut }: { email: string; onDone: () =>
         </label>
         <label className="flex items-center gap-3 text-sm">
           <input type="checkbox" checked={sample} onChange={(e) => setSample(e.target.checked)} className="size-5 accent-brand" />
-          Add a sample menu and 12 tables (you can edit or delete them later)
+          Add sample data: {termsOf(type).sampleHint}{type === "restaurant" ? " and 12 tables" : ""} (edit or delete later)
         </label>
         {error && <p role="alert" className="text-sm text-nonveg">{error}</p>}
         <button disabled={busy} className="min-h-12 rounded-xl bg-brand text-white font-bold disabled:opacity-60">
-          {busy ? "Creating…" : "Create restaurant"}
+          {busy ? "Creating…" : "Create"}
         </button>
         <button type="button" onClick={onSignOut} className="text-sm text-muted underline">Sign out</button>
       </form>

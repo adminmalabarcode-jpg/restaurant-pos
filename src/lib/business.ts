@@ -1,0 +1,67 @@
+import type { BusinessType, Modules, OrderType } from "./types";
+
+/** Words that change with the kind of business, so one app fits a hotel, a hardware shop or a salon. */
+export interface Terms {
+  business: string;
+  catalog: string;   // nav label for the item list
+  item: string;      // one thing you sell
+  items: string;
+  takeaway: string;  // the counter / walk-in order type
+  sampleHint: string;
+}
+
+export const TERMS: Record<BusinessType, Terms> = {
+  restaurant: { business: "Restaurant", catalog: "Menu", item: "Dish", items: "Dishes", takeaway: "Takeaway", sampleHint: "12 sample dishes with photos" },
+  retail: { business: "Shop", catalog: "Products", item: "Product", items: "Products", takeaway: "Counter sale", sampleHint: "Cement, steel, sand, tiles and pipes with GST and HSN" },
+  salon: { business: "Salon", catalog: "Services", item: "Service", items: "Services", takeaway: "Walk-in", sampleHint: "Haircut, beard, facial and a few products" },
+};
+
+export const BUSINESS_TYPES: { value: BusinessType; label: string; blurb: string }[] = [
+  { value: "restaurant", label: "Restaurant / Café", blurb: "Tables, KOT, kitchen screen, delivery" },
+  { value: "retail", label: "Shop / Hardware", blurb: "Counter sales, kg/bag/sq.ft, GST invoice" },
+  { value: "salon", label: "Salon / Spa", blurb: "Services, walk-ins, customer list" },
+];
+
+export const MODULE_LABELS: { key: keyof Modules; label: string; hint: string }[] = [
+  { key: "dine_in", label: "Dine-in orders", hint: "Customers sit at a table" },
+  { key: "tables", label: "Tables screen", hint: "Floor view with table status" },
+  { key: "kot", label: "KOT", hint: "Send order tickets to the kitchen" },
+  { key: "kitchen", label: "Kitchen screen", hint: "Live screen for cooks" },
+  { key: "delivery", label: "Delivery", hint: "Address, delivery charge" },
+];
+
+export const DEFAULT_MODULES: Modules = { dine_in: true, tables: true, kot: true, kitchen: true, delivery: true };
+
+export function modulesOf(m: Partial<Modules> | null | undefined): Modules {
+  return { ...DEFAULT_MODULES, ...(m ?? {}) };
+}
+
+export function termsOf(t: BusinessType | null | undefined): Terms {
+  return TERMS[t ?? "restaurant"] ?? TERMS.restaurant;
+}
+
+export function orderTypeLabel(type: OrderType, terms: Terms) {
+  return type === "dine_in" ? "Dine-in" : type === "delivery" ? "Delivery" : terms.takeaway;
+}
+
+/** Order types this business uses, in tab order. Counter sale is always available. */
+export function enabledOrderTypes(m: Modules): OrderType[] {
+  const out: OrderType[] = [];
+  if (m.dine_in) out.push("dine_in");
+  out.push("takeaway");
+  if (m.delivery) out.push("delivery");
+  return out;
+}
+
+export const UNITS = ["nos", "kg", "g", "bag", "ton", "litre", "m", "ft", "sqft", "cft", "box", "set", "pair", "service", "plate"];
+
+/** 2 → "2", 2.5 → "2.5", 1.125 → "1.125" */
+export function fmtQty(q: number) {
+  return Number(q).toFixed(3).replace(/\.?0+$/, "");
+}
+
+/** Quantity with unit, leaving out the default "nos". */
+export function qtyWithUnit(q: number, unit?: string | null) {
+  const u = unit && unit !== "nos" && unit !== "service" && unit !== "plate" ? ` ${unit}` : "";
+  return `${fmtQty(q)}${u}`;
+}

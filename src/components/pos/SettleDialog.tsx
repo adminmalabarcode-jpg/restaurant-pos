@@ -22,14 +22,17 @@ export function SettleDialog({
   title,
   subtotal,
   deliveryFee,
-  gstRate,
+  taxSum,
+  gstLabel,
   onClose,
   onConfirm,
 }: {
   title: string;
   subtotal: number;
   deliveryFee: number;
-  gstRate: number;
+  /** Sum of (line amount × GST %) over the bill's lines, as saved on the server. */
+  taxSum: number;
+  gstLabel: string;
   onClose: () => void;
   onConfirm: (payments: PaymentInput[], discount: number) => Promise<void>;
 }) {
@@ -45,10 +48,15 @@ export function SettleDialog({
     const subP = toPaise(subtotal);
     const discP = Math.min(Math.max(toPaise(Number(discount) || 0), 0), subP);
     const baseP = subP - discP;
-    const taxP = Math.round((baseP * gstRate) / 100);
+    // Same as the server: GST on each line, scaled down by the discount, rounded to the paisa.
+    // Integer maths (BigInt) so the total matches Postgres exactly.
+    const taxU = BigInt(Math.round(taxSum * 10000)); // rupee·% × 10000
+    const num = taxU * BigInt(baseP);
+    const den = BigInt(100) * BigInt(subP || 1);
+    const taxP = subP > 0 ? Number((BigInt(2) * num + den) / (BigInt(2) * den)) : 0;
     const totalP = baseP + taxP + toPaise(deliveryFee);
     return { discP, taxP, totalP };
-  }, [subtotal, discount, gstRate, deliveryFee]);
+  }, [subtotal, discount, taxSum, deliveryFee]);
 
   const total = fromPaise(calc.totalP);
   const receivedNum = Number(received) || 0;
@@ -115,7 +123,7 @@ export function SettleDialog({
               className="w-24 min-h-9 text-right border border-line rounded-lg px-2 bg-white"
             />
           </label>
-          <Row label={`GST (${gstRate}%)`} value={money(fromPaise(calc.taxP))} muted />
+          <Row label={gstLabel} value={money(fromPaise(calc.taxP))} muted />
           {deliveryFee > 0 && <Row label="Delivery charge" value={money(deliveryFee)} muted />}
           <div className="flex justify-between font-display text-2xl font-bold pt-1 border-t border-line mt-1">
             <span>Total</span>
