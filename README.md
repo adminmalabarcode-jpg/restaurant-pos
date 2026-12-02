@@ -23,8 +23,9 @@ table `qr_token` (guest QR ordering), `feedback`, `payments.method = 'online'` (
 ## Setup (about 15 minutes)
 
 1. **Create a Supabase project** at <https://supabase.com> (free plan is fine for testing).
-2. **Create the database**: Supabase dashboard → *SQL Editor* → paste all of
-   `supabase/migrations/0001_init.sql` → *Run*.
+2. **Create the database**: Supabase dashboard → *SQL Editor* → run
+   `supabase/migrations/0001_init.sql`, then `0002_lock_down_function_access.sql`.
+   (Already done on the live project `restaurant-pos`, Mumbai region.)
 3. **Environment**: copy `.env.example` to `.env.local` and fill in
    *Project URL* and *anon public key* from *Project Settings → API*.
 4. **(Optional, for quick testing)** Supabase → *Authentication → Providers → Email* → turn off
