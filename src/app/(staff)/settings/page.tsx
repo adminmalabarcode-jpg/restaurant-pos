@@ -418,7 +418,7 @@ function BrandEditor({ editable }: { editable: boolean }) {
       </div>
       <div className="grid grid-cols-2 gap-3">
         <ColourField label="Buttons and highlights" value={brand} onChange={setBrand} disabled={!editable} />
-        <ColourField label="Side bar / bottom bar" value={sidebar} onChange={setSidebar} disabled={!editable} />
+        <ColourField label="Side bar (computer)" value={sidebar} onChange={setSidebar} disabled={!editable} />
       </div>
       {HEX_RE.test(brand) && safeBrand(brand) !== brand.toLowerCase() && (
         <p className="text-xs text-muted">This colour is very light, so buttons use a slightly darker shade to keep white text readable.</p>

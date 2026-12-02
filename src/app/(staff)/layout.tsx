@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { BarChart3, ChefHat, ClipboardList, LayoutGrid, LogOut, UserCog, Users, Menu as MoreIcon, ReceiptText, Settings as SettingsIcon, UtensilsCrossed, Wallet, X } from "lucide-react";
+import { BarChart3, ChefHat, ClipboardList, LayoutGrid, LogOut, Package, Truck, UserCog, Users, Menu as MoreIcon, ReceiptText, Settings as SettingsIcon, UtensilsCrossed, Wallet, X } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { StaffContext, type StaffContextValue } from "@/lib/staff-context";
 import type { Restaurant, Settings, StaffRole } from "@/lib/types";
@@ -237,6 +237,10 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
   const terms = termsOf(state.restaurant.business_type);
   // Phones have room for 5 tabs. Customers gets a tab when tables or kitchen are switched off.
   const customersOnTab = !(mods.tables && mods.kitchen);
+  const stockOn = Boolean(mods.stock) && state.restaurant.allowed_modules?.stock !== false && (can("stock") || can("menu"));
+  // Phones show at most 5 tabs: Order, Bills, More plus whatever fits.
+  const usedTabs = 3 + (mods.tables ? 1 : 0) + (mods.kitchen ? 1 : 0) + (customersOnTab ? 1 : 0);
+  const stockOnTab = stockOn && usedTabs < 5;
   type NavItem = { href: string; label: string; short: string; icon: typeof ReceiptText; badge?: number; where: "both" | "desktop" | "mobile"; also?: string[] };
   const nav: NavItem[] = [
     ...(can("billing") ? [{ href: "/pos", label: "New order", short: "Order", icon: ReceiptText, where: "both" as const }] : []),
@@ -248,10 +252,12 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
       : []),
     ...(can("shift") ? [{ href: "/shift", label: "Cash shift", short: "Shift", icon: Wallet, where: "desktop" as const }] : []),
     ...(can("reports") && state.restaurant.allowed_modules?.reports !== false ? [{ href: "/reports", label: "Reports", short: "Reports", icon: BarChart3, where: "desktop" as const }] : []),
+    ...(stockOn ? [{ href: "/stock", label: "Stock", short: "Stock", icon: Package, where: stockOnTab ? ("both" as const) : ("desktop" as const) }] : []),
+    ...(stockOn && can("stock") ? [{ href: "/purchases", label: "Purchases", short: "Purchases", icon: Truck, where: "desktop" as const }] : []),
     { href: "/menu", label: terms.catalog, short: terms.catalog, icon: UtensilsCrossed, where: "desktop" },
     ...(isOwner ? [{ href: "/staff", label: "Staff", short: "Staff", icon: UserCog, where: "desktop" as const }] : []),
     { href: "/settings", label: "Settings", short: "Settings", icon: SettingsIcon, where: "desktop" },
-    { href: "/more", label: "More", short: "More", icon: MoreIcon, where: "mobile", also: ["/shift", "/reports", "/menu", "/settings", "/staff", ...(customersOnTab ? [] : ["/customers"])] },
+    { href: "/more", label: "More", short: "More", icon: MoreIcon, where: "mobile", also: ["/shift", "/reports", "/menu", "/settings", "/staff", ...(customersOnTab ? [] : ["/customers"]), ...(stockOn && !stockOnTab ? ["/stock"] : []), ...(stockOn && can("stock") ? ["/purchases"] : [])] },
   ];
   const phoneTabs = nav.filter((n) => n.where !== "desktop").length;
   // Pages this person may open: every nav entry plus pages reached from More.
@@ -266,6 +272,8 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
   if (!(can("reports") && state.restaurant.allowed_modules?.reports !== false)) blockedOnMore.add("/reports");
   if (!isOwner) blockedOnMore.add("/staff");
   if (state.restaurant.allowed_modules?.customers === false) blockedOnMore.add("/customers");
+  if (!stockOn) blockedOnMore.add("/stock");
+  if (!(stockOn && can("stock"))) blockedOnMore.add("/purchases");
   const pathAllowed =
     !blockedOnMore.has("/" + pathname.split("/")[1]) &&
     allowedPaths.some((p) => pathname === p || pathname.startsWith(p + "/"));
@@ -278,7 +286,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
         <nav
           aria-label="Main"
           style={{ gridTemplateColumns: `repeat(${phoneTabs}, minmax(0, 1fr))` }}
-          className="no-print bg-sidebar text-sidebar-fg fixed bottom-0 inset-x-0 z-30 grid pb-[env(safe-area-inset-bottom)] md:static md:z-auto md:w-52 md:min-h-screen md:flex md:flex-col md:gap-1 md:p-3 md:pb-3 shrink-0"
+          className="no-print fixed z-30 grid gap-1 p-1.5 inset-x-3 bottom-[calc(10px+env(safe-area-inset-bottom))] rounded-[22px] bg-white text-ink shadow-[0_10px_30px_rgba(22,21,26,0.14)] md:static md:z-auto md:inset-x-auto md:bottom-auto md:rounded-none md:shadow-none md:bg-sidebar md:text-sidebar-fg md:w-56 md:min-h-screen md:flex md:flex-col md:gap-1 md:p-3 shrink-0"
         >
           <div className="hidden md:flex items-center gap-2 font-display font-bold text-lg text-sidebar-accent px-2 pt-1 pb-4 min-w-0">
             {state.restaurant.logo_url && (
@@ -298,15 +306,17 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
                 key={href}
                 href={href}
                 aria-label={label}
-                className={`${visibility} relative flex-col md:flex-row items-center justify-center md:justify-start gap-0.5 md:gap-2 min-h-16 md:min-h-11 md:px-3 md:rounded-xl text-[11px] md:text-sm ${
-                  active ? "text-sidebar-accent md:bg-brand md:text-white font-semibold" : "md:hover:bg-sidebar-hover"
+                className={`${visibility} relative flex-col md:flex-row items-center justify-center md:justify-start gap-0.5 md:gap-2.5 min-h-14 md:min-h-11 px-1 md:px-3 rounded-2xl md:rounded-xl text-[11px] md:text-sm transition-colors ${
+                  active
+                    ? "bg-brand-soft text-brand font-bold md:bg-brand md:text-white md:shadow-[0_6px_16px_rgba(0,0,0,0.18)]"
+                    : "text-muted md:text-sidebar-fg md:opacity-80 md:hover:opacity-100 md:hover:bg-sidebar-hover"
                 }`}
               >
                 <Icon size={22} className="md:size-[18px]" aria-hidden />
-                <span className="md:hidden text-[10px]">{short}</span>
+                <span className="md:hidden text-[10px] leading-none">{short}</span>
                 <span className="hidden md:inline">{label}</span>
                 {badge ? (
-                  <span className="absolute top-1.5 left-1/2 ml-2 md:static md:ml-auto bg-sidebar-accent text-ink rounded-full px-1.5 md:px-2 text-[10px] md:text-xs font-bold">
+                  <span className="absolute top-1 left-1/2 ml-2 md:static md:ml-auto bg-brand text-white md:bg-sidebar-accent md:text-ink rounded-full px-1.5 md:px-2 text-[10px] md:text-xs font-bold">
                     {badge}
                   </span>
                 ) : null}
@@ -321,7 +331,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
             Sign out
           </button>
         </nav>
-        <div className="flex-1 min-w-0 pb-[calc(64px+env(safe-area-inset-bottom))] md:pb-0">
+        <div className="flex-1 min-w-0 pb-[calc(92px+env(safe-area-inset-bottom))] md:pb-0">
           <PlanBanner restaurant={state.restaurant} support={support} isOwner={isOwner} />
           {pathAllowed ? children : <NotAvailable to={firstPage} />}
         </div>

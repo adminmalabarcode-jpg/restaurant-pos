@@ -23,11 +23,17 @@ interface Draft {
   allow_decimal: boolean;
   tax_rate: string; // "" = use the default GST rate from Settings
   hsn: string;
+  track_stock: boolean;
+  opening: string; // stock to start with, new items only
+  reorder: string;
+  cost: string;
+  barcode: string;
 }
 
 const EMPTY: Draft = {
   name: "", description: "", price: "", category_id: "", is_veg: true, is_available: true, image_url: null,
   unit: "nos", allow_decimal: false, tax_rate: "", hsn: "",
+  track_stock: false, opening: "", reorder: "", cost: "", barcode: "",
 };
 const GST_SLABS = ["0", "5", "12", "18", "28"];
 
@@ -125,11 +131,21 @@ export default function MenuPage() {
         allow_decimal: draft.allow_decimal,
         tax_rate: taxRate,
         hsn: draft.hsn.trim() || null,
+        track_stock: draft.track_stock,
+        reorder_level: draft.reorder === "" ? null : Number(draft.reorder),
+        cost_price: draft.cost === "" ? null : Number(draft.cost),
+        barcode: draft.barcode.trim() || null,
       };
-      const { error } = draft.id
-        ? await supabase.from("menu_items").update(row).eq("id", draft.id)
-        : await supabase.from("menu_items").insert({ ...row, sort: items.length + 1 });
+      const { data: saved, error } = draft.id
+        ? await supabase.from("menu_items").update(row).eq("id", draft.id).select("id").single()
+        : await supabase.from("menu_items").insert({ ...row, sort: items.length + 1 }).select("id").single();
       if (error) throw error;
+      // Opening stock goes through the stock log so it shows in history.
+      const opening = Number(draft.opening);
+      if (!draft.id && draft.track_stock && opening > 0) {
+        const { error: sErr } = await supabase.rpc("adjust_stock", { p_item: (saved as { id: string }).id, p_change: opening, p_kind: "opening", p_note: "Opening stock" });
+        if (sErr) toast(`Saved, but opening stock failed: ${errorText(sErr)}`, "error");
+      }
       toast(draft.id ? `${draft.name.trim()} saved` : `${draft.name.trim()} added`);
       setDraft(null);
       setFile(null);
@@ -250,6 +266,11 @@ export default function MenuPage() {
                             allow_decimal: i.allow_decimal,
                             tax_rate: i.tax_rate === null || i.tax_rate === undefined ? "" : String(Number(i.tax_rate)),
                             hsn: i.hsn ?? "",
+                            track_stock: i.track_stock,
+                            opening: "",
+                            reorder: i.reorder_level === null || i.reorder_level === undefined ? "" : String(Number(i.reorder_level)),
+                            cost: i.cost_price === null || i.cost_price === undefined ? "" : String(Number(i.cost_price)),
+                            barcode: i.barcode ?? "",
                           });
                           setFile(null);
                         }}
@@ -327,6 +348,37 @@ export default function MenuPage() {
                 <input value={draft.hsn} onChange={(e) => setDraft({ ...draft, hsn: e.target.value.replace(/[^0-9]/g, "").slice(0, 8) })} inputMode="numeric" className="min-h-11 rounded-xl border border-line px-3 font-normal" />
               </label>
             </div>
+            <section className="rounded-2xl bg-sand p-3 flex flex-col gap-3">
+              <label className="flex items-center gap-3 text-sm font-semibold">
+                <input type="checkbox" checked={draft.track_stock} onChange={(e) => setDraft({ ...draft, track_stock: e.target.checked })} className="size-5 accent-brand" />
+                Track stock for this {item}
+              </label>
+              {draft.track_stock && (
+                <div className="grid grid-cols-2 gap-3">
+                  {!draft.id && (
+                    <label className="flex flex-col gap-1 text-sm font-semibold">
+                      Opening stock ({draft.unit || "nos"})
+                      <input inputMode="decimal" value={draft.opening} onChange={(e) => setDraft({ ...draft, opening: e.target.value.replace(/[^0-9.]/g, "") })} className="min-h-11 rounded-xl border border-line px-3 font-normal bg-white" />
+                    </label>
+                  )}
+                  <label className="flex flex-col gap-1 text-sm font-semibold">
+                    Reorder at
+                    <input inputMode="decimal" value={draft.reorder} onChange={(e) => setDraft({ ...draft, reorder: e.target.value.replace(/[^0-9.]/g, "") })} className="min-h-11 rounded-xl border border-line px-3 font-normal bg-white" />
+                  </label>
+                  <label className="flex flex-col gap-1 text-sm font-semibold">
+                    Cost price (₹)
+                    <input inputMode="decimal" value={draft.cost} onChange={(e) => setDraft({ ...draft, cost: e.target.value.replace(/[^0-9.]/g, "") })} className="min-h-11 rounded-xl border border-line px-3 font-normal bg-white" />
+                  </label>
+                </div>
+              )}
+              {!isRestaurant && (
+                <label className="flex flex-col gap-1 text-sm font-semibold">
+                  Barcode (scan or type)
+                  <input value={draft.barcode} onChange={(e) => setDraft({ ...draft, barcode: e.target.value.trim() })} className="min-h-11 rounded-xl border border-line px-3 font-normal bg-white" />
+                </label>
+              )}
+              {draft.id && draft.track_stock && <p className="text-xs text-muted">Change the stock count from the Stock page so it is recorded.</p>}
+            </section>
             <div className="flex gap-4 text-sm">
               {isRestaurant && (
                 <>

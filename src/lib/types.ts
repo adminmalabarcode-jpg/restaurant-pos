@@ -34,6 +34,7 @@ export interface Modules {
   kot: boolean;
   kitchen: boolean;
   delivery: boolean;
+  stock: boolean;
 }
 
 export interface Customer {
@@ -83,6 +84,11 @@ export interface MenuItem {
   hsn: string | null;
   unit: string;
   allow_decimal: boolean;
+  track_stock: boolean;
+  stock_qty: number;
+  reorder_level: number | null;
+  cost_price: number | null;
+  barcode: string | null;
 }
 
 export interface DiningArea {

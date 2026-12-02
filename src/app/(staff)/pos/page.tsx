@@ -386,14 +386,14 @@ function PosScreen() {
           </Link>
         )}
         <div className="flex flex-wrap items-center gap-3 justify-between">
-          <div role="tablist" aria-label="Order type" className="w-full sm:w-auto flex bg-white border border-line rounded-xl p-1 gap-1">
+          <div role="tablist" aria-label="Order type" className="w-full sm:w-auto flex bg-track rounded-2xl p-1 gap-1">
             {typeTabs.map((t) => (
               <button
                 key={t}
                 role="tab"
                 aria-selected={orderType === t}
                 onClick={() => setOrderType(t)}
-                className={`flex-1 sm:flex-none px-4 min-h-10 rounded-lg text-sm font-semibold ${orderType === t ? "bg-ink text-white" : "text-ink-2"}`}
+                className={`flex-1 sm:flex-none px-4 min-h-10 rounded-xl text-sm font-bold transition-colors ${orderType === t ? "bg-white text-ink shadow-[0_1px_3px_rgba(22,21,26,0.14)]" : "text-muted"}`}
               >
                 {orderTypeLabel(t, terms)}
               </button>
@@ -405,7 +405,19 @@ function PosScreen() {
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder={`Search ${terms.item.toLowerCase()}`}
+              onKeyDown={(e) => {
+                // Barcode scanners type the code and press Enter.
+                if (e.key !== "Enter") return;
+                const code = search.trim();
+                const hit = items.find((i) => i.barcode && i.barcode === code && i.is_available);
+                if (hit) {
+                  e.preventDefault();
+                  addItem(hit);
+                  setSearch("");
+                  toast(`${hit.name} added`, "info");
+                }
+              }}
+              placeholder={isRestaurant ? `Search ${terms.item.toLowerCase()}` : `Search ${terms.item.toLowerCase()} or scan barcode`}
               className="flex-1 min-w-0 bg-transparent outline-none text-sm"
             />
           </label>
@@ -649,7 +661,7 @@ function PosScreen() {
       {itemCount > 0 && !sheetOpen && (
         <button
           onClick={() => setSheetOpen(true)}
-          className="md:hidden no-print fixed left-3 right-3 bottom-[calc(72px+env(safe-area-inset-bottom))] z-30 bg-brand text-white rounded-2xl pl-4 pr-3 min-h-14 flex items-center justify-between font-semibold shadow-lg"
+          className="md:hidden no-print fixed left-3 right-3 bottom-[calc(96px+env(safe-area-inset-bottom))] z-30 bg-brand text-white rounded-2xl pl-4 pr-3 min-h-14 flex items-center justify-between font-semibold shadow-lg"
         >
           <span className="flex flex-col items-start leading-tight">
             <span>{itemCount} {itemCount === 1 ? "item" : "items"} · {money(total)}</span>

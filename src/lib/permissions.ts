@@ -10,7 +10,8 @@ export type Perm =
   | "reports"
   | "menu"
   | "settings"
-  | "customers";
+  | "customers"
+  | "stock";
 
 export const PERMS: { key: Perm; label: string; hint: string }[] = [
   { key: "billing", label: "Make bills", hint: "Add items, hold bills, send KOT" },
@@ -23,6 +24,7 @@ export const PERMS: { key: Perm; label: string; hint: string }[] = [
   { key: "menu", label: "Edit items", hint: "Add or change items, prices, photos" },
   { key: "settings", label: "Settings", hint: "Business details, GST, features, tables" },
   { key: "customers", label: "Edit customers", hint: "Change or delete customer details" },
+  { key: "stock", label: "Stock and purchases", hint: "Adjust stock, enter supplier bills, pay suppliers" },
 ];
 
 export const ALL_PERMS: Perm[] = PERMS.map((p) => p.key);
@@ -38,7 +40,7 @@ export function rolePresets(type: BusinessType): RolePreset[] {
   const cashier: RolePreset = { title: "Cashier", perms: ["billing", "settle", "shift", "customers"] };
   const accountant: RolePreset = { title: "Accountant", perms: ["reports"] };
   if (type === "retail")
-    return [manager, cashier, { title: "Sales staff", perms: ["billing"] }, { title: "Store keeper", perms: ["billing", "menu"] }, accountant];
+    return [manager, cashier, { title: "Sales staff", perms: ["billing"] }, { title: "Store keeper", perms: ["billing", "menu", "stock"] }, accountant];
   if (type === "salon")
     return [manager, { title: "Receptionist", perms: ["billing", "settle", "shift", "customers"] }, { title: "Stylist", perms: ["billing"] }, accountant];
   return [manager, cashier, { title: "Waiter", perms: ["billing"] }, { title: "Kitchen", perms: ["kitchen"] }, accountant];

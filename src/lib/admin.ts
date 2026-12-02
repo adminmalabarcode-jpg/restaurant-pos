@@ -32,12 +32,13 @@ export const FEATURES: { key: keyof AllowedModules; label: string; hint: string 
   { key: "delivery", label: "Delivery", hint: "Address and delivery charge" },
   { key: "customers", label: "Customers", hint: "Customer list and history" },
   { key: "reports", label: "Reports", hint: "Day-end sales report" },
+  { key: "stock", label: "Stock and purchases", hint: "Stock, suppliers, purchase bills" },
 ];
 
 export const DEFAULT_FEATURES: Record<BusinessType, AllowedModules> = {
-  restaurant: { dine_in: true, tables: true, kot: true, kitchen: true, delivery: true, customers: true, reports: true },
-  retail: { dine_in: false, tables: false, kot: false, kitchen: false, delivery: true, customers: true, reports: true },
-  salon: { dine_in: false, tables: false, kot: false, kitchen: false, delivery: false, customers: true, reports: true },
+  restaurant: { dine_in: true, tables: true, kot: true, kitchen: true, delivery: true, customers: true, reports: true, stock: true },
+  retail: { dine_in: false, tables: false, kot: false, kitchen: false, delivery: true, customers: true, reports: true, stock: true },
+  salon: { dine_in: false, tables: false, kot: false, kitchen: false, delivery: false, customers: true, reports: true, stock: true },
 };
 
 export const TYPE_LABEL: Record<BusinessType, string> = { restaurant: "Restaurant", retail: "Shop", salon: "Salon" };

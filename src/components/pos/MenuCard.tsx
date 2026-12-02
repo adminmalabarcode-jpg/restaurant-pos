@@ -66,6 +66,11 @@ export function MenuCard({
         </span>
         {qty > 0 && <span className="bg-brand text-white rounded-full text-xs font-bold px-2.5 py-0.5">×{fmtQty(qty)}</span>}
       </span>
+      {item.track_stock && (
+        <span className={`text-[11px] font-bold ${Number(item.stock_qty) <= 0 ? "text-nonveg" : item.reorder_level !== null && Number(item.stock_qty) <= Number(item.reorder_level) ? "text-[#9A5B00]" : "text-muted"}`}>
+          {Number(item.stock_qty) <= 0 ? "Out of stock" : `${fmtQty(Number(item.stock_qty))} ${item.unit} left`}
+        </span>
+      )}
     </button>
   );
 }
