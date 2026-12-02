@@ -2,6 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
 import { ChevronRight, Minus, Plus, Search, StickyNote, Trash2, X } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useStaff } from "@/lib/staff-context";
@@ -62,6 +63,18 @@ function PosScreen() {
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
   const [settle, setSettle] = useState<SettleState | null>(null);
+
+  // Remind the cashier to open a cash shift before billing.
+  const [shiftOpen, setShiftOpen] = useState(true);
+  useEffect(() => {
+    supabase
+      .from("shifts")
+      .select("id")
+      .eq("restaurant_id", restaurant.id)
+      .eq("status", "open")
+      .maybeSingle()
+      .then(({ data }: { data: { id: string } | null }) => setShiftOpen(Boolean(data)));
+  }, [supabase, restaurant.id]);
 
   // ---- Load menu, tables ----
   useEffect(() => {
@@ -288,6 +301,12 @@ function PosScreen() {
     <div className="md:flex min-h-screen">
       {/* ---------- Menu ---------- */}
       <main className="flex-1 min-w-0 px-3 pt-3 pb-40 md:p-6 flex flex-col gap-3 md:gap-4">
+        {!shiftOpen && (
+          <Link href="/shift" className="bg-brand-soft border border-brand-line rounded-xl px-3 py-2 text-sm flex items-center justify-between gap-2">
+            <span><strong>No cash shift open.</strong> Open one to track the cash drawer.</span>
+            <span className="font-semibold text-brand whitespace-nowrap">Open shift ›</span>
+          </Link>
+        )}
         <div className="flex flex-wrap items-center gap-3 justify-between">
           <div role="tablist" aria-label="Order type" className="w-full sm:w-auto flex bg-white border border-line rounded-xl p-1 gap-1">
             {typeTabs.map((t) => (

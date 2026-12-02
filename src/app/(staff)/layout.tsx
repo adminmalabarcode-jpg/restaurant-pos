@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ChefHat, ClipboardList, LayoutGrid, LogOut, ReceiptText, Settings as SettingsIcon, UtensilsCrossed, X } from "lucide-react";
+import { BarChart3, ChefHat, ClipboardList, LayoutGrid, LogOut, Menu as MoreIcon, ReceiptText, Settings as SettingsIcon, UtensilsCrossed, Wallet, X } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { StaffContext, type StaffContextValue } from "@/lib/staff-context";
 import type { Restaurant, Settings, StaffRole } from "@/lib/types";
@@ -156,13 +156,18 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
     return <Onboarding email={state.email} onDone={load} onSignOut={signOut} />;
   }
 
-  const nav = [
-    { href: "/pos", label: "New order", short: "Order", icon: ReceiptText },
-    { href: "/tables", label: "Tables", short: "Tables", icon: LayoutGrid },
-    { href: "/held", label: "Open bills", short: "Bills", icon: ClipboardList, badge: openBills },
-    { href: "/kitchen", label: "Kitchen", short: "Kitchen", icon: ChefHat },
-    { href: "/menu", label: "Menu", short: "Menu", icon: UtensilsCrossed },
-    { href: "/settings", label: "Settings", short: "Settings", icon: SettingsIcon },
+  // where: shown on both, only on the desktop rail, or only in the phone tab bar.
+  const manager = state.role === "owner" || state.role === "manager";
+  const nav: { href: string; label: string; short: string; icon: typeof ReceiptText; badge?: number; where: "both" | "desktop" | "mobile"; also?: string[] }[] = [
+    { href: "/pos", label: "New order", short: "Order", icon: ReceiptText, where: "both" },
+    { href: "/tables", label: "Tables", short: "Tables", icon: LayoutGrid, where: "both" },
+    { href: "/held", label: "Open bills", short: "Bills", icon: ClipboardList, badge: openBills, where: "both" },
+    { href: "/kitchen", label: "Kitchen", short: "Kitchen", icon: ChefHat, where: "both" },
+    { href: "/shift", label: "Cash shift", short: "Shift", icon: Wallet, where: "desktop" },
+    ...(manager ? [{ href: "/reports", label: "Reports", short: "Reports", icon: BarChart3, where: "desktop" as const }] : []),
+    { href: "/menu", label: "Menu", short: "Menu", icon: UtensilsCrossed, where: "desktop" },
+    { href: "/settings", label: "Settings", short: "Settings", icon: SettingsIcon, where: "desktop" },
+    { href: "/more", label: "More", short: "More", icon: MoreIcon, where: "mobile", also: ["/shift", "/reports", "/menu", "/settings"] },
   ];
 
   return (
@@ -171,19 +176,23 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
         {/* Tablet/desktop: side rail. Phones: tab bar fixed to the bottom of the screen. */}
         <nav
           aria-label="Main"
-          className="no-print bg-ink text-sand fixed bottom-0 inset-x-0 z-30 grid grid-cols-6 pb-[env(safe-area-inset-bottom)] md:static md:z-auto md:w-52 md:min-h-screen md:flex md:flex-col md:gap-1 md:p-3 md:pb-3 shrink-0"
+          className="no-print bg-ink text-sand fixed bottom-0 inset-x-0 z-30 grid grid-cols-5 pb-[env(safe-area-inset-bottom)] md:static md:z-auto md:w-52 md:min-h-screen md:flex md:flex-col md:gap-1 md:p-3 md:pb-3 shrink-0"
         >
           <div className="hidden md:block font-display font-bold text-lg text-orange-300 px-2 pt-1 pb-4 truncate">
             {state.restaurant.name}
           </div>
-          {nav.map(({ href, label, short, icon: Icon, badge }) => {
-            const active = pathname === href || (href !== "/pos" && pathname.startsWith(href));
+          {nav.map(({ href, label, short, icon: Icon, badge, where, also }) => {
+            const active =
+              pathname === href ||
+              (href !== "/pos" && pathname.startsWith(href)) ||
+              (also ?? []).some((p) => pathname.startsWith(p));
+            const visibility = where === "desktop" ? "hidden md:flex" : where === "mobile" ? "flex md:hidden" : "flex";
             return (
               <Link
                 key={href}
                 href={href}
                 aria-label={label}
-                className={`relative flex flex-col md:flex-row items-center justify-center md:justify-start gap-0.5 md:gap-2 min-h-16 md:min-h-11 md:px-3 md:rounded-xl text-[11px] md:text-sm ${
+                className={`${visibility} relative flex-col md:flex-row items-center justify-center md:justify-start gap-0.5 md:gap-2 min-h-16 md:min-h-11 md:px-3 md:rounded-xl text-[11px] md:text-sm ${
                   active ? "text-orange-300 md:bg-brand md:text-white font-semibold" : "md:hover:bg-white/10"
                 }`}
               >

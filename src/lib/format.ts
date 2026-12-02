@@ -28,3 +28,24 @@ export function errorText(err: unknown): string {
   }
   return "Something went wrong. Try again.";
 }
+
+/** Today's date in India as YYYY-MM-DD (the restaurant's business day). */
+export function todayLocal(timeZone = "Asia/Kolkata"): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+}
+
+/** Moves a YYYY-MM-DD date by whole days. */
+export function shiftDate(day: string, days: number): string {
+  const d = new Date(`${day}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+export function timeOf(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  return new Date(iso).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
+}
+
+export function prettyDay(day: string): string {
+  return new Date(`${day}T12:00:00Z`).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+}
