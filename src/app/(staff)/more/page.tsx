@@ -11,8 +11,8 @@ export default function MorePage() {
   const m = settings.modules;
   const links = [
     ...(can("shift") ? [{ href: "/shift", label: "Cash shift", help: "Open, cash in/out, close and count", icon: Wallet }] : []),
-    ...(can("reports") ? [{ href: "/reports", label: "Day-end report", help: "Sales, payments, top items, CSV", icon: BarChart3 }] : []),
-    ...(m.tables && m.kitchen ? [{ href: "/customers", label: "Customers", help: "Phone, GSTIN, visits and spend", icon: Users }] : []),
+    ...(can("reports") && restaurant.allowed_modules?.reports !== false ? [{ href: "/reports", label: "Day-end report", help: "Sales, payments, top items, CSV", icon: BarChart3 }] : []),
+    ...(m.tables && m.kitchen && restaurant.allowed_modules?.customers !== false ? [{ href: "/customers", label: "Customers", help: "Phone, GSTIN, visits and spend", icon: Users }] : []),
     { href: "/menu", label: terms.catalog, help: `${terms.items}, prices, GST, photos`, icon: UtensilsCrossed },
     ...(isOwner ? [{ href: "/staff", label: "Staff", help: "Logins, jobs and what each person can do", icon: UserCog }] : []),
     { href: "/settings", label: "Settings", help: "Features, printing, GST, sign out", icon: Settings },

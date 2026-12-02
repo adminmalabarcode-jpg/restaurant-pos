@@ -140,15 +140,15 @@ Permissions: make bills, take payment, give discount, cancel bills, kitchen scre
 
 Keep **Confirm email** turned on in Supabase → Authentication → Sign In / Providers, so nobody can sign up with a staff member's email before they do.
 
-## Super admin (software provider)
+## Control Center (super admin)
 
-The account `hishamv4@gmail.com` is the super admin (table `platform_admins`). It opens **/admin** (Super admin in the side bar) to:
+The software provider signs in at **/admin/login** (separate from the business login at /login). Business owners and staff never see it. Super admins are listed in `platform_admins`; manage them in **Control Center → Settings → Super admins** (the account must exist first).
 
-- create a business for an owner's email (they sign up with it and land in their business)
-- set the type, plan (free trial / paid / paused), valid-until date, features and staff-login limit
-- extend by a month or a year, pause or re-activate
-- set the support contact shown to businesses when a trial or plan ends
+- **Overview:** businesses, sales today across all businesses, a 14-day sales chart, plans ending soon, locked businesses, owners who have not signed up.
+- **Businesses:** cards or list with search and filters; create a business for an owner's email with type, plan, end date, features and staff limit.
+- **Business page:** usage, plan (+1 month / +1 year, no end date), feature switches that apply at once, type and staff limit, pause / activate, copy an invite message for the owner.
+- **Settings:** support contact shown to businesses, super admins, sign-in addresses.
 
-Anyone can still sign up and start a **14-day free trial** (one business per person). When a trial or plan ends, or a business is paused, billing locks; data and reports stay readable. Owners cannot change their own type, plan, features or limits; the database enforces this.
+Anyone can still sign up at /login and start a **14-day free trial** (one business per person). When a trial or plan ends, or a business is paused, billing locks; data and reports stay readable. Owners cannot change their own type, plan, features or limits; the database enforces this. Inside a business, a page only opens if its feature is on for that business and allowed for that person.
 
 Each business chooses its own colours (buttons and side bar) and logo in **Settings → Colours and logo**.

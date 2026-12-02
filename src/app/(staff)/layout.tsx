@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { BarChart3, ChefHat, ClipboardList, LayoutGrid, LogOut, ShieldCheck, UserCog, Users, Menu as MoreIcon, ReceiptText, Settings as SettingsIcon, UtensilsCrossed, Wallet, X } from "lucide-react";
+import { BarChart3, ChefHat, ClipboardList, LayoutGrid, LogOut, UserCog, Users, Menu as MoreIcon, ReceiptText, Settings as SettingsIcon, UtensilsCrossed, Wallet, X } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { StaffContext, type StaffContextValue } from "@/lib/staff-context";
 import type { Restaurant, Settings, StaffRole } from "@/lib/types";
@@ -36,7 +36,6 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
   const pathname = usePathname();
   const [state, setState] = useState<LoadState>({ kind: "loading" });
   const [openBills, setOpenBills] = useState(0);
-  const [isAdmin, setIsAdmin] = useState(false);
   const [support, setSupport] = useState<{ support_name: string; support_phone: string | null; support_email: string | null } | null>(null);
   const { toast } = useNotify();
 
@@ -55,7 +54,6 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
         supabase.rpc("is_platform_admin"),
         supabase.from("platform_settings").select("support_name, support_phone, support_email").maybeSingle(),
       ]);
-      setIsAdmin(Boolean(adminFlag));
       setSupport(sup ?? null);
       const { data: members, error } = await supabase
         .from("staff_members")
@@ -69,6 +67,10 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
         | { role: StaffRole; title: string | null; perms: Perm[] | null; active: boolean; restaurant: unknown }
         | undefined;
       if (!member) {
+        if (adminFlag) {
+          router.replace("/admin");
+          return;
+        }
         setState({ kind: "onboarding", userId: user.id, email: user.email ?? "" });
         return;
       }
@@ -225,7 +227,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
     );
   }
   if (state.kind === "onboarding") {
-    return <Onboarding isAdmin={isAdmin} email={state.email} onDone={load} onSignOut={signOut} />;
+    return <Onboarding email={state.email} onDone={load} onSignOut={signOut} />;
   }
 
   // where: shown on both, only on the desktop rail, or only in the phone tab bar.
@@ -249,10 +251,25 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
     { href: "/menu", label: terms.catalog, short: terms.catalog, icon: UtensilsCrossed, where: "desktop" },
     ...(isOwner ? [{ href: "/staff", label: "Staff", short: "Staff", icon: UserCog, where: "desktop" as const }] : []),
     { href: "/settings", label: "Settings", short: "Settings", icon: SettingsIcon, where: "desktop" },
-    ...(isAdmin ? [{ href: "/admin", label: "Super admin", short: "Admin", icon: ShieldCheck, where: "desktop" as const }] : []),
     { href: "/more", label: "More", short: "More", icon: MoreIcon, where: "mobile", also: ["/shift", "/reports", "/menu", "/settings", "/staff", ...(customersOnTab ? [] : ["/customers"])] },
   ];
   const phoneTabs = nav.filter((n) => n.where !== "desktop").length;
+  // Pages this person may open: every nav entry plus pages reached from More.
+  const allowedPaths = [
+    ...nav.flatMap((n) => [n.href, ...(n.also ?? [])]),
+    "/more",
+    "/settings",
+    "/menu",
+  ].filter((p, i, arr) => arr.indexOf(p) === i);
+  const blockedOnMore = new Set<string>();
+  if (!can("shift")) blockedOnMore.add("/shift");
+  if (!(can("reports") && state.restaurant.allowed_modules?.reports !== false)) blockedOnMore.add("/reports");
+  if (!isOwner) blockedOnMore.add("/staff");
+  if (state.restaurant.allowed_modules?.customers === false) blockedOnMore.add("/customers");
+  const pathAllowed =
+    !blockedOnMore.has("/" + pathname.split("/")[1]) &&
+    allowedPaths.some((p) => pathname === p || pathname.startsWith(p + "/"));
+  const firstPage = nav.find((n) => n.where !== "mobile")?.href ?? "/more";
 
   return (
     <StaffContext.Provider value={ctx}>
@@ -306,7 +323,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
         </nav>
         <div className="flex-1 min-w-0 pb-[calc(64px+env(safe-area-inset-bottom))] md:pb-0">
           <PlanBanner restaurant={state.restaurant} support={support} isOwner={isOwner} />
-          {children}
+          {pathAllowed ? children : <NotAvailable to={firstPage} />}
         </div>
         {readyAlerts.length > 0 && (
           <div className="no-print fixed top-3 right-3 left-3 md:left-auto md:w-80 z-[60] flex flex-col gap-2" role="status">
@@ -333,7 +350,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
   );
 }
 
-function Onboarding({ email, isAdmin, onDone, onSignOut }: { email: string; isAdmin: boolean; onDone: () => void; onSignOut: () => void }) {
+function Onboarding({ email, onDone, onSignOut }: { email: string; onDone: () => void; onSignOut: () => void }) {
   const [name, setName] = useState("");
   const [sample, setSample] = useState(true);
   const [type, setType] = useState<BusinessType>("restaurant");
@@ -363,9 +380,7 @@ function Onboarding({ email, isAdmin, onDone, onSignOut }: { email: string; isAd
             Signed in as {email}. You will be the owner. All features are open during the trial; no card needed.
           </p>
           <p className="text-sm text-muted mt-1">Were you invited by your employer? Ask them to check the email they used for you.</p>
-          {isAdmin && (
-            <Link href="/admin" className="inline-block mt-2 text-sm font-semibold text-brand underline">Go to Super admin</Link>
-          )}
+
         </div>
         <fieldset className="flex flex-col gap-2">
           <legend className="text-sm font-semibold mb-1">Type of business</legend>
@@ -439,6 +454,22 @@ function PlanBanner({ restaurant, support, isOwner }: { restaurant: Restaurant; 
     <div role="status" className={`no-print px-4 py-2.5 text-sm font-medium ${tone}`}>
       {text}
       {contact && <span className="block sm:inline sm:ml-2 font-semibold">{contact}</span>}
+    </div>
+  );
+}
+
+/** Shown when a page's feature is off for this business or this person. */
+function NotAvailable({ to }: { to: string }) {
+  const router = useRouter();
+  useEffect(() => {
+    const t = window.setTimeout(() => router.replace(to), 1800);
+    return () => window.clearTimeout(t);
+  }, [router, to]);
+  return (
+    <div className="p-8 flex flex-col items-center text-center gap-3">
+      <p className="font-semibold">This feature is not turned on for you.</p>
+      <p className="text-sm text-muted">Taking you back…</p>
+      <Link href={to} className="min-h-11 px-4 rounded-xl border border-ink font-semibold grid place-items-center">Go back now</Link>
     </div>
   );
 }

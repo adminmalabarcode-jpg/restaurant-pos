@@ -1,7 +1,7 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC_PATHS = ["/login"];
+const PUBLIC_PATHS = ["/login", "/admin/login"];
 
 export async function middleware(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -32,8 +32,10 @@ export async function middleware(request: NextRequest) {
 
   if (!user && !isPublic) {
     const url = request.nextUrl.clone();
-    url.pathname = "/login";
-    url.searchParams.set("next", path);
+    // The Control Center has its own sign-in page.
+    url.pathname = path.startsWith("/admin") ? "/admin/login" : "/login";
+    url.search = "";
+    if (!path.startsWith("/admin")) url.searchParams.set("next", path);
     return NextResponse.redirect(url);
   }
   if (user && path === "/login") {
