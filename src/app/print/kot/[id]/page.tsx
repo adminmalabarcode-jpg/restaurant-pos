@@ -34,7 +34,9 @@ function KotPrint() {
     <Receipt ready={Boolean(kot)} auto={auto}>
       {kot && (
         <>
-          <div className="text-center text-[13px] font-bold">KITCHEN ORDER (KOT)</div>
+          <div className="text-center text-[13px] font-bold">
+            {kot.kind === "cancel" ? "*** CANCEL — DO NOT PREPARE ***" : "KITCHEN ORDER (KOT)"}
+          </div>
           <div className="text-center text-[22px] font-bold">{kot.label}</div>
           <div className="flex justify-between">
             <span>{ORDER_TYPE_LABEL[kot.order.order_type]} · Bill #{kot.order.bill_no}</span>
@@ -44,7 +46,7 @@ function KotPrint() {
           {kot.items.map((i, idx) => (
             <div key={idx} className="mb-1">
               <div className="flex text-[15px] font-bold">
-                <span className="w-9">{i.qty} ×</span>
+                <span className="w-9">{kot.kind === "cancel" ? "−" : ""}{i.qty} ×</span>
                 <span className="flex-1">{i.name}</span>
               </div>
               {i.note && <div className="pl-9">↳ {i.note}</div>}

@@ -8,6 +8,7 @@ import { canManage, useStaff } from "@/lib/staff-context";
 import { errorText, money, timeAgo } from "@/lib/format";
 import { ORDER_TYPE_LABEL, type Order } from "@/lib/types";
 import { usePrintQueue } from "@/components/PrintQueue";
+import { KITCHEN_BADGE, useKitchenStatus } from "@/lib/useKitchenStatus";
 
 type Row = Order & { table: { code: string } | null };
 
@@ -15,6 +16,7 @@ export default function OpenBillsPage() {
   const supabase = supabaseBrowser();
   const { restaurant, role } = useStaff();
   const { enqueue, frame } = usePrintQueue();
+  const kitchen = useKitchenStatus(restaurant.id);
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -68,6 +70,11 @@ export default function OpenBillsPage() {
                     {o.order_type === "dine_in" && o.table ? `Table ${o.table.code}` : `Token #${o.token_no}`}
                     <span className="text-muted font-normal"> · Bill #{o.bill_no}</span>
                   </strong>
+                  {kitchen[o.id] && (
+                    <span className={`self-start mt-0.5 rounded-full px-2 py-0.5 text-[11px] font-bold ${KITCHEN_BADGE[kitchen[o.id]].className}`}>
+                      {KITCHEN_BADGE[kitchen[o.id]].label}
+                    </span>
+                  )}
                   <span className="text-xs text-muted">
                     {ORDER_TYPE_LABEL[o.order_type]} · {o.status === "held" ? "Held" : "Open"} · {timeAgo(o.created_at)}
                     {o.customer_name ? ` · ${o.customer_name}` : ""}

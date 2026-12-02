@@ -208,10 +208,13 @@ function PosScreen() {
       p_send_kot: sendKot,
     });
     if (error) throw error;
-    const r = data as { order_id: string; bill_no: number; token_no: number; kot_id: string | null };
+    const r = data as { order_id: string; bill_no: number; token_no: number; kot_id: string | null; cancel_kot_id: string | null };
     setOrderId(r.order_id);
     setBillNo(r.bill_no);
-    if (r.kot_id) enqueue(`/print/kot/${r.kot_id}?auto=1`);
+    if (settings.print_kot) {
+      if (r.cancel_kot_id) enqueue(`/print/kot/${r.cancel_kot_id}?auto=1`);
+      if (r.kot_id) enqueue(`/print/kot/${r.kot_id}?auto=1`);
+    }
     return r;
   }
 
@@ -237,7 +240,11 @@ function PosScreen() {
         router.replace("/pos");
       } else if (action === "kot") {
         const r = await save("open", true);
-        flash(r.kot_id ? `KOT sent · ${billTitle(r.bill_no)}` : "Nothing new to send to the kitchen");
+        flash(
+          r.kot_id || r.cancel_kot_id
+            ? `${r.cancel_kot_id && !r.kot_id ? "Cancel sent to kitchen" : "KOT sent"} · ${billTitle(r.bill_no)}`
+            : "Nothing new to send to the kitchen",
+        );
         setSheetOpen(false);
         resetBill();
         router.replace("/pos");

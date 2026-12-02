@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ClipboardList, LayoutGrid, LogOut, ReceiptText, Settings as SettingsIcon, UtensilsCrossed } from "lucide-react";
+import { ChefHat, ClipboardList, LayoutGrid, LogOut, ReceiptText, Settings as SettingsIcon, UtensilsCrossed, X } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { StaffContext, type StaffContextValue } from "@/lib/staff-context";
 import type { Restaurant, Settings, StaffRole } from "@/lib/types";
@@ -89,6 +89,30 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
     };
   }, [restaurantId, pathname, supabase]);
 
+  // Tell cashiers and waiters (anywhere except the kitchen screen) when food is ready.
+  const [readyAlerts, setReadyAlerts] = useState<{ id: string; label: string }[]>([]);
+  const onKitchen = pathname.startsWith("/kitchen");
+  useEffect(() => {
+    if (!restaurantId || onKitchen) return;
+    const channel = supabase
+      .channel("ready-alerts")
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "kot_tickets", filter: `restaurant_id=eq.${restaurantId}` },
+        (payload: { new: Record<string, unknown> }) => {
+          const t = payload.new as { id: string; label: string; status: string; kind: string };
+          if (t.status !== "ready" || t.kind !== "add") return;
+          setReadyAlerts((a) => (a.some((x) => x.id === t.id) ? a : [...a, { id: t.id, label: t.label }]));
+          if (typeof navigator !== "undefined" && "vibrate" in navigator) navigator.vibrate?.(200);
+          window.setTimeout(() => setReadyAlerts((a) => a.filter((x) => x.id !== t.id)), 15_000);
+        },
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [restaurantId, onKitchen, supabase]);
+
   const ctx = useMemo<StaffContextValue | null>(() => {
     if (state.kind !== "ready") return null;
     return {
@@ -136,6 +160,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
     { href: "/pos", label: "New order", short: "Order", icon: ReceiptText },
     { href: "/tables", label: "Tables", short: "Tables", icon: LayoutGrid },
     { href: "/held", label: "Open bills", short: "Bills", icon: ClipboardList, badge: openBills },
+    { href: "/kitchen", label: "Kitchen", short: "Kitchen", icon: ChefHat },
     { href: "/menu", label: "Menu", short: "Menu", icon: UtensilsCrossed },
     { href: "/settings", label: "Settings", short: "Settings", icon: SettingsIcon },
   ];
@@ -146,7 +171,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
         {/* Tablet/desktop: side rail. Phones: tab bar fixed to the bottom of the screen. */}
         <nav
           aria-label="Main"
-          className="no-print bg-ink text-sand fixed bottom-0 inset-x-0 z-30 grid grid-cols-5 pb-[env(safe-area-inset-bottom)] md:static md:z-auto md:w-52 md:min-h-screen md:flex md:flex-col md:gap-1 md:p-3 md:pb-3 shrink-0"
+          className="no-print bg-ink text-sand fixed bottom-0 inset-x-0 z-30 grid grid-cols-6 pb-[env(safe-area-inset-bottom)] md:static md:z-auto md:w-52 md:min-h-screen md:flex md:flex-col md:gap-1 md:p-3 md:pb-3 shrink-0"
         >
           <div className="hidden md:block font-display font-bold text-lg text-orange-300 px-2 pt-1 pb-4 truncate">
             {state.restaurant.name}
@@ -163,7 +188,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
                 }`}
               >
                 <Icon size={22} className="md:size-[18px]" aria-hidden />
-                <span className="md:hidden">{short}</span>
+                <span className="md:hidden text-[10px]">{short}</span>
                 <span className="hidden md:inline">{label}</span>
                 {badge ? (
                   <span className="absolute top-1.5 left-1/2 ml-2 md:static md:ml-auto bg-orange-300 text-ink rounded-full px-1.5 md:px-2 text-[10px] md:text-xs font-bold">
@@ -182,6 +207,26 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
           </button>
         </nav>
         <div className="flex-1 min-w-0 pb-[calc(64px+env(safe-area-inset-bottom))] md:pb-0">{children}</div>
+        {readyAlerts.length > 0 && (
+          <div className="no-print fixed top-3 right-3 left-3 md:left-auto md:w-80 z-[60] flex flex-col gap-2" role="status">
+            {readyAlerts.map((a) => (
+              <div key={a.id} className="bg-ok text-white rounded-2xl shadow-lg px-4 py-3 flex items-center gap-3">
+                <ChefHat size={22} aria-hidden />
+                <div className="flex-1">
+                  <div className="font-bold">{a.label}</div>
+                  <div className="text-sm">Food is ready to serve</div>
+                </div>
+                <button
+                  aria-label="Dismiss"
+                  onClick={() => setReadyAlerts((x) => x.filter((y) => y.id !== a.id))}
+                  className="size-9 grid place-items-center rounded-lg bg-white/20"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </StaffContext.Provider>
   );

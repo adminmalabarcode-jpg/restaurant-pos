@@ -6,6 +6,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { useStaff } from "@/lib/staff-context";
 import { errorText, money, timeAgo } from "@/lib/format";
 import type { DiningArea, DiningTable, Order } from "@/lib/types";
+import { KITCHEN_BADGE, useKitchenStatus } from "@/lib/useKitchenStatus";
 
 type Status = "free" | "occupied" | "billed";
 
@@ -23,6 +24,7 @@ export default function TablesPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [area, setArea] = useState<string>("all");
   const [error, setError] = useState("");
+  const kitchen = useKitchenStatus(restaurant.id);
 
   const loadOrders = useCallback(async () => {
     const { data, error } = await supabase
@@ -114,6 +116,11 @@ export default function TablesPage() {
               <span className="text-xs font-semibold">
                 {o ? `${money(o.total)} · ${timeAgo(o.created_at)}` : "Free"}
               </span>
+              {o && kitchen[o.id] && (
+                <span className={`self-start mt-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${KITCHEN_BADGE[kitchen[o.id]].className}`}>
+                  {KITCHEN_BADGE[kitchen[o.id]].label}
+                </span>
+              )}
             </Link>
           );
         })}

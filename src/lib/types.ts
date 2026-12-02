@@ -20,6 +20,7 @@ export interface Settings {
   gst_rate: number;
   delivery_fee: number;
   bill_footer: string | null;
+  print_kot: boolean;
 }
 
 export interface Category {
@@ -103,9 +104,14 @@ export interface KotTicket {
   order_id: string;
   label: string;
   items: KotItem[];
-  status: "new" | "preparing" | "ready" | "served" | "cancelled";
+  status: KotStatus;
+  kind: "add" | "cancel";
   created_at: string;
+  started_at: string | null;
+  ready_at: string | null;
 }
+
+export type KotStatus = "new" | "preparing" | "ready" | "served" | "cancelled";
 
 /** A line in the POS cart before it is saved. */
 export interface CartLine {
