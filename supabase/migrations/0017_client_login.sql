@@ -41,7 +41,8 @@ begin
   select * into c from customers where id = p_customer;
   if not found or not (can(c.restaurant_id, 'customers') or can(c.restaurant_id, 'billing')) then raise exception 'Client not found'; end if;
   if c.phone is null then raise exception 'This client has no phone number'; end if;
-  v_pin := lpad((floor(random() * 10000))::integer::text, 4, '0');
+  -- digits from a strong random source (gen_random_uuid), not random()
+  v_pin := lpad(((('x' || substr(replace(gen_random_uuid()::text, '-', ''), 1, 8))::bit(32)::bigint) % 10000)::text, 4, '0');
   v_salt := replace(gen_random_uuid()::text, '-', '');
   insert into client_pins (customer_id, salt, pin_hash) values (p_customer, v_salt, pin_digest(v_salt, v_pin))
   on conflict (customer_id) do update set salt = excluded.salt, pin_hash = excluded.pin_hash, fails = 0, locked_until = null, set_at = now();
