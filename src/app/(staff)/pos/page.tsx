@@ -3,13 +3,14 @@
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { ChevronRight, Minus, Plus, Search, StickyNote, Trash2, X } from "lucide-react";
+import { ChevronRight, KeyRound, Minus, Plus, Search, StickyNote, Trash2, X } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useStaff } from "@/lib/staff-context";
 import { errorText, money } from "@/lib/format";
 import type { Appointment, ClientOffer, Stylist, PriceLevel, CartLine, Category, DiningArea, DiningTable, MenuItem, Order, OrderItem, OrderType } from "@/lib/types";
 import { PRICE_LEVELS, enabledOrderTypes, fmtQty, orderTypeLabel, priceAt, termsOf } from "@/lib/business";
 import { MenuCard } from "@/components/pos/MenuCard";
+import { sendClientPin } from "@/components/salon/ClientLoginCard";
 import { SettleDialog, type CreditCustomer, type PaymentInput } from "@/components/pos/SettleDialog";
 import { useNotify } from "@/components/Notify";
 import { usePrintQueue } from "@/components/PrintQueue";
@@ -102,6 +103,9 @@ function PosScreen() {
   // Salons: who did each service (for commission).
   const [stylists, setStylists] = useState<Stylist[]>([]);
   const [lineStylist, setLineStylist] = useState<string>("");
+  // After payment: offer to send a client login PIN to clients who have none.
+  const [pinOffer, setPinOffer] = useState<{ id: string; name: string | null; phone: string } | null>(null);
+  const [pinBusy, setPinBusy] = useState(false);
 
   // UI
   const [cat, setCat] = useState<string>("all");
@@ -537,16 +541,51 @@ function PosScreen() {
     if (settings.auto_print_bill) enqueue(`/print/bill/${settle.orderId}?auto=1`);
     const extra = done as { earned?: number; sold?: number } | null;
     flash(`${settle.title} settled${extra?.earned ? ` · ${extra.earned} points earned` : ""}${extra?.sold ? ` · ${extra.sold} offer${extra.sold > 1 ? "s" : ""} added to client` : ""}`);
+    const orderId = settle.orderId;
     setSettle(null);
     setSheetOpen(false);
     resetBill();
     router.replace("/pos");
+    if (restaurant.booking_slug && (mods.loyalty || mods.appointments) && (can("customers") || can("billing"))) {
+      const { data: o } = await supabase.from("orders").select("customer_id, customer:customers(id, name, phone)").eq("id", orderId).single();
+      const cu = (o as { customer: { id: string; name: string | null; phone: string | null } | null } | null)?.customer;
+      if (cu?.phone) {
+        const { data: st } = await supabase.rpc("client_pin_status", { p_customer: cu.id });
+        if (!st) setPinOffer({ id: cu.id, name: cu.name, phone: cu.phone });
+      }
+    }
+  }
+
+  async function sendPin() {
+    if (!pinOffer) return;
+    setPinBusy(true);
+    try {
+      await sendClientPin(supabase, restaurant, pinOffer);
+      toast(`PIN sent to ${pinOffer.name ?? pinOffer.phone}`);
+      setPinOffer(null);
+    } catch (e) {
+      toast(errorText(e), "error");
+    } finally {
+      setPinBusy(false);
+    }
   }
 
   return (
     <div className="md:flex min-h-screen">
       {/* ---------- Menu ---------- */}
       <main className="flex-1 min-w-0 px-3 pt-3 pb-40 md:p-6 flex flex-col gap-3 md:gap-4">
+        {pinOffer && (
+          <div role="status" className="bg-white border border-line rounded-2xl px-3 py-2.5 flex items-center gap-3 shadow-sm">
+            <KeyRound size={18} className="text-brand shrink-0" aria-hidden />
+            <span className="flex-1 min-w-0 text-sm">
+              <strong>{pinOffer.name ?? pinOffer.phone}</strong> has no login yet. Send a PIN so they can see their points?
+            </span>
+            <button onClick={() => setPinOffer(null)} className="min-h-9 px-2 text-sm font-bold text-muted">Later</button>
+            <button disabled={pinBusy} onClick={sendPin} className="min-h-9 px-3 rounded-xl bg-[#1FA855] text-white text-sm font-bold disabled:opacity-50">
+              Send PIN
+            </button>
+          </div>
+        )}
         {!shiftOpen && can("shift") && (
           <Link href="/shift" className="bg-brand-soft border border-brand-line rounded-xl px-3 py-2 text-sm flex items-center justify-between gap-2">
             <span><strong>No cash shift open.</strong> Open one to track the cash drawer.</span>

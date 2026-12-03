@@ -10,6 +10,22 @@ import { errorText } from "@/lib/format";
 const on = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
 import { waLink } from "@/lib/reminders";
 
+/** Make a PIN and open WhatsApp with the sign-in message. Returns the PIN. */
+export async function sendClientPin(
+  supabase: ReturnType<typeof supabaseBrowser>,
+  biz: { name: string; booking_slug: string | null },
+  client: { id: string; name: string | null; phone: string },
+) {
+  const { data, error } = await supabase.rpc("set_client_pin", { p_customer: client.id });
+  if (error) throw error;
+  const pin = String(data);
+  const url = `${window.location.origin}/book/${biz.booking_slug}/me`;
+  const first = (client.name ?? "").trim().split(/\s+/)[0] || "there";
+  const text = `Hi ${first}, you can now see your points, packages and bookings at ${biz.name}.\n\nOpen: ${url}\nMobile: ${client.phone}\nPIN: ${pin}\n\nPlease keep this PIN to yourself.`;
+  window.open(waLink(client.phone, text), "_blank");
+  return pin;
+}
+
 /** Staff: give a client a PIN to see their points and bookings online. */
 export function ClientLoginCard({ customerId, name, phone }: { customerId: string; name: string | null; phone: string | null }) {
   const supabase = supabaseBrowser();
@@ -39,15 +55,14 @@ export function ClientLoginCard({ customerId, name, phone }: { customerId: strin
     if (!phone) return toast("Add a phone number for this client first.", "error");
     if (status && !(await confirm({ title: "Make a new PIN?", body: "The old PIN will stop working and the client is signed out.", confirmLabel: "New PIN" }))) return;
     setBusy(true);
-    const { data, error } = await supabase.rpc("set_client_pin", { p_customer: customerId });
-    setBusy(false);
-    if (error) return toast(errorText(error), "error");
-    const pin = String(data);
-    const url = `${window.location.origin}/book/${restaurant.booking_slug}/me`;
-    const first = (name ?? "").trim().split(/\s+/)[0] || "there";
-    const text = `Hi ${first}, you can now see your points, packages and bookings at ${restaurant.name}.\n\nOpen: ${url}\nMobile: ${phone}\nPIN: ${pin}\n\nPlease keep this PIN to yourself.`;
-    window.open(waLink(phone, text), "_blank");
-    toast(`PIN ${pin} made. WhatsApp opened to send it.`, "info");
+    try {
+      const pin = await sendClientPin(supabase, restaurant, { id: customerId, name, phone });
+      toast(`PIN ${pin} made. WhatsApp opened to send it.`, "info");
+    } catch (e) {
+      toast(errorText(e), "error");
+    } finally {
+      setBusy(false);
+    }
     load();
   }
 
