@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { BarChart3, BookOpen, CalendarDays, Percent, Gift, ChevronRight, FileText, RotateCcw, Package, Settings, Truck, UserCog, Users, UtensilsCrossed, Wallet } from "lucide-react";
+import { BarChart3, BellRing, BookOpen, CalendarDays, Percent, Gift, ChevronRight, FileText, RotateCcw, Package, Settings, Truck, UserCog, Users, UtensilsCrossed, Wallet } from "lucide-react";
 import { termsOf } from "@/lib/business";
 import { useStaff } from "@/lib/staff-context";
 
@@ -15,6 +15,9 @@ export default function MorePage() {
     ...(restaurant.allowed_modules?.customers !== false ? [{ href: "/customers", label: "Customers", help: "Phone, GSTIN, visits and spend", icon: Users }] : []),
     ...(m.appointments && restaurant.allowed_modules?.appointments !== false && can("billing")
       ? [{ href: "/calendar", label: "Appointments", help: "Calendar, walk-ins, online bookings", icon: CalendarDays }]
+      : []),
+    ...(restaurant.allowed_modules?.customers !== false && (m.appointments || m.loyalty) && (can("billing") || can("customers"))
+      ? [{ href: "/reminders", label: "Client alerts", help: "Booking reminders, birthdays, rebook on WhatsApp", icon: BellRing }]
       : []),
     ...(m.appointments && restaurant.allowed_modules?.appointments !== false && can("reports") && restaurant.allowed_modules?.reports !== false
       ? [{ href: "/commission", label: "Stylist commission", help: "Monthly sales and commission per stylist", icon: Percent }]

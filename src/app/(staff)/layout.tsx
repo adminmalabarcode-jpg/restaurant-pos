@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { BarChart3, ChefHat, ClipboardList, BookOpen, CalendarDays, FileText, Gift, LayoutGrid, LogOut, Package, Percent, RotateCcw, Truck, UserCog, Users, Menu as MoreIcon, ReceiptText, Settings as SettingsIcon, UtensilsCrossed, Wallet, X } from "lucide-react";
+import { BarChart3, BellRing, ChefHat, ClipboardList, BookOpen, CalendarDays, FileText, Gift, LayoutGrid, LogOut, Package, Percent, RotateCcw, Truck, UserCog, Users, Menu as MoreIcon, ReceiptText, Settings as SettingsIcon, UtensilsCrossed, Wallet, X } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { StaffContext, type StaffContextValue } from "@/lib/staff-context";
 import type { Restaurant, Settings, StaffRole } from "@/lib/types";
@@ -13,6 +13,7 @@ import type { BusinessType } from "@/lib/types";
 import { ALL_PERMS, type Perm } from "@/lib/permissions";
 import { applyTheme } from "@/lib/theme";
 import { bookingOf } from "@/lib/salon";
+import { remindersOf } from "@/lib/reminders";
 import { loyaltyOf } from "@/lib/loyalty";
 import { useNotify } from "@/components/Notify";
 
@@ -96,7 +97,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
         title: member.title ?? (member.role === "owner" ? "Owner" : "Staff"),
         perms: member.role === "owner" ? ALL_PERMS : (member.perms ?? []),
         restaurant,
-        settings: { ...settings, gst_rate: Number(settings.gst_rate), delivery_fee: Number(settings.delivery_fee), modules: modulesOf(settings.modules), booking: bookingOf(settings.booking), loyalty: loyaltyOf(settings.loyalty) } as Settings,
+        settings: { ...settings, gst_rate: Number(settings.gst_rate), delivery_fee: Number(settings.delivery_fee), modules: modulesOf(settings.modules), booking: bookingOf(settings.booking), loyalty: loyaltyOf(settings.loyalty), reminders: remindersOf(settings.reminders) } as Settings,
       });
     } catch (err) {
       setState({ kind: "error", message: errorText(err) });
@@ -243,6 +244,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
   const customersOn = allowedMod("customers");
   const quotesOn = Boolean(mods.quotes) && allowedMod("quotes") && can("billing");
   const apptOn = Boolean(mods.appointments) && allowedMod("appointments") && can("billing");
+  const remindersOn = allowedMod("customers") && (Boolean(mods.appointments) || Boolean(mods.loyalty)) && (can("billing") || can("customers"));
   const commissionOn = Boolean(mods.appointments) && allowedMod("appointments") && can("reports") && allowedMod("reports");
   const offersOn = Boolean(mods.loyalty) && allowedMod("loyalty") && customersOn && (can("menu") || can("customers"));
   const returnsOn = Boolean(mods.returns) && allowedMod("returns") && (can("cancel_bill") || can("settle"));
@@ -276,6 +278,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
     ...(quotesOn ? [{ href: "/challans", label: "Challans", short: "Challans", icon: Truck, where: "desktop" as const }] : []),
     ...(offersOn ? [{ href: "/offers", label: "Offers and loyalty", short: "Offers", icon: Gift, where: "desktop" as const }] : []),
     ...(returnsOn ? [{ href: "/returns", label: "Returns", short: "Returns", icon: RotateCcw, where: "desktop" as const }] : []),
+    ...(remindersOn ? [{ href: "/reminders", label: "Client alerts", short: "Alerts", icon: BellRing, where: "desktop" as const }] : []),
     ...(commissionOn ? [{ href: "/commission", label: "Commission", short: "Commission", icon: Percent, where: "desktop" as const }] : []),
     ...(can("shift") ? [{ href: "/shift", label: "Cash shift", short: "Shift", icon: Wallet, where: "desktop" as const }] : []),
     ...(can("reports") && allowedMod("reports") ? [{ href: "/reports", label: "Reports", short: "Reports", icon: BarChart3, where: "desktop" as const }] : []),
@@ -308,6 +311,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
   if (!returnsOn) blockedOnMore.add("/returns");
   if (!apptOn) blockedOnMore.add("/calendar");
   if (!commissionOn) blockedOnMore.add("/commission");
+  if (!remindersOn) blockedOnMore.add("/reminders");
   if (!offersOn) blockedOnMore.add("/offers");
   const pathAllowed =
     !blockedOnMore.has("/" + pathname.split("/")[1]) &&

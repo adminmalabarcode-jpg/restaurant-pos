@@ -75,6 +75,21 @@ export interface Settings {
   modules: Modules;
   booking: BookingSettings;
   loyalty: LoyaltySettings;
+  reminders: ReminderSettings;
+}
+
+export type ReminderKind = "confirm" | "before" | "rebook" | "birthday" | "miss";
+
+export interface ReminderSettings {
+  confirm: boolean;
+  before: boolean;
+  before_hours: number;
+  rebook: boolean;
+  rebook_days: number;
+  birthday: boolean;
+  miss: boolean;
+  miss_days: number;
+  texts: Partial<Record<ReminderKind, string>>;
 }
 
 /** Points: earn N per ₹100 paid; 1 point = point_value rupees; use from min_redeem, up to max_pct of a bill. */
