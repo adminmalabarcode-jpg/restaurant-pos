@@ -138,6 +138,8 @@ export interface Stylist {
   active: boolean;
   online: boolean;
   sort: number;
+  service_pct: number;
+  product_pct: number;
 }
 
 export type AppointmentStatus = "booked" | "arrived" | "in_chair" | "done" | "cancelled" | "no_show";
@@ -280,6 +282,7 @@ export interface CartLine {
   qty: number;
   note: string;
   unit: string;
+  stylistId?: string | null;
 }
 
 export const ORDER_TYPE_LABEL: Record<OrderType, string> = {

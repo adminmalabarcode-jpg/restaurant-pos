@@ -7,7 +7,7 @@ import { ChevronRight, Minus, Plus, Search, StickyNote, Trash2, X } from "lucide
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useStaff } from "@/lib/staff-context";
 import { errorText, money } from "@/lib/format";
-import type { Appointment, ClientOffer, PriceLevel, CartLine, Category, DiningArea, DiningTable, MenuItem, Order, OrderItem, OrderType } from "@/lib/types";
+import type { Appointment, ClientOffer, Stylist, PriceLevel, CartLine, Category, DiningArea, DiningTable, MenuItem, Order, OrderItem, OrderType } from "@/lib/types";
 import { PRICE_LEVELS, enabledOrderTypes, fmtQty, orderTypeLabel, priceAt, termsOf } from "@/lib/business";
 import { MenuCard } from "@/components/pos/MenuCard";
 import { SettleDialog, type CreditCustomer, type PaymentInput } from "@/components/pos/SettleDialog";
@@ -99,6 +99,9 @@ function PosScreen() {
   const [priceLevel, setPriceLevel] = useState<PriceLevel>("retail");
   const [quoteId, setQuoteId] = useState<string | null>(null);
   const [apptId, setApptId] = useState<string | null>(null);
+  // Salons: who did each service (for commission).
+  const [stylists, setStylists] = useState<Stylist[]>([]);
+  const [lineStylist, setLineStylist] = useState<string>("");
 
   // UI
   const [cat, setCat] = useState<string>("all");
@@ -118,6 +121,18 @@ function PosScreen() {
       .maybeSingle()
       .then(({ data }: { data: { id: string } | null }) => setShiftOpen(Boolean(data)));
   }, [supabase, restaurant.id]);
+
+  useEffect(() => {
+    if (!mods.appointments) return;
+    supabase
+      .from("stylists")
+      .select("*")
+      .eq("restaurant_id", restaurant.id)
+      .eq("active", true)
+      .order("sort")
+      .order("name")
+      .then(({ data }: { data: unknown }) => setStylists((data ?? []) as Stylist[]));
+  }, [supabase, restaurant.id, mods.appointments]);
 
   // ---- Load menu, tables ----
   useEffect(() => {
@@ -175,7 +190,8 @@ function PosScreen() {
         setOrderType(typeTabs.includes("takeaway") ? "takeaway" : defaultType);
         setCustomer({ ...EMPTY_CUSTOMER, name: appt.customer_name ?? "", phone: appt.customer_phone ?? "" });
         setApptId(appt.id);
-        setLines(appt.services.map((sv) => ({ key: newKey(), menuItemId: sv.menu_item_id, name: sv.name, price: Number(sv.price), qty: 1, note: appt.stylist?.name ?? "", unit: "nos" })));
+        setLines(appt.services.map((sv) => ({ key: newKey(), menuItemId: sv.menu_item_id, name: sv.name, price: Number(sv.price), qty: 1, note: "", unit: "nos", stylistId: appt.stylist_id })));
+        setLineStylist(appt.stylist_id ?? "");
         if (appt.note) setOrderNote(appt.note);
       })();
       return;
@@ -234,7 +250,7 @@ function PosScreen() {
         setLines(
           ((its ?? []) as OrderItem[])
             .filter((i) => i.menu_item_id)
-            .map((i) => ({ key: newKey(), menuItemId: i.menu_item_id!, name: i.name, price: Number(i.unit_price), qty: Number(i.qty), note: i.note, unit: i.unit ?? "nos" })),
+            .map((i) => ({ key: newKey(), menuItemId: i.menu_item_id!, name: i.name, price: Number(i.unit_price), qty: Number(i.qty), note: i.note, unit: i.unit ?? "nos", stylistId: (i as OrderItem & { stylist_id?: string | null }).stylist_id ?? null })),
         );
       })();
     } else if (paramTable) {
@@ -284,9 +300,10 @@ function PosScreen() {
   // ---- Cart actions ----
   function addItem(item: MenuItem) {
     setLines((ls) => {
-      const i = ls.findIndex((l) => l.menuItemId === item.id && l.note === "");
+      const sid = lineStylist || null;
+      const i = ls.findIndex((l) => l.menuItemId === item.id && l.note === "" && (l.stylistId ?? null) === sid);
       if (i >= 0) return ls.map((l, j) => (j === i ? { ...l, qty: r3(l.qty + 1) } : l));
-      return [...ls, { key: newKey(), menuItemId: item.id, name: item.name, price: priceAt(item, priceLevel), qty: 1, note: "", unit: item.unit ?? "nos" }];
+      return [...ls, { key: newKey(), menuItemId: item.id, name: item.name, price: priceAt(item, priceLevel), qty: 1, note: "", unit: item.unit ?? "nos", stylistId: sid }];
     });
   }
   function changeQty(key: string, delta: number) {
@@ -374,7 +391,7 @@ function PosScreen() {
       p_table_id: orderType === "dine_in" ? tableId : null,
       p_customer: { ...customer, price_level: priceLevel },
       p_note: orderNote,
-      p_items: lines.filter((l) => l.qty > 0).map((l) => ({ menu_item_id: l.menuItemId, qty: l.qty, note: l.note.trim() })),
+      p_items: lines.filter((l) => l.qty > 0).map((l) => ({ menu_item_id: l.menuItemId, qty: l.qty, note: l.note.trim(), stylist_id: l.stylistId ?? null })),
       p_status: status,
       p_send_kot: sendKot,
     });
@@ -723,6 +740,16 @@ function PosScreen() {
             )}
           </div>
 
+          {stylists.length > 0 && (
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1" role="group" aria-label="Stylist for new services">
+              <span className="text-xs font-bold text-muted shrink-0">By</span>
+              {stylists.map((s) => (
+                <button key={s.id} aria-pressed={lineStylist === s.id} onClick={() => setLineStylist(lineStylist === s.id ? "" : s.id)} className={`shrink-0 min-h-8 px-3 rounded-full text-xs font-bold ${lineStylist === s.id ? "bg-brand text-white" : "bg-track"}`}>
+                  {s.name}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="flex flex-col gap-2 min-h-24">
             {lines.length === 0 && <p className="text-sm text-muted text-center py-8">Tap a {terms.item.toLowerCase()} to add it</p>}
             {lines.map((l) => (
@@ -749,6 +776,17 @@ function PosScreen() {
                   </div>
                   <div className="w-20 text-right text-sm font-semibold">{money(lineAmount(l))}</div>
                 </div>
+                {stylists.length > 0 && (
+                  <select
+                    aria-label={`Stylist for ${l.name}`}
+                    value={l.stylistId ?? ""}
+                    onChange={(e) => setLines((ls) => ls.map((x) => (x.key === l.key ? { ...x, stylistId: e.target.value || null } : x)))}
+                    className={`self-start min-h-8 rounded-lg px-2 text-xs font-bold ${l.stylistId ? "bg-brand-soft text-brand" : "bg-track text-muted"}`}
+                  >
+                    <option value="">No stylist</option>
+                    {stylists.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                  </select>
+                )}
                 {noteOpen[l.key] || l.note ? (
                   <input
                     aria-label={`Note for ${l.name}`}
