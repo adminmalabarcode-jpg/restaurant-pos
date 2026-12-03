@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Copy, Globe, Plus, Share2 } from "lucide-react";
+import { Copy, Globe, Plus, QrCode, Share2 } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useStaff } from "@/lib/staff-context";
 import { useNotify } from "@/components/Notify";
@@ -181,6 +181,9 @@ export function BookingSettingsCard({ editable }: { editable: boolean }) {
             <button onClick={copy} className="min-h-10 px-3 rounded-xl bg-white font-bold text-sm flex items-center gap-1.5">
               <Copy size={15} aria-hidden /> Copy
             </button>
+            <a href="/print/poster" target="_blank" rel="noreferrer" className="min-h-10 px-3 rounded-xl bg-white font-bold text-sm flex items-center gap-1.5">
+              <QrCode size={15} aria-hidden /> QR poster
+            </a>
             <a href={`https://wa.me/?text=${encodeURIComponent(`Book your visit at ${restaurant.name}: ${link}`)}`} target="_blank" rel="noreferrer" className="min-h-10 px-3 rounded-xl bg-white font-bold text-sm flex items-center gap-1.5">
               <Share2 size={15} aria-hidden /> Share
             </a>

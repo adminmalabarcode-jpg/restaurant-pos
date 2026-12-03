@@ -8,6 +8,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { useStaff } from "@/lib/staff-context";
 import { useNotify } from "@/components/Notify";
 import { Sheet } from "@/components/Sheet";
+import { ClientLoginCard } from "@/components/salon/ClientLoginCard";
 import { errorText, money, timeAgo } from "@/lib/format";
 import { clock, minOfDay, niceDay, dayKey, APPT_STATUS } from "@/lib/salon";
 import type { Appointment, ClientOffer, Customer } from "@/lib/types";
@@ -247,6 +248,8 @@ export default function ClientPage() {
           ))}
         </section>
       )}
+
+      {(can("customers") || can("billing")) && <ClientLoginCard customerId={c.id} name={c.name} phone={c.phone} />}
 
       <section className="bg-white border border-line rounded-2xl overflow-hidden">
         <h2 className="text-xs font-bold tracking-wider text-muted px-4 pt-4 pb-2">VISITS AND BILLS</h2>

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
-import { Check, CheckCircle2, Clock, MapPin, Phone } from "lucide-react";
+import { Check, CheckCircle2, Clock, MapPin, Phone, UserRound } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { applyTheme } from "@/lib/theme";
 import { errorText, money } from "@/lib/format";
@@ -128,6 +128,9 @@ export default function BookPage() {
             {info.address && <MapPin size={13} aria-hidden />} {info.address ?? `Open ${clock(toMin(info.booking.open))} – ${clock(toMin(info.booking.close))}`}
           </p>
         </div>
+        <a href={`/book/${slug}/me`} className="min-h-11 px-3 rounded-2xl bg-white/15 flex items-center gap-1.5 text-sm font-bold">
+          <UserRound size={17} aria-hidden /> My points
+        </a>
         {info.phone && (
           <a href={`tel:${info.phone}`} aria-label="Call" className="size-11 rounded-2xl bg-white/15 grid place-items-center">
             <Phone size={18} />
