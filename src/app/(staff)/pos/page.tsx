@@ -11,6 +11,7 @@ import type { Appointment, ClientOffer, Stylist, PriceLevel, CartLine, Category,
 import { PRICE_LEVELS, enabledOrderTypes, fmtQty, orderTypeLabel, priceAt, termsOf } from "@/lib/business";
 import { MenuCard } from "@/components/pos/MenuCard";
 import { sendClientPin } from "@/components/salon/ClientLoginCard";
+import { StylistAvatar } from "@/components/salon/StylistAvatar";
 import { SettleDialog, type CreditCustomer, type PaymentInput } from "@/components/pos/SettleDialog";
 import { useNotify } from "@/components/Notify";
 import { usePrintQueue } from "@/components/PrintQueue";
@@ -783,7 +784,8 @@ function PosScreen() {
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1" role="group" aria-label="Stylist for new services">
               <span className="text-xs font-bold text-muted shrink-0">By</span>
               {stylists.map((s) => (
-                <button key={s.id} aria-pressed={lineStylist === s.id} onClick={() => setLineStylist(lineStylist === s.id ? "" : s.id)} className={`shrink-0 min-h-8 px-3 rounded-full text-xs font-bold ${lineStylist === s.id ? "bg-brand text-white" : "bg-track"}`}>
+                <button key={s.id} aria-pressed={lineStylist === s.id} onClick={() => setLineStylist(lineStylist === s.id ? "" : s.id)} className={`shrink-0 min-h-9 pl-0.5 pr-3 rounded-full text-xs font-bold flex items-center gap-1.5 ${lineStylist === s.id ? "bg-brand text-white" : "bg-track"}`}>
+                  <StylistAvatar name={s.name} photo={s.photo_url} size={28} />
                   {s.name}
                 </button>
               ))}

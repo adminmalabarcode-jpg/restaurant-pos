@@ -6,6 +6,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { useStaff } from "@/lib/staff-context";
 import { useNotify } from "@/components/Notify";
 import { Sheet } from "@/components/Sheet";
+import { StylistAvatar } from "@/components/salon/StylistAvatar";
 import { errorText, money } from "@/lib/format";
 import { addDays, dayKey } from "@/lib/salon";
 import type { Category, Stylist } from "@/lib/types";
@@ -48,6 +49,14 @@ export default function CommissionPage() {
   const [report, setReport] = useState<Report | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [rates, setRates] = useState(false);
+  const [photos, setPhotos] = useState<Record<string, string | null>>({});
+  useEffect(() => {
+    supabase
+      .from("stylists")
+      .select("id, photo_url")
+      .eq("restaurant_id", restaurant.id)
+      .then(({ data }: { data: unknown }) => setPhotos(Object.fromEntries(((data ?? []) as { id: string; photo_url: string | null }[]).map((x) => [x.id, x.photo_url]))));
+  }, [supabase, restaurant.id]);
 
   const load = useCallback(async () => {
     const { from, to } = monthRange(ym);
@@ -132,7 +141,7 @@ export default function CommissionPage() {
           {report.stylists.map((s, i) => (
             <li key={s.id} className="bg-white border border-line rounded-2xl p-4 flex flex-col gap-3">
               <button onClick={() => setOpen(open === s.id ? null : s.id)} aria-expanded={open === s.id} className="flex items-center gap-3 text-left">
-                <span className="size-11 rounded-full bg-brand-soft text-brand grid place-items-center font-extrabold shrink-0">{s.name.slice(0, 1).toUpperCase()}</span>
+                <StylistAvatar name={s.name} photo={photos[s.id]} size={44} />
                 <span className="flex-1 min-w-0">
                   <span className="flex items-center gap-2 font-extrabold">
                     {s.name}

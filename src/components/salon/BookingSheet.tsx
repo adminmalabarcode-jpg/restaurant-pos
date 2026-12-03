@@ -6,6 +6,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { useStaff } from "@/lib/staff-context";
 import { useNotify } from "@/components/Notify";
 import { Sheet } from "@/components/Sheet";
+import { StylistAvatar } from "@/components/salon/StylistAvatar";
 import { errorText, money } from "@/lib/format";
 import { clock, duration, istIso, toMin } from "@/lib/salon";
 import type { Appointment, MenuItem, Stylist } from "@/lib/types";
@@ -168,7 +169,8 @@ export function BookingSheet({
         <span className="text-sm font-semibold">Stylist</span>
         <div className="flex flex-wrap gap-2">
           {stylists.map((s) => (
-            <button key={s.id} type="button" aria-pressed={d.stylistId === s.id} onClick={() => setD({ ...d, stylistId: s.id })} className={`min-h-10 px-4 rounded-full text-sm font-bold ${d.stylistId === s.id ? "bg-brand text-white" : "bg-track"}`}>
+            <button key={s.id} type="button" aria-pressed={d.stylistId === s.id} onClick={() => setD({ ...d, stylistId: s.id })} className={`min-h-11 pl-1 pr-4 rounded-full text-sm font-bold flex items-center gap-2 ${d.stylistId === s.id ? "bg-brand text-white" : "bg-track"}`}>
+              <StylistAvatar name={s.name} photo={s.photo_url} size={34} />
               {s.name}
             </button>
           ))}

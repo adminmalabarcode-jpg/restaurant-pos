@@ -155,6 +155,7 @@ export interface Stylist {
   sort: number;
   service_pct: number;
   product_pct: number;
+  photo_url: string | null;
 }
 
 export type AppointmentStatus = "booked" | "arrived" | "in_chair" | "done" | "cancelled" | "no_show";

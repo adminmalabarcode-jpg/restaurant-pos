@@ -8,6 +8,7 @@ import { useNotify } from "@/components/Notify";
 import { errorText } from "@/lib/format";
 import { WEEKDAYS, slugify } from "@/lib/salon";
 import type { BookingSettings, Stylist } from "@/lib/types";
+import { StylistAvatar } from "@/components/salon/StylistAvatar";
 
 /** Settings → stylists and the public booking page. Shown when Appointments is on. */
 export function BookingSettingsCard({ editable }: { editable: boolean }) {
@@ -43,6 +44,19 @@ export function BookingSettingsCard({ editable }: { editable: boolean }) {
       toast(errorText(error), "error");
       load();
     }
+  }
+
+  async function uploadPhoto(s: Stylist, file: File | undefined) {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) return toast("Choose a photo.", "error");
+    if (file.size > 5 * 1024 * 1024) return toast("Photo is too big. Use one under 5 MB.", "error");
+    const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+    const path = `${restaurant.id}/stylists/${s.id}-${Date.now()}.${ext}`;
+    const { error } = await supabase.storage.from("menu-images").upload(path, file, { upsert: false, contentType: file.type });
+    if (error) return toast(errorText(error), "error");
+    const url = supabase.storage.from("menu-images").getPublicUrl(path).data.publicUrl;
+    await patchStylist(s, { photo_url: url });
+    toast(`Photo added for ${s.name}`);
   }
 
   const link = typeof window !== "undefined" && restaurant.booking_slug ? `${window.location.origin}/book/${restaurant.booking_slug}` : "";
@@ -83,10 +97,19 @@ export function BookingSettingsCard({ editable }: { editable: boolean }) {
     <>
       <section className="bg-white border border-line rounded-2xl p-4 flex flex-col gap-3">
         <h2 className="text-xs font-bold tracking-wider text-muted">STYLISTS</h2>
-        <p className="text-sm text-muted -mt-2">Each stylist gets a column on the calendar. They do not need a login.</p>
+        <p className="text-sm text-muted -mt-2">Each stylist gets a column on the calendar. Tap the circle to add a photo; clients see it when they book. Stylists do not need a login.</p>
         <ul className="flex flex-col divide-y divide-line">
           {stylists.map((s) => (
             <li key={s.id} className="flex flex-wrap items-center gap-3 py-2">
+              <label className={`relative ${editable ? "cursor-pointer" : ""}`} title={editable ? "Change photo" : undefined}>
+                <StylistAvatar name={s.name} photo={s.photo_url} size={44} />
+                {editable && (
+                  <>
+                    <span className="absolute -bottom-1 -right-1 size-5 rounded-full bg-ink text-white grid place-items-center text-[11px] font-bold" aria-hidden>+</span>
+                    <input type="file" accept="image/*" className="sr-only" aria-label={`Photo of ${s.name}`} onChange={(e) => uploadPhoto(s, e.target.files?.[0])} />
+                  </>
+                )}
+              </label>
               <input
                 aria-label="Stylist name"
                 defaultValue={s.name}

@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { Check, CheckCircle2, Clock, MapPin, Phone, UserRound } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { applyTheme } from "@/lib/theme";
+import { StylistAvatar } from "@/components/salon/StylistAvatar";
 import { errorText, money } from "@/lib/format";
 import { addDays, clock, duration, niceDay, toMin } from "@/lib/salon";
 
@@ -18,7 +19,7 @@ interface Info {
   today: string;
   booking: { open: string; close: string; days_off: number[]; max_days: number; note: string | null };
   services: { id: string; name: string; price: number; minutes: number; category: string | null; description: string | null }[];
-  stylists: { id: string; name: string }[];
+  stylists: { id: string; name: string; photo_url?: string | null }[];
 }
 interface Done {
   stylist: string;
@@ -213,14 +214,18 @@ export default function BookPage() {
           ))
         )}
 
-        {info.stylists.length > 1 && (
+        {info.stylists.length > 0 && (
           <section className="flex flex-col gap-2">
             <h2 className={label}>Stylist</h2>
             <div className="flex gap-2 overflow-x-auto pb-1">
-              {[{ id: "", name: "Anyone" }, ...info.stylists].map((s) => (
-                <button key={s.id || "any"} aria-pressed={stylist === s.id} onClick={() => setStylist(s.id)} className={`shrink-0 flex flex-col items-center gap-1 px-4 py-2.5 rounded-2xl bg-white shadow-sm text-sm font-bold ${stylist === s.id ? "ring-2 ring-brand" : ""}`}>
-                  <span className="size-9 rounded-full bg-brand-soft text-brand grid place-items-center">{s.id ? s.name.slice(0, 1) : "★"}</span>
-                  {s.name}
+              {[{ id: "", name: "Anyone", photo_url: null }, ...info.stylists].map((s) => (
+                <button key={s.id || "any"} aria-pressed={stylist === s.id} onClick={() => setStylist(s.id)} className={`shrink-0 w-24 flex flex-col items-center gap-1.5 px-2 py-3 rounded-2xl bg-white shadow-sm text-sm font-bold ${stylist === s.id ? "ring-2 ring-brand" : ""}`}>
+                  {s.id ? (
+                    <StylistAvatar name={s.name} photo={s.photo_url} size={56} />
+                  ) : (
+                    <span className="size-14 rounded-full bg-brand-soft text-brand grid place-items-center text-xl">★</span>
+                  )}
+                  <span className="truncate max-w-full">{s.name}</span>
                 </button>
               ))}
             </div>

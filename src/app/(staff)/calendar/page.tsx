@@ -9,6 +9,7 @@ import { useStaff } from "@/lib/staff-context";
 import { useNotify } from "@/components/Notify";
 import { Sheet } from "@/components/Sheet";
 import { BookingSheet, draftFrom, type BookingDraft } from "@/components/salon/BookingSheet";
+import { StylistAvatar } from "@/components/salon/StylistAvatar";
 import { errorText, money } from "@/lib/format";
 import { APPT_STATUS, addDays, clock, dayKey, duration, minOfDay, niceDay, toMin } from "@/lib/salon";
 import type { Appointment, AppointmentStatus, MenuItem, Stylist } from "@/lib/types";
@@ -105,7 +106,7 @@ export default function CalendarPage() {
 
   const visible = appts.filter((a) => a.status !== "cancelled");
   const columns = useMemo(() => {
-    const cols: { id: string; name: string }[] = stylists.map((s) => ({ id: s.id, name: s.name }));
+    const cols: { id: string; name: string; photo?: string | null }[] = stylists.map((s) => ({ id: s.id, name: s.name, photo: s.photo_url }));
     if (visible.some((a) => !a.stylist_id || !stylists.some((s) => s.id === a.stylist_id))) cols.push({ id: "", name: "Not set" });
     return cols;
   }, [stylists, visible]);
@@ -213,7 +214,7 @@ export default function CalendarPage() {
                 <div className="w-12 shrink-0" />
                 {columns.map((c) => (
                   <div key={c.id || "none"} className="flex-1 min-w-[130px] py-2 flex items-center justify-center gap-2 text-sm font-bold">
-                    <span className="size-7 rounded-full bg-brand-soft text-brand grid place-items-center text-xs">{c.name.slice(0, 1).toUpperCase()}</span>
+                    <StylistAvatar name={c.name} photo={c.photo} size={30} />
                     {c.name}
                   </div>
                 ))}
