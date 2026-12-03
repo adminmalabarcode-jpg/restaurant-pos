@@ -1,6 +1,7 @@
 "use client";
 
 import { BookingSettingsCard } from "@/components/salon/BookingSettings";
+import { ChangePasswordButton } from "@/components/auth/PasswordTools";
 import { useCallback, useEffect, useState } from "react";
 import { LogOut, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -328,6 +329,8 @@ function SignOutButton() {
         <div className="font-semibold">Signed in</div>
         <div className="text-muted truncate">{email}</div>
       </div>
+      <div className="flex flex-wrap gap-2 justify-end">
+      <ChangePasswordButton />
       <button
         onClick={async () => {
           await supabaseBrowser().auth.signOut();
@@ -338,6 +341,7 @@ function SignOutButton() {
       >
         <LogOut size={18} aria-hidden /> Sign out
       </button>
+      </div>
     </section>
   );
 }

@@ -4,6 +4,7 @@ import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { errorText } from "@/lib/format";
+import { ForgotPassword } from "@/components/auth/PasswordTools";
 
 function LoginForm() {
   const router = useRouter();
@@ -77,6 +78,11 @@ function LoginForm() {
             className="min-h-11 border border-line rounded-xl px-3 font-normal text-base"
           />
         </label>
+        {mode === "signin" && (
+          <div className="-mt-2 text-right">
+            <ForgotPassword initialEmail={email} className="text-sm font-semibold text-brand" />
+          </div>
+        )}
         {error && <p role="alert" className="text-sm text-nonveg">{error}</p>}
         {info && <p className="text-sm text-ok">{info}</p>}
         <button

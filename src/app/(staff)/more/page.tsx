@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ChangePasswordButton } from "@/components/auth/PasswordTools";
 import { BarChart3, BellRing, BookOpen, CalendarDays, Percent, Gift, ChevronRight, FileText, RotateCcw, Package, Settings, Truck, UserCog, Users, UtensilsCrossed, Wallet } from "lucide-react";
 import { termsOf } from "@/lib/business";
 import { useStaff } from "@/lib/staff-context";
@@ -67,6 +68,7 @@ export default function MorePage() {
           </li>
         ))}
       </ul>
+      <ChangePasswordButton className="min-h-12 rounded-2xl bg-white border border-line font-semibold flex items-center justify-center gap-2" />
     </div>
   );
 }

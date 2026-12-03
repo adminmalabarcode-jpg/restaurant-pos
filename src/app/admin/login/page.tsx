@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useState } from "react";
+import { ForgotPassword } from "@/components/auth/PasswordTools";
 import { useRouter, useSearchParams } from "next/navigation";
 import { BarChart3, Building2, Eye, EyeOff, Lock, Mail, ShieldCheck, SlidersHorizontal } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
@@ -117,6 +118,9 @@ function AdminLogin() {
             </span>
           </label>
 
+          <div className="-mt-2 text-right">
+            <ForgotPassword initialEmail={email} className="text-sm font-semibold text-indigo-600" />
+          </div>
           {error && (
             <p role="alert" className="text-sm text-rose-700 bg-rose-50 ring-1 ring-rose-200 rounded-xl px-3 py-2">
               {error}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { ChangePasswordButton } from "@/components/auth/PasswordTools";
 import { Headset, KeyRound, Link2, ShieldCheck, Trash2, UserPlus } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { errorText } from "@/lib/format";
@@ -87,6 +88,16 @@ export default function AdminSettings() {
   return (
     <div className="p-4 md:p-8 flex flex-col gap-5 max-w-4xl mx-auto">
       <PageHeader title="Settings" subtitle="Your contact details and who can open the Control Center." />
+
+      <Card>
+        <div className="p-5 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="font-semibold text-slate-900">Your password</div>
+            <div className="text-sm text-slate-500">Change the password you use to open the Control Center and your business.</div>
+          </div>
+          <ChangePasswordButton className="min-h-11 px-4 rounded-xl bg-indigo-600 text-white font-semibold flex items-center gap-2" />
+        </div>
+      </Card>
 
       <Card>
         <CardTitle icon={Headset}>Support contact</CardTitle>
