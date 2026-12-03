@@ -30,12 +30,13 @@ interface Draft {
   barcode: string;
   wholesale: string;
   contractor: string;
+  duration: string; // minutes, salons
 }
 
 const EMPTY: Draft = {
   name: "", description: "", price: "", category_id: "", is_veg: true, is_available: true, image_url: null,
   unit: "nos", allow_decimal: false, tax_rate: "", hsn: "",
-  track_stock: false, opening: "", reorder: "", cost: "", barcode: "", wholesale: "", contractor: "",
+  track_stock: false, opening: "", reorder: "", cost: "", barcode: "", wholesale: "", contractor: "", duration: "",
 };
 const GST_SLABS = ["0", "5", "12", "18", "28"];
 
@@ -139,6 +140,7 @@ export default function MenuPage() {
         barcode: draft.barcode.trim() || null,
         wholesale_price: draft.wholesale === "" ? null : Number(draft.wholesale),
         contractor_price: draft.contractor === "" ? null : Number(draft.contractor),
+        ...(settings.modules.appointments ? { duration_min: draft.duration === "" ? null : Math.min(600, Math.max(5, Math.round(Number(draft.duration)))) } : {}),
       };
       const { data: saved, error } = draft.id
         ? await supabase.from("menu_items").update(row).eq("id", draft.id).select("id").single()
@@ -237,6 +239,7 @@ export default function MenuPage() {
                       {money(i.price)}{i.unit && !["nos", "plate", "service"].includes(i.unit) ? ` / ${i.unit}` : ""}
                       {` · GST ${i.tax_rate ?? settings.gst_rate}%`}
                       {i.hsn ? ` · HSN ${i.hsn}` : ""}
+                      {i.duration_min ? ` · ${i.duration_min} min` : ""}
                     </span>
                   </span>
                   <label className="flex items-center gap-2 text-xs text-muted">
@@ -277,6 +280,7 @@ export default function MenuPage() {
                             barcode: i.barcode ?? "",
                             wholesale: i.wholesale_price === null || i.wholesale_price === undefined ? "" : String(Number(i.wholesale_price)),
                             contractor: i.contractor_price === null || i.contractor_price === undefined ? "" : String(Number(i.contractor_price)),
+                            duration: i.duration_min ? String(i.duration_min) : "",
                           });
                           setFile(null);
                         }}
@@ -354,7 +358,14 @@ export default function MenuPage() {
                 <input value={draft.hsn} onChange={(e) => setDraft({ ...draft, hsn: e.target.value.replace(/[^0-9]/g, "").slice(0, 8) })} inputMode="numeric" className="min-h-11 rounded-xl border border-line px-3 font-normal" />
               </label>
             </div>
-            {!isRestaurant && (
+            {settings.modules.appointments && (
+              <label className="flex flex-col gap-1 text-sm font-semibold">
+                Time it takes (minutes)
+                <input inputMode="numeric" value={draft.duration} placeholder="e.g. 45. Leave empty for products" onChange={(e) => setDraft({ ...draft, duration: e.target.value.replace(/\D/g, "").slice(0, 3) })} className="min-h-11 rounded-xl border border-line px-3 font-normal" />
+                <span className="text-xs font-normal text-muted">Services with a time can be booked on the calendar and online.</span>
+              </label>
+            )}
+            {!isRestaurant && restaurant.business_type !== "salon" && (
               <div className="grid grid-cols-2 gap-3">
                 <label className="flex flex-col gap-1 text-sm font-semibold">
                   Wholesale price (₹)

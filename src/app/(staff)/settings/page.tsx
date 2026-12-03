@@ -1,5 +1,6 @@
 "use client";
 
+import { BookingSettingsCard } from "@/components/salon/BookingSettings";
 import { useCallback, useEffect, useState } from "react";
 import { LogOut, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -166,6 +167,8 @@ export default function SettingsPage() {
       </form>
 
       <BrandEditor editable={editable} />
+
+      {mods.appointments && restaurant.allowed_modules?.appointments !== false && <BookingSettingsCard editable={editable} />}
 
       {mods.tables && <TablesEditor editable={editable} onError={setError} />}
 

@@ -7,7 +7,7 @@ import { ChevronRight, Minus, Plus, Search, StickyNote, Trash2, X } from "lucide
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useStaff } from "@/lib/staff-context";
 import { errorText, money } from "@/lib/format";
-import type { PriceLevel, CartLine, Category, DiningArea, DiningTable, MenuItem, Order, OrderItem, OrderType } from "@/lib/types";
+import type { Appointment, PriceLevel, CartLine, Category, DiningArea, DiningTable, MenuItem, Order, OrderItem, OrderType } from "@/lib/types";
 import { PRICE_LEVELS, enabledOrderTypes, fmtQty, orderTypeLabel, priceAt, termsOf } from "@/lib/business";
 import { MenuCard } from "@/components/pos/MenuCard";
 import { SettleDialog, type CreditCustomer, type PaymentInput } from "@/components/pos/SettleDialog";
@@ -96,6 +96,7 @@ function PosScreen() {
   const [noteOpen, setNoteOpen] = useState<Record<string, boolean>>({});
   const [priceLevel, setPriceLevel] = useState<PriceLevel>("retail");
   const [quoteId, setQuoteId] = useState<string | null>(null);
+  const [apptId, setApptId] = useState<string | null>(null);
 
   // UI
   const [cat, setCat] = useState<string>("all");
@@ -152,13 +153,31 @@ function PosScreen() {
     setError("");
     setPriceLevel("retail");
     setQuoteId(null);
+    setApptId(null);
   }, [defaultType]);
 
   // ---- Open an existing bill (?order=) or preset a table (?table=) ----
   const paramOrder = params.get("order");
   const paramTable = params.get("table");
   const paramQuote = params.get("quote");
+  const paramAppt = params.get("appt");
   useEffect(() => {
+    if (paramAppt) {
+      // Bill an appointment: its client and services, stylist noted on each line.
+      (async () => {
+        const { data: a, error: aErr } = await supabase.from("appointments").select("*, stylist:stylists(name)").eq("id", paramAppt).single();
+        if (aErr || !a) return setError(errorText(aErr));
+        const appt = a as Appointment & { stylist: { name: string } | null };
+        if (appt.status === "done" || appt.status === "cancelled") return setError("This appointment is already closed.");
+        resetBill();
+        setOrderType(typeTabs.includes("takeaway") ? "takeaway" : defaultType);
+        setCustomer({ ...EMPTY_CUSTOMER, name: appt.customer_name ?? "", phone: appt.customer_phone ?? "" });
+        setApptId(appt.id);
+        setLines(appt.services.map((sv) => ({ key: newKey(), menuItemId: sv.menu_item_id, name: sv.name, price: Number(sv.price), qty: 1, note: appt.stylist?.name ?? "", unit: "nos" })));
+        if (appt.note) setOrderNote(appt.note);
+      })();
+      return;
+    }
     if (paramQuote) {
       // Turn a quotation into a bill: same customer, price level and items.
       (async () => {
@@ -222,7 +241,7 @@ function PosScreen() {
       setTableId(paramTable);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paramOrder, paramTable, paramQuote, supabase, resetBill]);
+  }, [paramOrder, paramTable, paramQuote, paramAppt, supabase, resetBill]);
 
   // ---- Derived ----
   const catName = useMemo(() => Object.fromEntries(categories.map((c) => [c.id, c.name])), [categories]);
@@ -364,6 +383,10 @@ function PosScreen() {
     if (quoteId) {
       await supabase.rpc("set_quote_status", { p_quote: quoteId, p_status: "billed", p_order: r.order_id });
       setQuoteId(null);
+    }
+    if (apptId) {
+      await supabase.rpc("set_appointment_status", { p_id: apptId, p_status: "done", p_order: r.order_id });
+      setApptId(null);
     }
     if (settings.print_kot) {
       if (r.cancel_kot_id) enqueue(`/print/kot/${r.cancel_kot_id}?auto=1`);

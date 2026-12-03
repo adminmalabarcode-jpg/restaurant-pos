@@ -18,6 +18,7 @@ export interface Restaurant {
   sidebar_color: string;
   logo_url: string | null;
   upi_id: string | null;
+  booking_slug: string | null;
 }
 
 /** Features the software provider has given this business. */
@@ -39,6 +40,7 @@ export interface Modules {
   khata: boolean;
   quotes: boolean;
   returns: boolean;
+  appointments: boolean;
 }
 
 export interface Customer {
@@ -67,6 +69,48 @@ export interface Settings {
   bill_footer: string | null;
   print_kot: boolean;
   modules: Modules;
+  booking: BookingSettings;
+}
+
+/** Salon online booking: hours, slot length, days off (0 = Sunday). */
+export interface BookingSettings {
+  online: boolean;
+  open: string;
+  close: string;
+  slot: number;
+  days_off: number[];
+  lead_min: number;
+  max_days: number;
+  note: string | null;
+}
+
+export interface Stylist {
+  id: string;
+  restaurant_id: string;
+  name: string;
+  phone: string | null;
+  active: boolean;
+  online: boolean;
+  sort: number;
+}
+
+export type AppointmentStatus = "booked" | "arrived" | "in_chair" | "done" | "cancelled" | "no_show";
+
+export interface Appointment {
+  id: string;
+  restaurant_id: string;
+  customer_id: string | null;
+  customer_name: string | null;
+  customer_phone: string | null;
+  stylist_id: string | null;
+  starts_at: string;
+  ends_at: string;
+  status: AppointmentStatus;
+  source: "desk" | "online" | "walkin";
+  services: { menu_item_id: string; name: string; minutes: number; price: number }[];
+  total: number;
+  note: string | null;
+  order_id: string | null;
 }
 
 export interface Category {
@@ -98,6 +142,7 @@ export interface MenuItem {
   barcode: string | null;
   wholesale_price: number | null;
   contractor_price: number | null;
+  duration_min: number | null;
 }
 
 export type PriceLevel = "retail" | "wholesale" | "contractor";

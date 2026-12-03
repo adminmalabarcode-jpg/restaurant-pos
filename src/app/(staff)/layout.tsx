@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { BarChart3, ChefHat, ClipboardList, BookOpen, FileText, LayoutGrid, LogOut, Package, RotateCcw, Truck, UserCog, Users, Menu as MoreIcon, ReceiptText, Settings as SettingsIcon, UtensilsCrossed, Wallet, X } from "lucide-react";
+import { BarChart3, ChefHat, ClipboardList, BookOpen, CalendarDays, FileText, LayoutGrid, LogOut, Package, RotateCcw, Truck, UserCog, Users, Menu as MoreIcon, ReceiptText, Settings as SettingsIcon, UtensilsCrossed, Wallet, X } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { StaffContext, type StaffContextValue } from "@/lib/staff-context";
 import type { Restaurant, Settings, StaffRole } from "@/lib/types";
@@ -12,6 +12,7 @@ import { BUSINESS_TYPES, modulesOf, termsOf } from "@/lib/business";
 import type { BusinessType } from "@/lib/types";
 import { ALL_PERMS, type Perm } from "@/lib/permissions";
 import { applyTheme } from "@/lib/theme";
+import { bookingOf } from "@/lib/salon";
 import { useNotify } from "@/components/Notify";
 
 type LoadState =
@@ -57,7 +58,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
       setSupport(sup ?? null);
       const { data: members, error } = await supabase
         .from("staff_members")
-        .select("role, title, perms, active, created_at, restaurant:restaurants(id, name, address, phone, gstin, business_type, status, valid_until, allowed_modules, max_staff, brand_color, sidebar_color, logo_url, upi_id)")
+        .select("role, title, perms, active, created_at, restaurant:restaurants(id, name, address, phone, gstin, business_type, status, valid_until, allowed_modules, max_staff, brand_color, sidebar_color, logo_url, upi_id, booking_slug)")
         .eq("user_id", user.id)
         .order("active", { ascending: false })
         .order("created_at", { ascending: true })
@@ -94,7 +95,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
         title: member.title ?? (member.role === "owner" ? "Owner" : "Staff"),
         perms: member.role === "owner" ? ALL_PERMS : (member.perms ?? []),
         restaurant,
-        settings: { ...settings, gst_rate: Number(settings.gst_rate), delivery_fee: Number(settings.delivery_fee), modules: modulesOf(settings.modules) } as Settings,
+        settings: { ...settings, gst_rate: Number(settings.gst_rate), delivery_fee: Number(settings.delivery_fee), modules: modulesOf(settings.modules), booking: bookingOf(settings.booking) } as Settings,
       });
     } catch (err) {
       setState({ kind: "error", message: errorText(err) });
@@ -240,6 +241,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
   const khataOn = Boolean(mods.khata) && allowedMod("khata") && (can("settle") || can("customers"));
   const customersOn = allowedMod("customers");
   const quotesOn = Boolean(mods.quotes) && allowedMod("quotes") && can("billing");
+  const apptOn = Boolean(mods.appointments) && allowedMod("appointments") && can("billing");
   const returnsOn = Boolean(mods.returns) && allowedMod("returns") && (can("cancel_bill") || can("settle"));
   type NavItem = { href: string; label: string; short: string; icon: typeof ReceiptText; badge?: number; where: "both" | "desktop" | "mobile"; also?: string[] };
 
@@ -247,6 +249,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
   // of these for this business, in this order. The rest go under More.
   const core = (can("billing") ? 1 : 0) + (can("billing") || can("settle") ? 1 : 0) + 1;
   const optional: [string, boolean][] = [
+    ["/calendar", apptOn],
     ["/tables", Boolean(mods.tables) && can("billing")],
     ["/kitchen", Boolean(mods.kitchen) && (can("kitchen") || can("billing"))],
     ["/khata", khataOn],
@@ -259,6 +262,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
   const nav: NavItem[] = [
     ...(can("billing") ? [{ href: "/pos", label: "New order", short: "Order", icon: ReceiptText, where: "both" as const }] : []),
     ...(mods.tables && can("billing") ? [{ href: "/tables", label: "Tables", short: "Tables", icon: LayoutGrid, where: where("/tables") }] : []),
+    ...(apptOn ? [{ href: "/calendar", label: "Appointments", short: "Calendar", icon: CalendarDays, where: where("/calendar") }] : []),
     ...(can("billing") || can("settle") ? [{ href: "/held", label: "Open bills", short: "Bills", icon: ClipboardList, badge: openBills, where: "both" as const }] : []),
     ...(mods.kitchen && (can("kitchen") || can("billing")) ? [{ href: "/kitchen", label: "Kitchen", short: "Kitchen", icon: ChefHat, where: where("/kitchen") }] : []),
     ...(khataOn ? [{ href: "/khata", label: "Khata (credit)", short: "Khata", icon: BookOpen, where: where("/khata") }] : []),
@@ -297,6 +301,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
     blockedOnMore.add("/challans");
   }
   if (!returnsOn) blockedOnMore.add("/returns");
+  if (!apptOn) blockedOnMore.add("/calendar");
   const pathAllowed =
     !blockedOnMore.has("/" + pathname.split("/")[1]) &&
     allowedPaths.some((p) => pathname === p || pathname.startsWith(p + "/"));
