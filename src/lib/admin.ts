@@ -37,12 +37,13 @@ export const FEATURES: { key: keyof AllowedModules; label: string; hint: string 
   { key: "quotes", label: "Quotations and challans", hint: "Quotes to bills, delivery challans" },
   { key: "returns", label: "Returns and credit notes", hint: "Sales returns, refunds" },
   { key: "appointments", label: "Appointments", hint: "Salon calendar and online booking" },
+  { key: "loyalty", label: "Loyalty and packages", hint: "Points, packs, memberships" },
 ];
 
 export const DEFAULT_FEATURES: Record<BusinessType, AllowedModules> = {
-  restaurant: { dine_in: true, tables: true, kot: true, kitchen: true, delivery: true, customers: true, reports: true, stock: true, khata: true, quotes: true, returns: true, appointments: true },
-  retail: { dine_in: false, tables: false, kot: false, kitchen: false, delivery: true, customers: true, reports: true, stock: true, khata: true, quotes: true, returns: true, appointments: true },
-  salon: { dine_in: false, tables: false, kot: false, kitchen: false, delivery: false, customers: true, reports: true, stock: true, khata: true, quotes: true, returns: true, appointments: true },
+  restaurant: { dine_in: true, tables: true, kot: true, kitchen: true, delivery: true, customers: true, reports: true, stock: true, khata: true, quotes: true, returns: true, appointments: true, loyalty: true },
+  retail: { dine_in: false, tables: false, kot: false, kitchen: false, delivery: true, customers: true, reports: true, stock: true, khata: true, quotes: true, returns: true, appointments: true, loyalty: true },
+  salon: { dine_in: false, tables: false, kot: false, kitchen: false, delivery: false, customers: true, reports: true, stock: true, khata: true, quotes: true, returns: true, appointments: true, loyalty: true },
 };
 
 export const TYPE_LABEL: Record<BusinessType, string> = { restaurant: "Restaurant", retail: "Shop", salon: "Salon" };

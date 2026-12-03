@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { X } from "lucide-react";
 import { money } from "@/lib/format";
+import { benefitAmounts, type BenefitChoice, type ClientBenefits } from "@/lib/loyalty";
 import type { PaymentMethod } from "@/lib/types";
 
 export interface PaymentInput {
@@ -33,6 +34,7 @@ export function SettleDialog({
   gstLabel,
   allowDiscount = true,
   credit,
+  client,
   onClose,
   onConfirm,
 }: {
@@ -45,8 +47,10 @@ export function SettleDialog({
   allowDiscount?: boolean;
   /** undefined = khata is off; null = khata is on but the bill has no customer. */
   credit?: CreditCustomer | null;
+  /** Points, packages and membership of the client on the bill. */
+  client?: ClientBenefits | null;
   onClose: () => void;
-  onConfirm: (payments: PaymentInput[], discount: number) => Promise<void>;
+  onConfirm: (payments: PaymentInput[], discount: number, benefits: { packs: { order_item_id: string; client_offer_id: string }[]; membership: string | null; points: number } | null) => Promise<void>;
 }) {
   const [mode, setMode] = useState<Mode>("cash");
   const [discount, setDiscount] = useState("");
@@ -57,10 +61,18 @@ export function SettleDialog({
   const [creditPaidBy, setCreditPaidBy] = useState<"cash" | "upi">("cash");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [choice, setChoice] = useState<BenefitChoice>(() => ({
+    packs: (client?.packs ?? []).map((p) => p.id),
+    membership: Boolean(client?.membership),
+    points: 0,
+  }));
+  const manualNum = Math.min(Math.max(Number(discount) || 0, 0), subtotal);
+  const ben = useMemo(() => (client ? benefitAmounts(client, choice, subtotal, manualNum) : null), [client, choice, subtotal, manualNum]);
+  const benefitP = ben ? ben.totalP : 0;
 
   const calc = useMemo(() => {
     const subP = toPaise(subtotal);
-    const discP = Math.min(Math.max(toPaise(Number(discount) || 0), 0), subP);
+    const discP = Math.min(Math.max(toPaise(Number(discount) || 0), 0) + benefitP, subP);
     const baseP = subP - discP;
     // Same as the server: GST on each line, scaled down by the discount, rounded to the paisa.
     // Integer maths (BigInt) so the total matches Postgres exactly.
@@ -70,7 +82,7 @@ export function SettleDialog({
     const taxP = subP > 0 ? Number((BigInt(2) * num + den) / (BigInt(2) * den)) : 0;
     const totalP = baseP + taxP + toPaise(deliveryFee);
     return { discP, taxP, totalP };
-  }, [subtotal, discount, taxSum, deliveryFee]);
+  }, [subtotal, discount, taxSum, deliveryFee, benefitP]);
 
   const total = fromPaise(calc.totalP);
   const receivedNum = Number(received) || 0;
@@ -81,7 +93,7 @@ export function SettleDialog({
 
   async function confirm() {
     setError("");
-    const discountNum = fromPaise(calc.discP);
+    const discountNum = fromPaise(Math.min(toPaise(manualNum), calc.discP - benefitP));
     let payments: PaymentInput[];
     if (mode === "cash") {
       const tendered = received ? receivedNum : total;
@@ -112,7 +124,15 @@ export function SettleDialog({
     }
     setBusy(true);
     try {
-      await onConfirm(payments, discountNum);
+      const benefits =
+        client && ben && ben.totalP > 0
+          ? {
+              packs: client.packs.filter((p) => choice.packs.includes(p.id)).map((p) => ({ order_item_id: p.lineId, client_offer_id: p.id })),
+              membership: choice.membership && client.membership ? client.membership.id : null,
+              points: ben.pts,
+            }
+          : null;
+      await onConfirm(payments, discountNum, benefits);
     } catch (err) {
       setError(err instanceof Error ? err.message : String((err as { message?: string })?.message ?? "Could not settle"));
       setBusy(false);
@@ -154,6 +174,40 @@ export function SettleDialog({
               className="w-24 min-h-9 text-right border border-line rounded-lg px-2 bg-white"
             />
           </label>
+          )}
+          {client && ben && (client.packs.length > 0 || client.membership || (client.loyalty && client.points > 0)) && (
+            <div className="flex flex-col gap-1.5 py-1.5 my-0.5 border-y border-line">
+              <span className="text-xs font-bold text-muted uppercase tracking-wider">{client.name}</span>
+              {client.packs.map((p) => (
+                <label key={p.id} className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-2">
+                    <input type="checkbox" checked={choice.packs.includes(p.id)} onChange={(e) => setChoice({ ...choice, packs: e.target.checked ? [...choice.packs, p.id] : choice.packs.filter((x) => x !== p.id) })} className="size-5 accent-brand" />
+                    {p.lineName} from {p.name} ({p.left} left)
+                  </span>
+                  {choice.packs.includes(p.id) && <span className="text-ok font-semibold">−{money(p.unitPrice * Math.min(Math.floor(p.qty), p.left))}</span>}
+                </label>
+              ))}
+              {client.membership && (
+                <label className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-2">
+                    <input type="checkbox" checked={choice.membership} onChange={(e) => setChoice({ ...choice, membership: e.target.checked })} className="size-5 accent-brand" />
+                    {client.membership.name} · {client.membership.pct}% off
+                  </span>
+                  {choice.membership && <span className="text-ok font-semibold">−{money(fromPaise(ben.memP))}</span>}
+                </label>
+              )}
+              {client.loyalty && client.points > 0 && (
+                <label className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-2">
+                    <input type="checkbox" disabled={ben.maxPoints === 0} checked={choice.points > 0 && ben.pts > 0} onChange={(e) => setChoice({ ...choice, points: e.target.checked ? client.points : 0 })} className="size-5 accent-brand" />
+                    {ben.maxPoints === 0
+                      ? `${client.points} points (need ${client.loyalty.min_redeem} to use)`
+                      : `Use ${ben.pts > 0 ? ben.pts : ben.maxPoints} of ${client.points} points`}
+                  </span>
+                  {ben.pts > 0 && <span className="text-ok font-semibold">−{money(fromPaise(ben.ptsP))}</span>}
+                </label>
+              )}
+            </div>
           )}
           <Row label={gstLabel} value={money(fromPaise(calc.taxP))} muted />
           {deliveryFee > 0 && <Row label="Delivery charge" value={money(deliveryFee)} muted />}

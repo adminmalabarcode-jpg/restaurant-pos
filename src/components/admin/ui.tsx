@@ -1,6 +1,6 @@
 "use client";
 
-import { Bike, BookOpen, CalendarDays, ChefHat, FileText, Package, RotateCcw, ClipboardList, LayoutGrid, Scissors, Store, Users, UtensilsCrossed, BarChart3, ReceiptText } from "lucide-react";
+import { Bike, BookOpen, CalendarDays, Gift, ChefHat, FileText, Package, RotateCcw, ClipboardList, LayoutGrid, Scissors, Store, Users, UtensilsCrossed, BarChart3, ReceiptText } from "lucide-react";
 import type { AllowedModules, BusinessType } from "@/lib/types";
 import { FEATURES, HEALTH, daysLeft, healthOf, type Biz } from "@/lib/admin";
 
@@ -115,6 +115,7 @@ const FEATURE_ICON: Record<keyof AllowedModules, typeof Store> = {
   quotes: FileText,
   returns: RotateCcw,
   appointments: CalendarDays,
+  loyalty: Gift,
 };
 export function featureIcon(k: keyof AllowedModules) {
   return FEATURE_ICON[k] ?? ClipboardList;

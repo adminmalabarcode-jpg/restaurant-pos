@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Pencil, Phone, Plus, Search, X } from "lucide-react";
+import Link from "next/link";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useStaff } from "@/lib/staff-context";
 import { errorText, money, timeAgo } from "@/lib/format";
@@ -119,7 +120,7 @@ export default function CustomersPage() {
               <span className="size-11 rounded-full bg-brand-soft text-brand font-bold grid place-items-center shrink-0">
                 {(c.name || "?").slice(0, 1).toUpperCase()}
               </span>
-              <span className="flex-1 min-w-0">
+              <Link href={`/customers/${c.id}`} className="flex-1 min-w-0">
                 <span className="block font-semibold truncate">{c.name || "No name"}</span>
                 <span className="block text-sm text-muted truncate">
                   {c.phone}
@@ -129,7 +130,7 @@ export default function CustomersPage() {
                   {c.visits ? `${c.visits} ${c.visits === 1 ? "bill" : "bills"} · ${money(c.spent ?? 0)}` : "No paid bills yet"}
                   {c.last_visit ? ` · last ${timeAgo(c.last_visit)}` : ""}
                 </span>
-              </span>
+              </Link>
               <a href={`tel:${c.phone}`} aria-label={`Call ${c.name || c.phone}`} className="size-10 grid place-items-center rounded-lg border border-line">
                 <Phone size={16} />
               </a>

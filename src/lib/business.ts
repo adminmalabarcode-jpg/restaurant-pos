@@ -33,9 +33,10 @@ export const MODULE_LABELS: { key: keyof Modules; label: string; hint: string }[
   { key: "quotes", label: "Quotations and challans", hint: "Quotes that become bills, delivery challans" },
   { key: "returns", label: "Returns and credit notes", hint: "Take items back, refund or reduce khata" },
   { key: "appointments", label: "Appointments and online booking", hint: "Calendar per stylist, booking link for clients" },
+  { key: "loyalty", label: "Loyalty, packages and memberships", hint: "Points on every bill, prepaid packs, member discounts" },
 ];
 
-export const DEFAULT_MODULES: Modules = { dine_in: true, tables: true, kot: true, kitchen: true, delivery: true, stock: false, khata: false, quotes: false, returns: false, appointments: false };
+export const DEFAULT_MODULES: Modules = { dine_in: true, tables: true, kot: true, kitchen: true, delivery: true, stock: false, khata: false, quotes: false, returns: false, appointments: false, loyalty: false };
 
 export function modulesOf(m: Partial<Modules> | null | undefined): Modules {
   return { ...DEFAULT_MODULES, ...(m ?? {}) };

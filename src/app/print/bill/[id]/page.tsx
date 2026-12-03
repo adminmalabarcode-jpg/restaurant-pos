@@ -97,7 +97,16 @@ function BillPrint() {
           ))}
           <Dashes />
           <Line label="Subtotal" value={Number(o.subtotal).toFixed(2)} />
-          {Number(o.discount) > 0 && <Line label="Discount" value={`-${Number(o.discount).toFixed(2)}`} />}
+          {o.benefits ? (
+            <>
+              {Number(o.benefits.manual) > 0 && <Line label="Discount" value={`-${Number(o.benefits.manual).toFixed(2)}`} />}
+              {Number(o.benefits.packs) > 0 && <Line label="From package" value={`-${Number(o.benefits.packs).toFixed(2)}`} />}
+              {Number(o.benefits.membership) > 0 && <Line label={o.benefits.membership_name ?? "Membership"} value={`-${Number(o.benefits.membership).toFixed(2)}`} />}
+              {Number(o.benefits.points_value) > 0 && <Line label={`${o.benefits.points} points`} value={`-${Number(o.benefits.points_value).toFixed(2)}`} />}
+            </>
+          ) : (
+            Number(o.discount) > 0 && <Line label="Discount" value={`-${Number(o.discount).toFixed(2)}`} />
+          )}
           {gst.map((g) => (
             <div key={g.rate}>
               {gst.length > 1 && <div className="text-[11px]">GST {g.rate}% on {g.taxable.toFixed(2)}</div>}
@@ -108,6 +117,7 @@ function BillPrint() {
           {Number(o.delivery_fee) > 0 && <Line label="Delivery" value={Number(o.delivery_fee).toFixed(2)} />}
           <Dashes />
           <div className="flex justify-between text-[15px] font-bold"><span>TOTAL</span><span>{money(o.total)}</span></div>
+          {Number(o.benefits?.earned) > 0 && <div className="text-center mt-1">You earned {o.benefits!.earned} points on this bill</div>}
           {data.payments.length > 0 && (
             <>
               <Dashes />

@@ -84,6 +84,19 @@ export default function CalendarPage() {
     return () => window.clearInterval(t);
   }, []);
 
+  // "Book again" from a client's page: /calendar?phone=…&name=…
+  useEffect(() => {
+    if (stylists.length === 0) return;
+    const q = new URLSearchParams(window.location.search);
+    const phone = q.get("phone");
+    if (!phone) return;
+    window.history.replaceState(null, "", "/calendar");
+    const step = b.slot || 15;
+    const m = Math.max(toMin(b.open), Math.ceil((now + 30) / step) * step);
+    setDraft({ day: today, time: hhmm(m), stylistId: stylists[0].id, name: q.get("name") ?? "", phone, services: [], note: "" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stylists.length]);
+
   // Start the grid near the current time on today.
   useEffect(() => {
     if (day === today && scroller.current) scroller.current.scrollTop = Math.max(0, (now - startMin - 60) * PX_PER_MIN);

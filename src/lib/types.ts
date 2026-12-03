@@ -41,6 +41,7 @@ export interface Modules {
   quotes: boolean;
   returns: boolean;
   appointments: boolean;
+  loyalty: boolean;
 }
 
 export interface Customer {
@@ -56,6 +57,9 @@ export interface Customer {
   visits?: number;
   spent?: number;
   last_visit?: string | null;
+  birthday?: string | null;
+  tags?: string[];
+  points?: number;
 }
 
 export interface Settings {
@@ -70,6 +74,48 @@ export interface Settings {
   print_kot: boolean;
   modules: Modules;
   booking: BookingSettings;
+  loyalty: LoyaltySettings;
+}
+
+/** Points: earn N per ₹100 paid; 1 point = point_value rupees; use from min_redeem, up to max_pct of a bill. */
+export interface LoyaltySettings {
+  on: boolean;
+  earn_per_100: number;
+  point_value: number;
+  min_redeem: number;
+  max_pct: number;
+}
+
+export interface Offer {
+  id: string;
+  restaurant_id: string;
+  kind: "pack" | "membership";
+  name: string;
+  price: number;
+  valid_days: number;
+  menu_item_id: string | null;
+  sessions: number | null;
+  discount_pct: number | null;
+  applies_to: "services" | "all";
+  sell_item_id: string | null;
+  active: boolean;
+}
+
+export interface ClientOffer {
+  id: string;
+  customer_id: string;
+  offer_id: string | null;
+  kind: "pack" | "membership";
+  name: string;
+  menu_item_id: string | null;
+  sessions_total: number | null;
+  sessions_left: number | null;
+  discount_pct: number | null;
+  applies_to: "services" | "all";
+  starts_on: string;
+  expires_on: string | null;
+  status: "active" | "used" | "cancelled";
+  created_at: string;
 }
 
 /** Salon online booking: hours, slot length, days off (0 = Sunday). */
@@ -186,6 +232,7 @@ export interface Order {
   bill_printed_at: string | null;
   created_at: string;
   settled_at: string | null;
+  benefits?: { manual?: number; packs?: number; membership?: number; membership_name?: string | null; points?: number; points_value?: number; earned?: number } | null;
 }
 
 export interface OrderItem {

@@ -7,12 +7,13 @@ import { ChevronRight, Minus, Plus, Search, StickyNote, Trash2, X } from "lucide
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useStaff } from "@/lib/staff-context";
 import { errorText, money } from "@/lib/format";
-import type { Appointment, PriceLevel, CartLine, Category, DiningArea, DiningTable, MenuItem, Order, OrderItem, OrderType } from "@/lib/types";
+import type { Appointment, ClientOffer, PriceLevel, CartLine, Category, DiningArea, DiningTable, MenuItem, Order, OrderItem, OrderType } from "@/lib/types";
 import { PRICE_LEVELS, enabledOrderTypes, fmtQty, orderTypeLabel, priceAt, termsOf } from "@/lib/business";
 import { MenuCard } from "@/components/pos/MenuCard";
 import { SettleDialog, type CreditCustomer, type PaymentInput } from "@/components/pos/SettleDialog";
 import { useNotify } from "@/components/Notify";
 import { usePrintQueue } from "@/components/PrintQueue";
+import type { ClientBenefits } from "@/lib/loyalty";
 
 interface Customer {
   name: string;
@@ -58,6 +59,7 @@ interface SettleState {
   taxSum: number;
   gstLabel: string;
   credit?: CreditCustomer | null;
+  client?: ClientBenefits | null;
 }
 
 function newKey() {
@@ -430,7 +432,7 @@ function PosScreen() {
         const r = await save("open", settings.auto_send_kot && mods.kot);
         const [{ data: o, error }, { data: its, error: iErr }] = await Promise.all([
           supabase.from("orders").select("subtotal, delivery_fee, customer_id").eq("id", r.order_id).single(),
-          supabase.from("order_items").select("line_total, tax_rate").eq("order_id", r.order_id),
+          supabase.from("order_items").select("id, menu_item_id, name, unit_price, qty, line_total, tax_rate").eq("order_id", r.order_id),
         ]);
         if (error || iErr) throw error || iErr;
         const lineRates = ((its ?? []) as { line_total: number; tax_rate: number }[]).map((i) => ({ amt: Number(i.line_total), rate: Number(i.tax_rate) }));
@@ -445,7 +447,50 @@ function PosScreen() {
             if (kk) credit = { name: kk.name || kk.phone, balance: Number(kk.balance), credit_limit: kk.credit_limit === null ? null : Number(kk.credit_limit) };
           }
         }
+        // Loyalty: the client's points, packages and membership.
+        let client: ClientBenefits | null = null;
+        if (mods.loyalty && o.customer_id && restaurant.allowed_modules?.loyalty !== false) {
+          const [{ data: cu }, { data: cos }, { data: sells }] = await Promise.all([
+            supabase.from("customers").select("name, phone, points").eq("id", o.customer_id).single(),
+            supabase.from("client_offers").select("*").eq("customer_id", o.customer_id).eq("status", "active"),
+            supabase.from("offers").select("sell_item_id").eq("restaurant_id", restaurant.id),
+          ]);
+          const today = new Date().toISOString().slice(0, 10);
+          const live = ((cos ?? []) as ClientOffer[]).filter((c) => !c.expires_on || c.expires_on >= today);
+          const sellIds = new Set(((sells ?? []) as { sell_item_id: string | null }[]).map((x) => x.sell_item_id));
+          const rows = (its ?? []) as { id: string; menu_item_id: string | null; name: string; unit_price: number; qty: number; line_total: number }[];
+          const used = new Set<string>();
+          const packs: ClientBenefits["packs"] = [];
+          for (const c of live.filter((x) => x.kind === "pack")) {
+            const line = rows.find((l) => l.menu_item_id === c.menu_item_id && !used.has(l.id));
+            if (!line || !c.sessions_left) continue;
+            used.add(line.id);
+            packs.push({ id: c.id, name: c.name, lineId: line.id, lineName: line.name, unitPrice: Number(line.unit_price), qty: Number(line.qty), left: c.sessions_left });
+          }
+          const mem = live.filter((x) => x.kind === "membership").sort((a, b) => Number(b.discount_pct) - Number(a.discount_pct))[0];
+          const cust = cu as { name: string | null; phone: string; points: number } | null;
+          const pts = Number(cust?.points ?? 0);
+          if (packs.length || mem || (settings.loyalty.on && pts > 0)) {
+            client = {
+              name: cust?.name || cust?.phone || "Client",
+              points: pts,
+              loyalty: settings.loyalty.on ? settings.loyalty : null,
+              packs,
+              membership: mem
+                ? {
+                    id: mem.id,
+                    name: mem.name,
+                    pct: Number(mem.discount_pct),
+                    eligible: rows
+                      .filter((l) => !sellIds.has(l.menu_item_id) && (mem.applies_to === "all" || (l.menu_item_id && itemById[l.menu_item_id]?.duration_min)))
+                      .map((l) => ({ lineId: l.id, amount: Number(l.line_total) })),
+                  }
+                : null,
+            };
+          }
+        }
         setSettle({
+          client,
           credit,
           orderId: r.order_id,
           title: billTitle(r.bill_no),
@@ -463,16 +508,18 @@ function PosScreen() {
     }
   }
 
-  async function confirmSettle(payments: PaymentInput[], discount: number) {
+  async function confirmSettle(payments: PaymentInput[], discount: number, benefits: { packs: { order_item_id: string; client_offer_id: string }[]; membership: string | null; points: number } | null) {
     if (!settle) return;
-    const { error } = await supabase.rpc("settle_order", {
+    const { data: done, error } = await supabase.rpc("settle_order", {
       p_order_id: settle.orderId,
       p_payments: payments,
       p_discount: discount,
+      p_benefits: benefits,
     });
     if (error) throw new Error(errorText(error));
     if (settings.auto_print_bill) enqueue(`/print/bill/${settle.orderId}?auto=1`);
-    flash(`${settle.title} settled`);
+    const extra = done as { earned?: number; sold?: number } | null;
+    flash(`${settle.title} settled${extra?.earned ? ` · ${extra.earned} points earned` : ""}${extra?.sold ? ` · ${extra.sold} offer${extra.sold > 1 ? "s" : ""} added to client` : ""}`);
     setSettle(null);
     setSheetOpen(false);
     resetBill();
@@ -805,6 +852,7 @@ function PosScreen() {
           gstLabel={settle.gstLabel}
           allowDiscount={can("discount")}
           credit={settle.credit}
+          client={settle.client}
           onClose={() => setSettle(null)}
           onConfirm={confirmSettle}
         />
