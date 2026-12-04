@@ -59,6 +59,20 @@ export function intlPhone(phone: string, c: CountryInfo = current) {
   return c.phoneCode + d;
 }
 
+/** The phone number as the database stores it for this country, or null when it is not a valid mobile. */
+export function normPhone(phone: string, c: CountryInfo = current): string | null {
+  let d = phone.replace(/\D/g, "");
+  if (c.code === "AE") {
+    if (d.startsWith("00971")) d = d.slice(5);
+    else if (d.startsWith("971")) d = d.slice(3);
+    if (d.startsWith("0")) d = d.slice(1);
+    return d.length === 9 && d.startsWith("5") ? "0" + d : null;
+  }
+  if (d.length === 12 && d.startsWith("91")) d = d.slice(2);
+  if (d.length === 11 && d.startsWith("0")) d = d.slice(1);
+  return d.length === 10 ? d : null;
+}
+
 /** Time-zone offset of a zone on a given day, e.g. "+05:30" or "+04:00". */
 export function zoneOffset(day: string, timeZone = current.timeZone) {
   const d = new Date(`${day}T12:00:00Z`);

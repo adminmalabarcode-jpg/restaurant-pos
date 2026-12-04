@@ -9,6 +9,7 @@ import { errorText } from "@/lib/format";
 import { WEEKDAYS, slugify } from "@/lib/salon";
 import type { BookingSettings, Stylist } from "@/lib/types";
 import { StylistAvatar } from "@/components/salon/StylistAvatar";
+import { IMAGE_ACCEPT, imageExt, imageProblem } from "@/lib/upload";
 
 /** Settings → stylists and the public booking page. Shown when Appointments is on. */
 export function BookingSettingsCard({ editable }: { editable: boolean }) {
@@ -48,9 +49,9 @@ export function BookingSettingsCard({ editable }: { editable: boolean }) {
 
   async function uploadPhoto(s: Stylist, file: File | undefined) {
     if (!file) return;
-    if (!file.type.startsWith("image/")) return toast("Choose a photo.", "error");
-    if (file.size > 5 * 1024 * 1024) return toast("Photo is too big. Use one under 5 MB.", "error");
-    const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+    const bad = imageProblem(file);
+    if (bad) return toast(bad, "error");
+    const ext = imageExt(file);
     const path = `${restaurant.id}/stylists/${s.id}-${Date.now()}.${ext}`;
     const { error } = await supabase.storage.from("menu-images").upload(path, file, { upsert: false, contentType: file.type });
     if (error) return toast(errorText(error), "error");
@@ -106,7 +107,7 @@ export function BookingSettingsCard({ editable }: { editable: boolean }) {
                 {editable && (
                   <>
                     <span className="absolute -bottom-1 -right-1 size-5 rounded-full bg-ink text-white grid place-items-center text-[11px] font-bold" aria-hidden>+</span>
-                    <input type="file" accept="image/*" className="sr-only" aria-label={`Photo of ${s.name}`} onChange={(e) => uploadPhoto(s, e.target.files?.[0])} />
+                    <input type="file" accept={IMAGE_ACCEPT} className="sr-only" aria-label={`Photo of ${s.name}`} onChange={(e) => uploadPhoto(s, e.target.files?.[0])} />
                   </>
                 )}
               </label>

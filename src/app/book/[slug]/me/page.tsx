@@ -122,10 +122,10 @@ export default function ClientHome() {
           </label>
           <label className="flex flex-col gap-1 text-sm font-semibold">
             PIN
-            <input value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 4))} inputMode="numeric" autoComplete="one-time-code" type="password" className="min-h-12 rounded-xl border border-line px-3 font-normal tracking-[0.5em] text-lg" />
+            <input value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" type="password" className="min-h-12 rounded-xl border border-line px-3 font-normal tracking-[0.5em] text-lg" />
           </label>
           {error && <p role="alert" className="text-sm text-nonveg">{error}</p>}
-          <button disabled={busy || pin.length !== 4} className="min-h-12 rounded-2xl bg-brand text-white font-bold disabled:opacity-50">
+          <button disabled={busy || (pin.length !== 4 && pin.length !== 6)} className="min-h-12 rounded-2xl bg-brand text-white font-bold disabled:opacity-50">
             {busy ? "Signing in…" : "Sign in"}
           </button>
           <Link href={`/book/${slug}`} className="text-center text-sm font-bold text-brand">Book an appointment</Link>

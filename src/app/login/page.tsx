@@ -6,6 +6,12 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { errorText } from "@/lib/format";
 import { ForgotPassword } from "@/components/auth/PasswordTools";
 
+/** Only go back to a page of this app after signing in (never to another site). */
+function safeNext(next: string | null) {
+  if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return "/pos";
+  return next;
+}
+
 function LoginForm() {
   const router = useRouter();
   const params = useSearchParams();
@@ -20,8 +26,8 @@ function LoginForm() {
     e.preventDefault();
     setError("");
     setInfo("");
-    if (!email.trim() || password.length < 6) {
-      setError("Enter your email and a password of at least 6 characters.");
+    if (!email.trim() || password.length < (mode === "signup" ? 8 : 6)) {
+      setError(mode === "signup" ? "Enter your email and a password of at least 8 characters." : "Enter your email and password.");
       return;
     }
     setBusy(true);
@@ -30,7 +36,7 @@ function LoginForm() {
       if (mode === "signin") {
         const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
         if (error) throw error;
-        router.replace(params.get("next") || "/pos");
+        router.replace(safeNext(params.get("next")));
         router.refresh();
       } else {
         const { data, error } = await supabase.auth.signUp({ email: email.trim(), password });

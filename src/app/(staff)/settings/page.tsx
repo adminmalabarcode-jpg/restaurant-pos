@@ -13,6 +13,7 @@ import type { DiningArea, DiningTable, Modules, Settings } from "@/lib/types";
 import { BUSINESS_TYPES, MODULE_LABELS, termsOf } from "@/lib/business";
 import { BRAND_PRESETS, HEX_RE, applyTheme, safeBrand } from "@/lib/theme";
 import { useNotify } from "@/components/Notify";
+import { IMAGE_ACCEPT, imageExt, imageProblem } from "@/lib/upload";
 
 const TOGGLES: { key: keyof Settings; label: string; help: string; needs?: keyof Modules; restaurantOnly?: boolean }[] = [
   { key: "show_images_pos", label: "Show item images (POS)", help: "Menu cards on the billing screen show the dish photo. Turn off for a compact list." },
@@ -475,9 +476,11 @@ function BrandEditor({ editable }: { editable: boolean }) {
     try {
       let logo_url = logo;
       if (file) {
-        const ext = (file.name.split(".").pop() || "png").toLowerCase();
+        const bad = imageProblem(file);
+        if (bad) throw new Error(bad);
+        const ext = imageExt(file);
         const path = `${restaurant.id}/logo-${crypto.randomUUID()}.${ext}`;
-        const { error: upErr } = await supabase.storage.from("menu-images").upload(path, file, { upsert: false });
+        const { error: upErr } = await supabase.storage.from("menu-images").upload(path, file, { upsert: false, contentType: file.type });
         if (upErr) throw upErr;
         logo_url = supabase.storage.from("menu-images").getPublicUrl(path).data.publicUrl;
       }
@@ -551,7 +554,7 @@ function BrandEditor({ editable }: { editable: boolean }) {
         </span>
         <label className={`flex-1 min-h-11 rounded-xl border border-dashed border-line px-3 text-sm flex items-center ${editable ? "cursor-pointer" : "opacity-60"}`}>
           {file ? file.name : logo ? "Replace logo" : "Add a logo (optional)"}
-          <input type="file" accept="image/*" disabled={!editable} className="sr-only" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+          <input type="file" accept={IMAGE_ACCEPT} disabled={!editable} className="sr-only" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
         </label>
         {(logo || file) && editable && (
           <button type="button" onClick={() => { setLogo(null); setFile(null); }} className="text-xs text-nonveg underline">Remove</button>

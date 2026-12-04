@@ -10,6 +10,7 @@ import { errorText, money } from "@/lib/format";
 import type { Category, MenuItem, TaxCategory } from "@/lib/types";
 import { VegMark } from "@/components/pos/MenuCard";
 import { UNITS, termsOf } from "@/lib/business";
+import { IMAGE_ACCEPT, imageExt, imageProblem } from "@/lib/upload";
 
 interface Draft {
   id?: string;
@@ -118,9 +119,11 @@ export default function MenuPage() {
     try {
       let image_url = draft.image_url;
       if (file) {
-        const ext = (file.name.split(".").pop() || "jpg").toLowerCase();
+        const bad = imageProblem(file);
+        if (bad) throw new Error(bad);
+        const ext = imageExt(file);
         const path = `${restaurant.id}/${crypto.randomUUID()}.${ext}`;
-        const { error: upErr } = await supabase.storage.from("menu-images").upload(path, file, { upsert: false });
+        const { error: upErr } = await supabase.storage.from("menu-images").upload(path, file, { upsert: false, contentType: file.type });
         if (upErr) throw upErr;
         image_url = supabase.storage.from("menu-images").getPublicUrl(path).data.publicUrl;
       }
@@ -435,7 +438,7 @@ export default function MenuPage() {
             <label className="flex items-center gap-3 min-h-14 rounded-xl border border-dashed border-line px-3 text-sm cursor-pointer">
               <ImagePlus size={20} className="text-muted" />
               <span className="flex-1 truncate">{file ? file.name : draft.image_url ? "Replace photo" : "Add a photo (optional)"}</span>
-              <input type="file" accept="image/*" className="sr-only" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+              <input type="file" accept={IMAGE_ACCEPT} className="sr-only" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
             </label>
             {draft.image_url && !file && (
               <button type="button" onClick={() => setDraft({ ...draft, image_url: null })} className="self-start text-xs text-nonveg underline">

@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
-import { loc } from "@/lib/locale";
+import { loc, normPhone } from "@/lib/locale";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { ChevronRight, KeyRound, Minus, Plus, Search, StickyNote, Trash2, X } from "lucide-react";
@@ -336,7 +336,7 @@ function PosScreen() {
 
   // Fill in a returning customer's details from their phone number.
   async function lookupCustomer() {
-    const phone = phoneDigits(customer.phone);
+    const phone = normPhone(customer.phone) ?? phoneDigits(customer.phone);
     if (phone.length < 8) return;
     const { data } = await supabase
       .from("customers")
