@@ -297,12 +297,14 @@ function PosScreen() {
   // UAE: prices can hold VAT (and fees); otherwise tax and fees go on top. The server has the final figures.
   const incl = settings.prices_include_tax;
   const feePct = (Number(settings.service_charge_pct) || 0) + (Number(settings.municipality_fee_pct) || 0);
+  // gift vouchers and other out-of-scope items carry no fees
+  const feeOf = (menuItemId: string) => (itemById[menuItemId]?.tax_category === "out_of_scope" ? 0 : feePct);
   const fees = incl
-    ? lines.reduce((s, l) => s + (lineAmount(l) / ((1 + feePct / 100) * (1 + rateOf(l.menuItemId) / 100))) * (feePct / 100), 0)
-    : (subtotal * feePct) / 100;
+    ? lines.reduce((s, l) => { const fp = feeOf(l.menuItemId); return s + (lineAmount(l) / ((1 + fp / 100) * (1 + rateOf(l.menuItemId) / 100))) * (fp / 100); }, 0)
+    : lines.reduce((s, l) => s + (lineAmount(l) * feeOf(l.menuItemId)) / 100, 0);
   const tax = incl
     ? Math.round(lines.reduce((s, l) => { const r = rateOf(l.menuItemId); return s + lineAmount(l) - lineAmount(l) / (1 + r / 100); }, 0) * 100) / 100
-    : Math.round(lines.reduce((s, l) => s + lineAmount(l) * (1 + feePct / 100) * rateOf(l.menuItemId), 0)) / 100;
+    : Math.round(lines.reduce((s, l) => s + lineAmount(l) * (1 + feeOf(l.menuItemId) / 100) * rateOf(l.menuItemId), 0)) / 100;
   const rates = Array.from(new Set(lines.map((l) => rateOf(l.menuItemId))));
   const taxName = loc().taxName;
   const gstLabel = rates.length === 1 ? `${taxName} (${rates[0]}%)` : taxName;
