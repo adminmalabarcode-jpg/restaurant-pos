@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { loc } from "@/lib/locale";
 import { Gift, Pencil, Plus, ShieldCheck, Star } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useStaff } from "@/lib/staff-context";
@@ -115,7 +116,7 @@ export default function OffersPage() {
       {offers.length === 0 ? (
         <div className="bg-white border border-line rounded-2xl p-6 text-center text-muted flex flex-col items-center gap-2">
           <Gift size={28} aria-hidden />
-          <p>No offers yet. Try a pack like <strong>5 haircuts for ₹1,800</strong>, or a <strong>Gold membership</strong> with 10% off for a year.</p>
+          <p>No offers yet. Try a pack like <strong>5 haircuts for {loc().symbol}1,800</strong>, or a <strong>Gold membership</strong> with 10% off for a year.</p>
         </div>
       ) : (
         <ul className="bg-white border border-line rounded-2xl divide-y divide-line overflow-hidden">
@@ -176,11 +177,11 @@ export default function OffersPage() {
         </div>
         <div className="grid grid-cols-2 gap-3 text-sm">
           <label className="flex flex-col gap-1 font-semibold">
-            Points for every ₹100
+            Points for every {loc().symbol}100
             <input inputMode="decimal" disabled={!can("settings")} value={loy.earn_per_100} onChange={(e) => setLoy({ ...loy, earn_per_100: num(e.target.value) })} className={`${field} text-ink`} />
           </label>
           <label className="flex flex-col gap-1 font-semibold">
-            1 point is worth (₹)
+            1 point is worth ({loc().currency})
             <input inputMode="decimal" disabled={!can("settings")} value={loy.point_value} onChange={(e) => setLoy({ ...loy, point_value: num(e.target.value) })} className={`${field} text-ink`} />
           </label>
           <label className="flex flex-col gap-1 font-semibold">
@@ -193,7 +194,7 @@ export default function OffersPage() {
           </label>
         </div>
         <p className="text-sm opacity-80">
-          Example: a ₹1,000 bill earns {example} points, worth {money(example * loy.point_value)} on a later visit. Points are given only when the client&apos;s phone is on the bill.
+          Example: a {loc().symbol}1,000 bill earns {example} points, worth {money(example * loy.point_value)} on a later visit. Points are given only when the client&apos;s phone is on the bill.
         </p>
         {can("settings") && (
           <button onClick={saveLoyalty} className="min-h-11 rounded-xl bg-white text-ink font-bold">
@@ -248,7 +249,7 @@ export default function OffersPage() {
           )}
           <div className="grid grid-cols-2 gap-3">
             <label className="flex flex-col gap-1 text-sm font-semibold">
-              Price (₹)
+              Price ({loc().currency})
               <input inputMode="decimal" value={draft.price} onChange={(e) => setDraft({ ...draft, price: e.target.value.replace(/[^0-9.]/g, "") })} className={field} />
             </label>
             <label className="flex flex-col gap-1 text-sm font-semibold">

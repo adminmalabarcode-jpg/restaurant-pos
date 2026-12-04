@@ -7,6 +7,7 @@ import { errorText, money } from "@/lib/format";
 import { qtyWithUnit } from "@/lib/business";
 import { Dashes, Receipt } from "@/components/Receipt";
 import type { Restaurant } from "@/lib/types";
+import { loc, setCountry } from "@/lib/locale";
 
 interface R {
   return_no: number;
@@ -17,9 +18,9 @@ interface R {
   total: number;
   created_at: string;
   restaurant_id: string;
-  order: { bill_no: number; customer_name: string | null; customer_phone: string | null; customer_gstin: string | null } | null;
+  order: { bill_no: number; customer_name: string | null; customer_phone: string | null; customer_gstin: string | null; total: number; settled_at: string | null; created_at: string } | null;
 }
-const REFUND: Record<string, string> = { khata: "Adjusted in khata", cash: "Refunded in cash", upi: "Refunded by UPI", exchange: "Exchanged" };
+const REFUND: Record<string, string> = { khata: "Adjusted in khata", cash: "Refunded in cash", upi: "Refunded by UPI", card: "Refunded to card", exchange: "Exchanged" };
 
 function CreditNote() {
   const supabase = supabaseBrowser();
@@ -29,12 +30,13 @@ function CreditNote() {
   const [error, setError] = useState("");
   useEffect(() => {
     (async () => {
-      const { data: r, error: e } = await supabase.from("sales_returns").select("*, order:orders(bill_no, customer_name, customer_phone, customer_gstin)").eq("id", id).single();
+      const { data: r, error: e } = await supabase.from("sales_returns").select("*, order:orders(bill_no, customer_name, customer_phone, customer_gstin, total, settled_at, created_at)").eq("id", id).single();
       if (e || !r) return setError(errorText(e));
       const [it, b] = await Promise.all([
         supabase.from("return_items").select("name, unit, qty, amount, tax, hsn").eq("return_id", id),
         supabase.from("restaurants").select("*").eq("id", (r as R).restaurant_id).single(),
       ]);
+      setCountry((b.data as Restaurant).country);
       setD({ r: r as R, items: (it.data ?? []) as { name: string; unit: string; qty: number; amount: number; tax: number; hsn: string | null }[], biz: b.data as Restaurant });
     })();
   }, [id, supabase]);
@@ -46,14 +48,14 @@ function CreditNote() {
           <div className="text-center">
             <div className="text-[15px] font-bold">{d.biz.name}</div>
             {d.biz.address && <div>{d.biz.address}</div>}
-            {d.biz.gstin && <div>GSTIN: {d.biz.gstin}</div>}
-            <div className="font-bold mt-1">CREDIT NOTE</div>
+            {d.biz.gstin && <div>{loc().taxIdName}: {d.biz.gstin}</div>}
+            <div className="font-bold mt-1">{loc().code === "AE" ? (d.biz.gstin ? "TAX CREDIT NOTE / إشعار دائن ضريبي" : "CREDIT NOTE / إشعار دائن") : "CREDIT NOTE"}</div>
           </div>
           <Dashes />
           <div className="flex justify-between"><span>CN-{d.r.return_no}</span><span>{new Date(d.r.created_at).toLocaleDateString("en-IN")}</span></div>
           {d.r.order && <div>Against bill #{d.r.order.bill_no}</div>}
           {d.r.order?.customer_name && <div>{d.r.order.customer_name}{d.r.order.customer_phone ? ` · ${d.r.order.customer_phone}` : ""}</div>}
-          {d.r.order?.customer_gstin && <div>Customer GSTIN: {d.r.order.customer_gstin}</div>}
+          {d.r.order?.customer_gstin && <div>Customer {loc().taxIdName}: {d.r.order.customer_gstin}</div>}
           <Dashes />
           {d.items.map((i, n) => (
             <div key={n} className="flex">
@@ -64,12 +66,28 @@ function CreditNote() {
           ))}
           <Dashes />
           <div className="flex justify-between"><span>Taxable</span><span>{Number(d.r.subtotal).toFixed(2)}</span></div>
-          <div className="flex justify-between"><span>CGST</span><span>{(Number(d.r.tax) / 2).toFixed(2)}</span></div>
-          <div className="flex justify-between"><span>SGST</span><span>{(Number(d.r.tax) - Number(d.r.tax) / 2).toFixed(2)}</span></div>
+          {loc().code === "AE" ? (
+            <div className="flex justify-between"><span>VAT</span><span>{Number(d.r.tax).toFixed(2)}</span></div>
+          ) : (
+            <>
+              <div className="flex justify-between"><span>CGST</span><span>{(Number(d.r.tax) / 2).toFixed(2)}</span></div>
+              <div className="flex justify-between"><span>SGST</span><span>{(Number(d.r.tax) - Number(d.r.tax) / 2).toFixed(2)}</span></div>
+            </>
+          )}
           <div className="flex justify-between text-[15px] font-bold"><span>TOTAL</span><span>{money(Number(d.r.total))}</span></div>
           <Dashes />
           <div>{REFUND[d.r.refund_method] ?? d.r.refund_method}</div>
           {d.r.reason && <div>Reason: {d.r.reason}</div>}
+          {loc().code === "AE" && d.r.order && (
+            <>
+              <Dashes />
+              <div>Original tax invoice #{d.r.order.bill_no} of {new Date(d.r.order.settled_at ?? d.r.order.created_at).toLocaleDateString("en-GB")}</div>
+              <div className="flex justify-between"><span>Original value</span><span>{Number(d.r.order.total).toFixed(2)}</span></div>
+              <div className="flex justify-between"><span>Credited (incl. VAT)</span><span>-{Number(d.r.total).toFixed(2)}</span></div>
+              <div className="flex justify-between"><span>Corrected value</span><span>{(Number(d.r.order.total) - Number(d.r.total)).toFixed(2)}</span></div>
+              <div className="flex justify-between"><span>VAT on the difference</span><span>-{Number(d.r.tax).toFixed(2)}</span></div>
+            </>
+          )}
         </>
       )}
     </Receipt>

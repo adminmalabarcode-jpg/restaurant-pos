@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useCallback, useEffect, useState } from "react";
+import { loc } from "@/lib/locale";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Minus, Plus, RotateCcw, Search } from "lucide-react";
@@ -44,7 +45,7 @@ function NewReturn() {
   const [bill, setBill] = useState<Bill | null>(null);
   const [lines, setLines] = useState<Line[]>([]);
   const [reason, setReason] = useState(REASONS[0]);
-  const [refund, setRefund] = useState<"khata" | "cash" | "upi" | "exchange">("cash");
+  const [refund, setRefund] = useState<"khata" | "cash" | "upi" | "card" | "exchange">("cash");
   const [busy, setBusy] = useState(false);
 
   const find = useCallback(
@@ -176,7 +177,7 @@ function NewReturn() {
                 [
                   ["khata", "Reduce khata", Boolean(bill.customer_id)],
                   ["cash", "Cash", true],
-                  ["upi", "UPI", true],
+                  [loc().code === "AE" ? "card" : "upi", loc().code === "AE" ? "Card" : "UPI", true],
                   ["exchange", "Exchange", true],
                 ] as const
               ).map(([k, l, ok]) => (

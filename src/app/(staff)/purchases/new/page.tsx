@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { loc } from "@/lib/locale";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Check, Package, Plus, Search, Trash2 } from "lucide-react";
@@ -197,7 +198,7 @@ export default function NewPurchasePage() {
                 <li key={l.item.id} className="p-4 flex flex-col gap-2">
                   <div className="flex items-center gap-2">
                     <span className="flex-1 font-semibold">{l.item.name}</span>
-                    <span className="text-xs text-muted">GST {rateOf(l.item)}%</span>
+                    <span className="text-xs text-muted">{loc().taxName} {rateOf(l.item)}%</span>
                     <button aria-label={`Remove ${l.item.name}`} onClick={() => setLines(lines.filter((_, j) => j !== idx))} className="size-9 grid place-items-center rounded-xl text-nonveg hover:bg-[#FDECEC]">
                       <Trash2 size={16} />
                     </button>
@@ -208,7 +209,7 @@ export default function NewPurchasePage() {
                       <input inputMode="decimal" value={l.qty} onChange={(e) => setLines(lines.map((x, j) => (j === idx ? { ...x, qty: e.target.value.replace(/[^0-9.]/g, "") } : x)))} className="min-h-11 rounded-xl border border-line px-3 text-base font-semibold text-ink" />
                     </label>
                     <label className="flex flex-col gap-1 text-xs font-semibold text-muted">
-                      Cost / {l.item.unit} (₹)
+                      Cost / {l.item.unit} ({loc().currency})
                       <input inputMode="decimal" value={l.cost} onChange={(e) => setLines(lines.map((x, j) => (j === idx ? { ...x, cost: e.target.value.replace(/[^0-9.]/g, "") } : x)))} className="min-h-11 rounded-xl border border-line px-3 text-base font-semibold text-ink" />
                     </label>
                     <div className="text-right font-bold pb-2.5">{money(amt)}</div>
@@ -235,13 +236,13 @@ export default function NewPurchasePage() {
           </div>
           {payMode === "part" && (
             <label className="flex flex-col gap-1 text-sm font-semibold">
-              Paid now (₹)
+              Paid now ({loc().currency})
               <input inputMode="decimal" value={paid} onChange={(e) => setPaid(e.target.value.replace(/[^0-9.]/g, ""))} className="min-h-11 rounded-xl border border-line px-3 font-normal" />
             </label>
           )}
           {payMode !== "credit" && (
             <div className="flex gap-1 p-1 rounded-2xl bg-track">
-              {["cash", "upi", "bank", "cheque"].map((m) => (
+              {(loc().code === "AE" ? ["cash", "card", "bank", "cheque"] : ["cash", "upi", "bank", "cheque"]).map((m) => (
                 <button key={m} onClick={() => setMethod(m)} className={`flex-1 min-h-9 rounded-xl text-xs font-bold capitalize ${method === m ? "bg-white shadow-sm" : "text-muted"}`}>
                   {m === "upi" ? "UPI" : m}
                 </button>
@@ -254,7 +255,7 @@ export default function NewPurchasePage() {
 
       <div className="sticky bottom-[calc(92px+env(safe-area-inset-bottom))] md:bottom-0 bg-white rounded-t-[26px] shadow-[0_-8px_24px_rgba(22,21,26,0.06)] p-4 md:px-6 flex flex-col gap-2 max-w-3xl w-full">
         <div className="flex justify-between text-sm text-muted">
-          <span>Items {money(calc.sub)} + input GST {money(calc.tax)}</span>
+          <span>Items {money(calc.sub)} + input {loc().taxName} {money(calc.tax)}</span>
         </div>
         <div className="flex items-center justify-between gap-3">
           <div>

@@ -76,7 +76,7 @@ export function BookingSheet({
 
   async function lookup() {
     const phone = d.phone.replace(/[^0-9+]/g, "");
-    if (phone.length < 10 || d.name.trim()) return;
+    if (phone.length < 9 || d.name.trim()) return;
     const { data } = await supabase.from("customers").select("name").eq("restaurant_id", restaurant.id).eq("phone", phone).maybeSingle();
     const c = data as { name: string | null } | null;
     if (c?.name) setD((x) => ({ ...x, name: c.name ?? "" }));

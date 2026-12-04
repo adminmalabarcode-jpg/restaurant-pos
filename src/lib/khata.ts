@@ -1,10 +1,9 @@
 import { money } from "./format";
+import { intlPhone } from "./locale";
 
-/** wa.me link with the message filled in. Indian 10-digit numbers get +91. */
+/** wa.me link with the message filled in, with the business country's code. */
 export function whatsappLink(phone: string, text: string) {
-  let d = phone.replace(/\D/g, "");
-  if (d.length === 10) d = "91" + d;
-  return `https://wa.me/${d}?text=${encodeURIComponent(text)}`;
+  return `https://wa.me/${intlPhone(phone)}?text=${encodeURIComponent(text)}`;
 }
 
 export function reminderText(opts: { name: string | null; business: string; balance: number; upi?: string | null; overdueDays?: number }) {

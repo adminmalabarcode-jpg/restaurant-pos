@@ -1,4 +1,5 @@
 import type { ReminderKind, ReminderSettings } from "./types";
+import { loc, intlPhone } from "./locale";
 
 export const DEFAULT_REMINDERS: ReminderSettings = {
   confirm: true,
@@ -49,7 +50,7 @@ export interface QueueItem {
 
 export function fillText(tpl: string, q: QueueItem, business: string, link: string) {
   const at = q.starts_at ? new Date(q.starts_at) : null;
-  const tz = "Asia/Kolkata";
+  const tz = loc().timeZone;
   const date = at ? at.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: tz }) : "";
   const time = at ? at.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", timeZone: tz }) : "";
   let when = date;
@@ -71,7 +72,5 @@ export function fillText(tpl: string, q: QueueItem, business: string, link: stri
 }
 
 export function waLink(phone: string, text: string) {
-  const digits = phone.replace(/\D/g, "");
-  const n = digits.length === 10 ? `91${digits}` : digits;
-  return `https://wa.me/${n}?text=${encodeURIComponent(text)}`;
+  return `https://wa.me/${intlPhone(phone)}?text=${encodeURIComponent(text)}`;
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { loc, setCountry } from "@/lib/locale";
 import { useParams } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { errorText } from "@/lib/format";
@@ -35,6 +36,7 @@ export default function ChallanPrint() {
       const { data: c, error: e } = await supabase.from("challans").select("*, order:orders(bill_no), quote:quotes(quote_no)").eq("id", id).single();
       if (e || !c) return setError(errorText(e));
       const { data: b } = await supabase.from("restaurants").select("*").eq("id", (c as C).restaurant_id).single();
+      setCountry((b as Restaurant).country);
       setD({ c: c as C, biz: b as Restaurant });
     })();
   }, [id, supabase]);

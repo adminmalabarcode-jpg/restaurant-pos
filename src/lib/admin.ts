@@ -22,6 +22,7 @@ export interface Biz {
   item_count: number;
   bills_total: number;
   sales_30d: number;
+  country: "IN" | "AE";
 }
 
 export const FEATURES: { key: keyof AllowedModules; label: string; hint: string }[] = [
@@ -95,6 +96,11 @@ export const HEALTH: Record<Health, { label: string; pill: string; dot: string }
 export function inr(n: number) {
   return "₹" + Math.round(n).toLocaleString("en-IN");
 }
+/** Money in the business's own currency (₹ or AED). */
+export function cash(n: number, country: "IN" | "AE" = "IN") {
+  return country === "AE" ? "AED " + Math.round(n).toLocaleString("en-AE") : inr(n);
+}
+export const COUNTRY_LABEL: Record<"IN" | "AE", string> = { IN: "India", AE: "UAE" };
 export function relTime(iso: string | null) {
   if (!iso) return "never";
   const mins = Math.round((Date.now() - new Date(iso).getTime()) / 60000);

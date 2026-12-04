@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { loc } from "@/lib/locale";
 import { ChangePasswordButton } from "@/components/auth/PasswordTools";
-import { BarChart3, BellRing, BookOpen, CalendarDays, Percent, Gift, ChevronRight, FileText, RotateCcw, Package, Settings, Truck, UserCog, Users, UtensilsCrossed, Wallet } from "lucide-react";
+import { BarChart3, BellRing, Landmark, BookOpen, CalendarDays, Percent, Gift, ChevronRight, FileText, RotateCcw, Package, Settings, Truck, UserCog, Users, UtensilsCrossed, Wallet } from "lucide-react";
 import { termsOf } from "@/lib/business";
 import { useStaff } from "@/lib/staff-context";
 
@@ -13,9 +14,12 @@ export default function MorePage() {
   const links = [
     ...(can("shift") ? [{ href: "/shift", label: "Cash shift", help: "Open, cash in/out, close and count", icon: Wallet }] : []),
     ...(can("reports") && restaurant.allowed_modules?.reports !== false ? [{ href: "/reports", label: "Day-end report", help: "Sales, payments, top items, CSV", icon: BarChart3 }] : []),
-    ...(restaurant.allowed_modules?.customers !== false ? [{ href: "/customers", label: "Customers", help: "Phone, GSTIN, visits and spend", icon: Users }] : []),
+    ...(restaurant.allowed_modules?.customers !== false ? [{ href: "/customers", label: "Customers", help: `Phone, ${loc().taxIdName}, visits and spend`, icon: Users }] : []),
     ...(m.appointments && restaurant.allowed_modules?.appointments !== false && can("billing")
       ? [{ href: "/calendar", label: "Appointments", help: "Calendar, walk-ins, online bookings", icon: CalendarDays }]
+      : []),
+    ...(restaurant.country === "AE" && can("reports") && restaurant.allowed_modules?.reports !== false
+      ? [{ href: "/vat", label: "VAT return", help: "Form 201 figures, due dates, accountant file", icon: Landmark }]
       : []),
     ...(restaurant.allowed_modules?.customers !== false && (m.appointments || m.loyalty) && (can("billing") || can("customers"))
       ? [{ href: "/reminders", label: "Client alerts", help: "Booking reminders, birthdays, rebook on WhatsApp", icon: BellRing }]

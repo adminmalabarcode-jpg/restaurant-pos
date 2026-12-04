@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { Check, CheckCircle2, Clock, MapPin, Phone, UserRound } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { applyTheme } from "@/lib/theme";
+import { setCountry } from "@/lib/locale";
 import { StylistAvatar } from "@/components/salon/StylistAvatar";
 import { errorText, money } from "@/lib/format";
 import { addDays, clock, duration, niceDay, toMin } from "@/lib/salon";
@@ -16,6 +17,8 @@ interface Info {
   logo_url: string | null;
   brand_color: string;
   sidebar_color: string;
+  country?: string;
+  time_zone?: string;
   today: string;
   booking: { open: string; close: string; days_off: number[]; max_days: number; note: string | null };
   services: { id: string; name: string; price: number; minutes: number; category: string | null; description: string | null }[];
@@ -48,6 +51,7 @@ export default function BookPage() {
       const i = data as Info | null;
       setInfo(i);
       if (i) {
+        setCountry(i.country);
         applyTheme(i.brand_color, i.sidebar_color);
         document.title = `Book · ${i.name}`;
         let d = i.today;
@@ -87,7 +91,7 @@ export default function BookPage() {
   async function book() {
     setError("");
     if (!name.trim()) return setError("Please enter your name.");
-    if (phone.replace(/\D/g, "").length < 10) return setError("Please enter your 10-digit mobile number.");
+    if (phone.replace(/\D/g, "").length < 9) return setError("Please enter your mobile number.");
     setBusy(true);
     const { data, error: e } = await supabase.rpc("book_online", { p_slug: slug, p_name: name, p_phone: phone, p_day: day, p_time: time, p_stylist: stylist || null, p_services: picked });
     setBusy(false);
@@ -151,9 +155,9 @@ export default function BookPage() {
             <CheckCircle2 size={44} className="text-ok" aria-hidden />
             <h2 className="font-display text-2xl font-bold">You are booked</h2>
             <p className="text-lg font-semibold">
-              {d.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Kolkata" })}
+              {d.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", timeZone: info.time_zone ?? "Asia/Kolkata" })}
               <br />
-              {d.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })} with {done.stylist}
+              {d.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", timeZone: info.time_zone ?? "Asia/Kolkata" })} with {done.stylist}
             </p>
             <p className="text-muted">
               {chosen.map((s) => s.name).join(", ")} · {duration(done.minutes)} · {money(Number(done.total))}
@@ -281,7 +285,7 @@ export default function BookPage() {
               <label className="sr-only" htmlFor="bk-name">Your name</label>
               <input id="bk-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" autoComplete="name" className="min-h-12 rounded-xl border border-line px-3" />
               <label className="sr-only" htmlFor="bk-phone">Mobile number</label>
-              <input id="bk-phone" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Mobile number" inputMode="tel" autoComplete="tel" className="min-h-12 rounded-xl border border-line px-3" />
+              <input id="bk-phone" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder={info.country === "AE" ? "Mobile (05X XXX XXXX)" : "Mobile number"} inputMode="tel" autoComplete="tel" className="min-h-12 rounded-xl border border-line px-3" />
             </div>
             {error && <p role="alert" className="text-sm text-nonveg">{error}</p>}
             <button disabled={busy} onClick={book} className="min-h-12 rounded-2xl bg-brand text-white font-bold disabled:opacity-50">

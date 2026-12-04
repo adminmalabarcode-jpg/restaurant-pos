@@ -1,6 +1,7 @@
 "use client";
 
 import { BookingSettingsCard } from "@/components/salon/BookingSettings";
+import { EMIRATES, loc } from "@/lib/locale";
 import { ChangePasswordButton } from "@/components/auth/PasswordTools";
 import { useCallback, useEffect, useState } from "react";
 import { LogOut, Trash2 } from "lucide-react";
@@ -35,6 +36,20 @@ export default function SettingsPage() {
     phone: restaurant.phone ?? "",
     gstin: restaurant.gstin ?? "",
     upi_id: restaurant.upi_id ?? "",
+    emirate: restaurant.emirate ?? "",
+    name_ar: restaurant.name_ar ?? "",
+    address_ar: restaurant.address_ar ?? "",
+    vat_registered: restaurant.vat_registered !== false,
+  });
+  const uae = restaurant.country === "AE";
+  const L = loc();
+  const [vat, setVat] = useState({
+    prices_include_tax: settings.prices_include_tax,
+    service_charge_pct: String(settings.service_charge_pct ?? 0),
+    municipality_fee_pct: String(settings.municipality_fee_pct ?? 0),
+    vat_period: settings.vat_period ?? "quarterly",
+    vat_first_month: String(settings.vat_first_month ?? 1),
+    invoice_lang: settings.invoice_lang ?? "en",
   });
   const [billing, setBilling] = useState({
     gst_rate: String(settings.gst_rate),
@@ -80,7 +95,17 @@ export default function SettingsPage() {
     const gst = Number(billing.gst_rate);
     const fee = Number(billing.delivery_fee);
     if (!info.name.trim()) return toast("Business name is required.", "error");
-    if (!Number.isFinite(gst) || gst < 0 || gst > 40) return toast("GST rate must be between 0 and 40.", "error");
+    if (!Number.isFinite(gst) || gst < 0 || gst > 40) return toast(`${L.taxName} rate must be between 0 and 40.`, "error");
+    const tid = info.gstin.trim().toUpperCase();
+    if (uae) {
+      if (info.vat_registered && !/^\d{15}$/.test(tid)) return toast("TRN must be 15 digits. Turn off 'VAT registered' if the business has no TRN yet.", "error");
+      if (!info.emirate) return toast("Choose the emirate. The VAT return lists sales by emirate.", "error");
+      const sc = Number(vat.service_charge_pct);
+      const mf = Number(vat.municipality_fee_pct);
+      if (!(sc >= 0 && sc <= 30) || !(mf >= 0 && mf <= 30)) return toast("Service charge and municipality fee must be between 0 and 30%.", "error");
+    } else if (tid && !/^[0-9]{2}[A-Z0-9]{13}$/.test(tid)) {
+      return toast("GSTIN should be 15 characters, like 32ABCDE1234F1Z5.", "error");
+    }
     if (!Number.isFinite(fee) || fee < 0) return toast("Delivery charge must be 0 or more.", "error");
     const { error } = await supabase
       .from("restaurants")
@@ -88,13 +113,30 @@ export default function SettingsPage() {
         name: info.name.trim(),
         address: info.address.trim() || null,
         phone: info.phone.trim() || null,
-        gstin: info.gstin.trim() || null,
-        upi_id: info.upi_id.trim() || null,
+        gstin: info.gstin.trim().toUpperCase() || null,
+        upi_id: uae ? null : info.upi_id.trim() || null,
+        ...(uae
+          ? { emirate: info.emirate || null, name_ar: info.name_ar.trim() || null, address_ar: info.address_ar.trim() || null, vat_registered: info.vat_registered }
+          : {}),
       })
       .eq("id", restaurant.id);
     if (error) return toast(errorText(error), "error");
     try {
-      await updateSettings({ gst_rate: gst, delivery_fee: fee, bill_footer: billing.bill_footer.trim() || null });
+      await updateSettings({
+        gst_rate: gst,
+        delivery_fee: fee,
+        bill_footer: billing.bill_footer.trim() || null,
+        ...(uae
+          ? {
+              prices_include_tax: vat.prices_include_tax,
+              service_charge_pct: Number(vat.service_charge_pct) || 0,
+              municipality_fee_pct: Number(vat.municipality_fee_pct) || 0,
+              vat_period: vat.vat_period as Settings["vat_period"],
+              vat_first_month: Number(vat.vat_first_month) || 1,
+              invoice_lang: vat.invoice_lang as Settings["invoice_lang"],
+            }
+          : {}),
+      });
     } catch (err) {
       return toast(errorText(err), "error");
     }
@@ -119,8 +161,14 @@ export default function SettingsPage() {
               {restaurant.valid_until ? ` · until ${new Date(restaurant.valid_until).toLocaleDateString("en-IN")}` : ""}
             </span>
           </div>
+          <div className="flex justify-between gap-3">
+            <span className="text-muted">Country</span>
+            <span className="font-semibold">
+              {uae ? "United Arab Emirates · AED · VAT" : "India · ₹ · GST"}
+            </span>
+          </div>
           <div className="flex justify-between gap-3"><span className="text-muted">Staff logins</span><span className="font-semibold">up to {restaurant.max_staff}</span></div>
-          <span className="text-muted">Your software provider sets the type, plan and which features you get.</span>
+          <span className="text-muted">Your software provider sets the country, type, plan and which features you get.</span>
         </div>
         {MODULE_LABELS.filter((m) => allowed?.[m.key] !== false).map((m) => (
           <Switch key={m.key} label={m.label} help={m.hint} on={mods[m.key]} disabled={!editable} onFlip={() => flipModule(m.key)} />
@@ -158,11 +206,67 @@ export default function SettingsPage() {
         <Field label="Address (printed on bill)" value={info.address} onChange={(v) => setInfo({ ...info, address: v })} disabled={!editable} />
         <div className="grid grid-cols-2 gap-3">
           <Field label="Phone" value={info.phone} onChange={(v) => setInfo({ ...info, phone: v })} disabled={!editable} />
-          <Field label="GSTIN" value={info.gstin} onChange={(v) => setInfo({ ...info, gstin: v })} disabled={!editable} />
-          <Field label="UPI ID (for payment reminders)" value={info.upi_id} onChange={(v) => setInfo({ ...info, upi_id: v.trim() })} disabled={!editable} />
-          <Field label="Default GST rate (%)" value={billing.gst_rate} onChange={(v) => setBilling({ ...billing, gst_rate: v })} disabled={!editable} />
-          {mods.delivery && <Field label="Delivery charge (₹)" value={billing.delivery_fee} onChange={(v) => setBilling({ ...billing, delivery_fee: v })} disabled={!editable} />}
+          <Field label={uae ? "TRN (15 digits)" : "GSTIN"} value={info.gstin} onChange={(v) => setInfo({ ...info, gstin: v })} disabled={!editable || (uae && !info.vat_registered)} />
+          {!uae && <Field label="UPI ID (for payment reminders)" value={info.upi_id} onChange={(v) => setInfo({ ...info, upi_id: v.trim() })} disabled={!editable} />}
+          <Field label={`Default ${L.taxName} rate (%)`} value={billing.gst_rate} onChange={(v) => setBilling({ ...billing, gst_rate: v })} disabled={!editable} />
+          {mods.delivery && <Field label={`Delivery charge (${L.currency})`} value={billing.delivery_fee} onChange={(v) => setBilling({ ...billing, delivery_fee: v })} disabled={!editable} />}
         </div>
+        {uae && (
+          <div className="flex flex-col gap-3 rounded-2xl bg-sand p-3">
+            <div className="text-xs font-bold tracking-wider text-muted">UAE VAT</div>
+            <label className="flex items-center gap-3 text-sm font-semibold">
+              <input type="checkbox" className="size-5 accent-brand" disabled={!editable} checked={info.vat_registered} onChange={(e) => setInfo({ ...info, vat_registered: e.target.checked })} />
+              VAT registered (has a TRN)
+            </label>
+            {!info.vat_registered && <p className="text-xs text-muted -mt-2">Without a TRN no VAT is charged and bills print as &quot;Invoice&quot;, not &quot;Tax Invoice&quot;. Registration is required once taxable sales pass AED 375,000 in 12 months.</p>}
+            <label className="flex flex-col gap-1 text-sm font-semibold">
+              Emirate
+              <select disabled={!editable} value={info.emirate} onChange={(e) => setInfo({ ...info, emirate: e.target.value })} className="min-h-11 rounded-xl border border-line px-3 font-normal bg-white">
+                <option value="">Choose…</option>
+                {EMIRATES.map((e) => <option key={e.key} value={e.key}>{e.label}</option>)}
+              </select>
+            </label>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Name in Arabic (on invoice)" value={info.name_ar} onChange={(v) => setInfo({ ...info, name_ar: v })} disabled={!editable} />
+              <Field label="Address in Arabic" value={info.address_ar} onChange={(v) => setInfo({ ...info, address_ar: v })} disabled={!editable} />
+            </div>
+            <label className="flex items-center gap-3 text-sm font-semibold">
+              <input type="checkbox" className="size-5 accent-brand" disabled={!editable} checked={vat.prices_include_tax} onChange={(e) => setVat({ ...vat, prices_include_tax: e.target.checked })} />
+              Prices include VAT
+            </label>
+            <p className="text-xs text-muted -mt-2">UAE law: prices shown to customers must include VAT. Turn off only if you sell to other VAT-registered businesses and quote prices plus VAT.</p>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Service charge (%)" value={vat.service_charge_pct} onChange={(v) => setVat({ ...vat, service_charge_pct: v })} disabled={!editable} />
+              <Field label="Municipality fee (%)" value={vat.municipality_fee_pct} onChange={(v) => setVat({ ...vat, municipality_fee_pct: v })} disabled={!editable} />
+            </div>
+            <p className="text-xs text-muted -mt-2">Only if your licence allows them (e.g. hotel restaurants). VAT is charged on the fees too. Leave 0 if you do not charge them.</p>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="flex flex-col gap-1 text-sm font-semibold">
+                VAT return
+                <select disabled={!editable} value={vat.vat_period} onChange={(e) => setVat({ ...vat, vat_period: e.target.value as Settings["vat_period"] })} className="min-h-11 rounded-xl border border-line px-3 font-normal bg-white">
+                  <option value="quarterly">Every quarter</option>
+                  <option value="monthly">Every month</option>
+                </select>
+              </label>
+              {vat.vat_period === "quarterly" && (
+                <label className="flex flex-col gap-1 text-sm font-semibold">
+                  First quarter starts in
+                  <select disabled={!editable} value={vat.vat_first_month} onChange={(e) => setVat({ ...vat, vat_first_month: e.target.value })} className="min-h-11 rounded-xl border border-line px-3 font-normal bg-white">
+                    {["Jan (Jan–Mar)", "Feb (Feb–Apr)", "Mar (Mar–May)"].map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
+                  </select>
+                </label>
+              )}
+            </div>
+            <p className="text-xs text-muted -mt-2">As on your VAT certificate in EmaraTax. Returns are due 28 days after each period ends.</p>
+            <label className="flex flex-col gap-1 text-sm font-semibold">
+              Invoice language
+              <select disabled={!editable} value={vat.invoice_lang} onChange={(e) => setVat({ ...vat, invoice_lang: e.target.value as Settings["invoice_lang"] })} className="min-h-11 rounded-xl border border-line px-3 font-normal bg-white">
+                <option value="en_ar">English and Arabic</option>
+                <option value="en">English only</option>
+              </select>
+            </label>
+          </div>
+        )}
         <Field label="Bill footer" value={billing.bill_footer} onChange={(v) => setBilling({ ...billing, bill_footer: v })} disabled={!editable} />
         {editable && <button className="min-h-11 rounded-xl bg-brand text-white font-semibold">Save details</button>}
       </form>

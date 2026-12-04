@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { loc } from "@/lib/locale";
 import Link from "next/link";
 import { AlertTriangle, ArrowDownLeft, ArrowUpRight, History, Package, Search, Truck, X } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
@@ -291,7 +292,7 @@ function ItemSheet({ item, editable, onClose, onChanged }: { item: MenuItem; edi
               <input inputMode="decimal" value={reorder} onChange={(e) => setReorder(e.target.value.replace(/[^0-9.]/g, ""))} className="min-h-11 rounded-xl border border-line px-3 font-normal" />
             </label>
             <label className="flex flex-col gap-1 text-sm font-semibold">
-              Cost price (₹)
+              Cost price ({loc().currency})
               <input inputMode="decimal" value={cost} onChange={(e) => setCost(e.target.value.replace(/[^0-9.]/g, ""))} className="min-h-11 rounded-xl border border-line px-3 font-normal" />
             </label>
             <button disabled={busy} onClick={saveLevels} className="col-span-2 min-h-11 rounded-2xl bg-track font-bold disabled:opacity-60">

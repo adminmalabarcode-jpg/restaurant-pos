@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { zoneOffset, intlPhone } from "@/lib/locale";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight, Globe, MessageCircle, Pencil, Phone, Plus, ReceiptText, UserPlus } from "lucide-react";
@@ -55,8 +56,8 @@ export default function CalendarPage() {
       .from("appointments")
       .select("*")
       .eq("restaurant_id", restaurant.id)
-      .gte("starts_at", `${day}T00:00:00+05:30`)
-      .lt("starts_at", `${addDays(day, 1)}T00:00:00+05:30`)
+      .gte("starts_at", `${day}T00:00:00${zoneOffset(day)}`)
+      .lt("starts_at", `${addDays(day, 1)}T00:00:00${zoneOffset(addDays(day, 1))}`)
       .order("starts_at");
     if (error) toast(errorText(error), "error");
     setAppts(((data ?? []) as Appointment[]).map((a) => ({ ...a, total: Number(a.total) })));
@@ -298,7 +299,7 @@ export default function CalendarPage() {
                 <Phone size={16} aria-hidden /> Call
               </a>
               <a
-                href={`https://wa.me/91${open.customer_phone.replace(/\D/g, "").slice(-10)}?text=${encodeURIComponent(`Hi ${open.customer_name ?? ""}, this is ${restaurant.name}. Your appointment is on ${niceDay(dayKey(new Date(open.starts_at)))} at ${clock(minOfDay(open.starts_at))}.`)}`}
+                href={`https://wa.me/${intlPhone(open.customer_phone)}?text=${encodeURIComponent(`Hi ${open.customer_name ?? ""}, this is ${restaurant.name}. Your appointment is on ${niceDay(dayKey(new Date(open.starts_at)))} at ${clock(minOfDay(open.starts_at))}.`)}`}
                 target="_blank"
                 rel="noreferrer"
                 className="min-h-11 rounded-xl bg-[#1FA855] text-white font-bold text-sm flex items-center justify-center gap-2"

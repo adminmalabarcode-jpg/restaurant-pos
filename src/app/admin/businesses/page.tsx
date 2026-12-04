@@ -9,7 +9,7 @@ import { errorText } from "@/lib/format";
 import { useAdmin } from "@/components/admin/AdminContext";
 import { useNotify } from "@/components/Notify";
 import { BizAvatar, Card, FeatureChips, HealthPill, PageHeader, PlanBar, Switch, TypeIcon, btnGhost, btnPrimary, featureIcon, inputCls } from "@/components/admin/ui";
-import { DEFAULT_FEATURES, FEATURES, TYPE_LABEL, dateIn, endOfDay, healthOf, inr, relTime, toggleFeature, type Health } from "@/lib/admin";
+import { DEFAULT_FEATURES, FEATURES, TYPE_LABEL, dateIn, endOfDay, healthOf, inr, relTime, toggleFeature, type Health, cash } from "@/lib/admin";
 import type { AllowedModules, BusinessType } from "@/lib/types";
 
 type Filter = "all" | Health;
@@ -124,13 +124,13 @@ function BusinessesScreen() {
                   <div className="flex-1 min-w-0">
                     <div className="font-semibold text-slate-900 truncate">{b.name}</div>
                     <div className="flex items-center gap-1.5 text-xs text-slate-500">
-                      <TypeIcon type={b.business_type} size={13} /> {TYPE_LABEL[b.business_type]}
+                      <TypeIcon type={b.business_type} size={13} /> {TYPE_LABEL[b.business_type]}{b.country === "AE" ? " · 🇦🇪 UAE" : ""}
                     </div>
                   </div>
                   <HealthPill b={b} />
                 </div>
                 <div className="grid grid-cols-3 gap-2 text-center">
-                  <Mini label="Today" value={inr(b.sales_today)} />
+                  <Mini label="Today" value={cash(b.sales_today, b.country)} />
                   <Mini label="Bills" value={String(b.bills_today)} />
                   <Mini label="Staff" value={`${b.staff_count}/${b.max_staff}`} />
                 </div>
@@ -158,10 +158,10 @@ function BusinessesScreen() {
                   <span className="flex-1 min-w-0">
                     <span className="block font-semibold text-slate-900 truncate">{b.name}</span>
                     <span className="block text-xs text-slate-500 truncate">
-                      {TYPE_LABEL[b.business_type]} · {b.owner_email ?? "no owner"}
+                      {TYPE_LABEL[b.business_type]}{b.country === "AE" ? " · UAE" : ""} · {b.owner_email ?? "no owner"}
                     </span>
                   </span>
-                  <span className="hidden md:block w-28 text-right text-sm font-semibold">{inr(b.sales_today)}</span>
+                  <span className="hidden md:block w-28 text-right text-sm font-semibold">{cash(b.sales_today, b.country)}</span>
                   <span className="hidden md:block w-20 text-right text-sm text-slate-500">{b.staff_count}/{b.max_staff}</span>
                   <HealthPill b={b} />
                   <ChevronRight size={16} className="text-slate-300" aria-hidden />
@@ -199,6 +199,7 @@ function CreatePanel({ onClose }: { onClose: () => void }) {
   const [allowed, setAllowed] = useState<AllowedModules>(DEFAULT_FEATURES.restaurant);
   const [maxStaff, setMaxStaff] = useState("5");
   const [sample, setSample] = useState(true);
+  const [country, setCountryPick] = useState<"IN" | "AE">("IN");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -224,6 +225,10 @@ function CreatePanel({ onClose }: { onClose: () => void }) {
       p_max_staff: max,
       p_with_sample: sample,
     });
+    if (!error && country === "AE") {
+      const { error: cErr } = await supabase.rpc("admin_set_country", { p_id: data as string, p_country: "AE" });
+      if (cErr) toast(errorText(cErr), "error");
+    }
     setBusy(false);
     if (error) return toast(errorText(error), "error");
     toast(`${name.trim()} created. The owner signs up with ${owner.trim().toLowerCase()}.`);
@@ -248,6 +253,19 @@ function CreatePanel({ onClose }: { onClose: () => void }) {
               Name
               <input value={name} onChange={(e) => setName(e.target.value)} className={inputCls} placeholder="e.g. Kerala Hardware" />
             </label>
+            <div className="grid grid-cols-2 gap-2" role="group" aria-label="Country">
+              {(["IN", "AE"] as const).map((c) => (
+                <button
+                  type="button"
+                  key={c}
+                  aria-pressed={country === c}
+                  onClick={() => setCountryPick(c)}
+                  className={`rounded-2xl p-3 text-sm font-semibold ring-1 ${country === c ? "bg-indigo-50 ring-2 ring-indigo-500 text-indigo-700" : "bg-white ring-slate-200 text-slate-600"}`}
+                >
+                  {c === "IN" ? "🇮🇳 India · ₹ · GST" : "🇦🇪 UAE · AED · VAT"}
+                </button>
+              ))}
+            </div>
             <div className="grid grid-cols-3 gap-2">
               {(["restaurant", "retail", "salon"] as BusinessType[]).map((t) => (
                 <button

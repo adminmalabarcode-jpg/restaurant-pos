@@ -6,7 +6,7 @@ import { AlertTriangle, ArrowRight, Building2, CalendarClock, Clock3, IndianRupe
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useAdmin } from "@/components/admin/AdminContext";
 import { BizAvatar, Card, CardTitle, HealthPill, PageHeader, StatCard, TypeIcon, btnPrimary } from "@/components/admin/ui";
-import { TYPE_LABEL, daysLeft, healthOf, inr, relTime, type Biz } from "@/lib/admin";
+import { TYPE_LABEL, cash, daysLeft, healthOf, inr, relTime, type Biz } from "@/lib/admin";
 import type { BusinessType } from "@/lib/types";
 
 interface Day {
@@ -19,25 +19,32 @@ export default function AdminOverview() {
   const supabase = supabaseBrowser();
   const { businesses: list, loading } = useAdmin();
   const [days, setDays] = useState<Day[]>([]);
+  const [cur, setCur] = useState<"IN" | "AE">("IN");
+  const hasUae = list.some((b) => b.country === "AE");
 
   useEffect(() => {
-    supabase.rpc("admin_daily_sales", { p_days: 14 }).then(({ data }: { data: Day[] | null }) => {
+    supabase.rpc("admin_daily_sales", { p_days: 14, p_country: cur }).then(({ data }: { data: Day[] | null }) => {
       setDays((data ?? []).map((d) => ({ day: d.day, bills: Number(d.bills), sales: Number(d.sales) })));
     });
-  }, [supabase]);
+  }, [supabase, cur]);
 
   const k = useMemo(() => {
-    const c = { total: list.length, paid: 0, trial: 0, ending: 0, locked: 0, salesToday: 0, billsToday: 0, staff: 0, sales30: 0 };
+    const c = { total: list.length, paid: 0, trial: 0, ending: 0, locked: 0, salesToday: 0, billsToday: 0, staff: 0, sales30: 0, salesTodayAE: 0, sales30AE: 0 };
     for (const b of list) {
       const h = healthOf(b);
       if (h === "paid") c.paid++;
       if (h === "trial") c.trial++;
       if (h === "ending") c.ending++;
       if (h === "expired" || h === "paused") c.locked++;
-      c.salesToday += b.sales_today;
+      if (b.country === "AE") {
+        c.salesTodayAE += b.sales_today;
+        c.sales30AE += b.sales_30d;
+      } else {
+        c.salesToday += b.sales_today;
+        c.sales30 += b.sales_30d;
+      }
       c.billsToday += b.bills_today;
       c.staff += b.staff_count;
-      c.sales30 += b.sales_30d;
     }
     return c;
   }, [list]);
@@ -80,14 +87,30 @@ export default function AdminOverview() {
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <StatCard icon={Building2} label="Businesses" value={loading ? "…" : String(k.total)} sub={`${k.paid} paid · ${k.trial} on trial`} />
-        <StatCard icon={IndianRupee} tone="emerald" label="Sales today (all)" value={inr(k.salesToday)} sub={`${k.billsToday} bills`} />
+        <StatCard icon={IndianRupee} tone="emerald" label="Sales today (all)" value={hasUae ? `${inr(k.salesToday)} · ${cash(k.salesTodayAE, "AE")}` : inr(k.salesToday)} sub={`${k.billsToday} bills`} />
         <StatCard icon={CalendarClock} tone="amber" label="Ending in 7 days" value={String(k.ending)} sub="Paid plans to renew" />
         <StatCard icon={AlertTriangle} tone="rose" label="Locked" value={String(k.locked)} sub="Expired or paused" />
       </div>
 
       <div className="grid lg:grid-cols-3 gap-4">
         <Card className="lg:col-span-2">
-          <CardTitle icon={TrendingUp} right={<span className="text-sm font-semibold text-slate-900">{inr(total14)}</span>}>
+          <CardTitle
+            icon={TrendingUp}
+            right={
+              <span className="flex items-center gap-2">
+                {hasUae && (
+                  <span className="flex rounded-lg bg-slate-100 p-0.5 text-xs font-semibold">
+                    {(["IN", "AE"] as const).map((c) => (
+                      <button key={c} onClick={() => setCur(c)} aria-pressed={cur === c} className={`px-2 py-1 rounded-md ${cur === c ? "bg-white shadow-sm text-slate-900" : "text-slate-500"}`}>
+                        {c === "IN" ? "India ₹" : "UAE AED"}
+                      </button>
+                    ))}
+                  </span>
+                )}
+                <span className="text-sm font-semibold text-slate-900">{cash(total14, cur)}</span>
+              </span>
+            }
+          >
             Sales, last 14 days
           </CardTitle>
           <div className="px-5 pb-5">
@@ -100,7 +123,7 @@ export default function AdminOverview() {
                   <div key={d.day} className="flex-1 h-full flex flex-col justify-end items-center gap-1 group">
                     <div className="relative w-full flex justify-center">
                       <span className="pointer-events-none absolute bottom-full mb-1 whitespace-nowrap rounded-md bg-slate-900 text-white text-[11px] px-2 py-1 opacity-0 group-hover:opacity-100">
-                        {inr(d.sales)} · {d.bills} bills
+                        {cash(d.sales, cur)} · {d.bills} bills
                       </span>
                     </div>
                     <div
@@ -112,7 +135,7 @@ export default function AdminOverview() {
                 );
               })}
             </div>
-            <p className="text-xs text-slate-500 mt-2">Settled bills across every business. Darker bar is today.</p>
+            <p className="text-xs text-slate-500 mt-2">Settled bills across every {cur === "AE" ? "UAE" : "Indian"} business. Darker bar is today.</p>
           </div>
         </Card>
 
@@ -142,7 +165,7 @@ export default function AdminOverview() {
             </li>
             <li className="text-sm flex justify-between">
               <span className="text-slate-500">Sales, last 30 days</span>
-              <span className="font-semibold">{inr(k.sales30)}</span>
+              <span className="font-semibold">{hasUae ? `${inr(k.sales30)} · ${cash(k.sales30AE, "AE")}` : inr(k.sales30)}</span>
             </li>
           </ul>
         </Card>
@@ -188,7 +211,7 @@ export default function AdminOverview() {
                       {TYPE_LABEL[b.business_type]} · {top.length > 0 ? `${b.bills_today} bills` : `added ${relTime(b.created_at)}`}
                     </span>
                   </span>
-                  {top.length > 0 ? <span className="text-sm font-semibold">{inr(b.sales_today)}</span> : <HealthPill b={b} />}
+                  {top.length > 0 ? <span className="text-sm font-semibold">{cash(b.sales_today, b.country)}</span> : <HealthPill b={b} />}
                 </Link>
               </li>
             ))}

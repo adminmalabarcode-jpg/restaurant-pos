@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { loc } from "@/lib/locale";
 import { Bell, Cake, CalendarCheck, Heart, MessageCircle, RefreshCw, Repeat, Settings2, X } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useStaff } from "@/lib/staff-context";
@@ -63,7 +64,7 @@ export default function RemindersPage() {
   }
 
   function why(q: QueueItem) {
-    const at = q.starts_at ? new Date(q.starts_at).toLocaleString("en-IN", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }) : "";
+    const at = q.starts_at ? new Date(q.starts_at).toLocaleString("en-IN", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: loc().timeZone }) : "";
     const day = q.day ? new Date(`${q.day}T12:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" }) : "";
     switch (q.kind) {
       case "confirm":

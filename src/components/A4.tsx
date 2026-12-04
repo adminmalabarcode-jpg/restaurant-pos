@@ -1,5 +1,7 @@
 "use client";
 
+import { loc } from "@/lib/locale";
+
 /** A printable A4 page (quotations, challans). The Print button saves a PDF too. */
 export function A4({ children, ready }: { children: React.ReactNode; ready: boolean }) {
   return (
@@ -27,7 +29,7 @@ export function A4Header({ biz, title, no, date }: { biz: { name: string; addres
           <div className="text-xl font-extrabold">{biz.name}</div>
           {biz.address && <div>{biz.address}</div>}
           {biz.phone && <div>Phone: {biz.phone}</div>}
-          {biz.gstin && <div>GSTIN: {biz.gstin}</div>}
+          {biz.gstin && <div>{loc().taxIdName}: {biz.gstin}</div>}
         </div>
       </div>
       <div className="text-right">

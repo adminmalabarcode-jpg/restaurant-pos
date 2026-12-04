@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { loc, setCountry } from "@/lib/locale";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { CalendarDays, Gift, KeyRound, LogOut, Phone, ShieldCheck, Star } from "lucide-react";
@@ -12,7 +13,7 @@ interface Portal {
   name: string | null;
   phone: string;
   points: number;
-  business: { name: string; phone: string | null; address: string | null; logo_url: string | null; brand_color: string; sidebar_color: string };
+  business: { name: string; phone: string | null; address: string | null; logo_url: string | null; brand_color: string; sidebar_color: string; country?: string; time_zone?: string };
   loyalty: { earn_per_100: number; point_value: number; min_redeem: number; max_pct: number } | null;
   offers: { id: string; kind: "pack" | "membership"; name: string; sessions_total: number | null; sessions_left: number | null; discount_pct: number | null; expires_on: string | null; status: string }[];
   upcoming: { id: string; starts_at: string; status: string; services: string[] | null; stylist: string | null; total: number }[];
@@ -20,7 +21,7 @@ interface Portal {
   points_history: { created_at: string; points: number; kind: string; note: string | null }[];
 }
 
-const TZ = "Asia/Kolkata";
+let TZ = "Asia/Kolkata";
 const fmtDay = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: TZ });
 const fmtWhen = (iso: string) => new Date(iso).toLocaleString("en-IN", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: TZ });
 
@@ -63,6 +64,8 @@ export default function ClientHome() {
       return;
     }
     const p = data as Portal;
+    setCountry(p.business.country);
+    TZ = p.business.time_zone ?? "Asia/Kolkata";
     setMe(p);
     applyTheme(p.business.brand_color, p.business.sidebar_color);
     document.title = `${p.business.name} · My account`;
@@ -158,7 +161,7 @@ export default function ClientHome() {
             </span>
             <span className="text-4xl font-extrabold">{me.points}</span>
             <span className="text-sm text-muted">
-              Worth {money(worth)} off · earn {Number(me.loyalty.earn_per_100)} points on every ₹100
+              Worth {money(worth)} off · earn {Number(me.loyalty.earn_per_100)} points on every {loc().symbol}100
               {me.points < me.loyalty.min_redeem ? ` · use from ${me.loyalty.min_redeem} points` : ""}
             </span>
           </section>

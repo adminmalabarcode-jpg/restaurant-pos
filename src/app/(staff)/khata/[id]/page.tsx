@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { loc } from "@/lib/locale";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowLeft, FileText, MessageCircle, Phone, Receipt, RotateCcw, Wallet } from "lucide-react";
@@ -188,11 +189,11 @@ function ReceiveSheet({ customerId, name, balance, onClose, onDone }: { customer
     <Sheet title={`Receive from ${name}`} onClose={onClose}>
       <p className="text-sm text-muted -mt-2">Owes {money(balance)}</p>
       <label className="flex flex-col gap-1 text-sm font-semibold">
-        Amount (₹)
+        Amount ({loc().currency})
         <input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))} className="min-h-12 rounded-xl border border-line px-3 font-normal text-lg" />
       </label>
       <div className="flex gap-1 p-1 rounded-2xl bg-track">
-        {["cash", "upi", "card", "bank", "cheque"].map((m) => (
+        {(loc().code === "AE" ? ["cash", "card", "bank", "cheque"] : ["cash", "upi", "card", "bank", "cheque"]).map((m) => (
           <button key={m} onClick={() => setMethod(m)} className={`flex-1 min-h-10 rounded-xl text-xs font-bold capitalize ${method === m ? "bg-white shadow-sm" : "text-muted"}`}>
             {m === "upi" ? "UPI" : m}
           </button>

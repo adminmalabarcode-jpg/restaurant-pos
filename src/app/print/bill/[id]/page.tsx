@@ -7,12 +7,15 @@ import { errorText, money } from "@/lib/format";
 import { type Order, type OrderItem, type Restaurant } from "@/lib/types";
 import { orderTypeLabel, qtyWithUnit, termsOf } from "@/lib/business";
 import { Dashes, Receipt } from "@/components/Receipt";
+import { setCountry, EMIRATES } from "@/lib/locale";
 
 interface Data {
   order: Order & { table: { code: string } | null };
   items: OrderItem[];
   restaurant: Restaurant;
   footer: string | null;
+  lang: "en" | "en_ar";
+  custAddress: string | null;
   payments: { method: string; amount: number; tendered: number | null }[];
 }
 
@@ -30,12 +33,20 @@ function BillPrint() {
       const [items, rest, settings, pays] = await Promise.all([
         supabase.from("order_items").select("*").eq("order_id", id),
         supabase.from("restaurants").select("*").eq("id", order.restaurant_id).single(),
-        supabase.from("restaurant_settings").select("bill_footer").eq("restaurant_id", order.restaurant_id).single(),
+        supabase.from("restaurant_settings").select("bill_footer, invoice_lang").eq("restaurant_id", order.restaurant_id).single(),
         supabase.from("payments").select("method, amount, tendered").eq("order_id", id),
       ]);
       const err = items.error || rest.error || settings.error || pays.error;
       if (err) return setError(errorText(err));
+      setCountry((rest.data as Restaurant).country);
+      let custAddress: string | null = null;
+      if ((order as Order).customer_id && (order as Order).customer_gstin) {
+        const { data: cu } = await supabase.from("customers").select("address").eq("id", (order as Order).customer_id!).maybeSingle();
+        custAddress = (cu as { address: string | null } | null)?.address ?? null;
+      }
       setData({
+        lang: (settings.data?.invoice_lang as Data["lang"]) ?? "en",
+        custAddress,
         order: order as Data["order"],
         items: (items.data ?? []) as OrderItem[],
         restaurant: rest.data as Restaurant,
@@ -50,6 +61,7 @@ function BillPrint() {
   }, [id, supabase]);
 
   if (error) return <p className="p-6 text-nonveg">{error}</p>;
+  if (data && data.restaurant.country === "AE") return <UaeInvoice data={data} auto={auto} onPrinted={markPrinted} />;
 
   const o = data?.order;
   const gst = data ? gstByRate(data.items, Number(o!.subtotal), Number(o!.discount), Number(o!.tax)) : [];
@@ -162,6 +174,128 @@ function gstByRate(items: OrderItem[], subtotal: number, discount: number, total
     const cgst = Math.round((r.tax / 2) * 100) / 100;
     return { ...r, cgst, sgst: Math.round((r.tax - cgst) * 100) / 100 };
   });
+}
+
+const AR: Record<string, string> = {
+  tax: "فاتورة ضريبية",
+  plain: "فاتورة",
+  trn: "رقم التسجيل الضريبي",
+  no: "رقم الفاتورة",
+  date: "التاريخ",
+  subtotal: "المجموع",
+  discount: "الخصم",
+  taxable: "المبلغ الخاضع للضريبة",
+  vat: "ضريبة القيمة المضافة",
+  total: "الإجمالي",
+  sc: "رسوم الخدمة",
+  mf: "رسوم البلدية",
+  customer: "العميل",
+  zero: "خاضع لنسبة الصفر",
+  exempt: "معفى",
+  paid: "المدفوع",
+};
+
+/**
+ * UAE Tax Invoice (Article 59 of the VAT Executive Regulation):
+ * "Tax Invoice", supplier name, address and TRN, invoice number and date, each line with
+ * price, quantity, VAT rate and amount, discount, total and VAT in AED.
+ * With the customer's TRN it also shows the customer's name, address and TRN (full tax invoice).
+ */
+function UaeInvoice({ data, auto, onPrinted }: { data: Data; auto: boolean; onPrinted: () => void }) {
+  const o = data.order;
+  const r = data.restaurant;
+  const ar = data.lang === "en_ar";
+  const registered = r.vat_registered !== false && Boolean(r.gstin);
+  const lbl = (en: string, key: keyof typeof AR) => (ar ? `${en} / ${AR[key]}` : en);
+  const n = (v: number | string | null | undefined) => Number(v ?? 0).toFixed(2);
+  const sum = (f: (i: OrderItem) => number, cat?: string) => data.items.filter((i) => !cat || (i.tax_category ?? "standard") === cat).reduce((s, i) => s + f(i), 0);
+  const taxable = sum((i) => Number(i.net_amount ?? i.line_total) + Number(i.fee_amount ?? 0), "standard");
+  const zero = sum((i) => Number(i.net_amount ?? i.line_total) + Number(i.fee_amount ?? 0), "zero");
+  const exempt = sum((i) => Number(i.net_amount ?? i.line_total) + Number(i.fee_amount ?? 0), "exempt") + sum((i) => Number(i.net_amount ?? i.line_total) + Number(i.fee_amount ?? 0), "out_of_scope");
+  const deliveryNet = Number(o.delivery_fee) - (o.tax_inclusive ? Number(o.delivery_tax ?? 0) : 0);
+  const rate = data.items.find((i) => Number(i.tax_rate) > 0)?.tax_rate ?? 5;
+  const cash = data.payments.find((p) => p.method === "cash" && p.tendered);
+  const change = cash ? Number(cash.tendered) - Number(cash.amount) : 0;
+  const when = new Date(o.settled_at ?? o.created_at);
+  const emirate = EMIRATES.find((e) => e.key === r.emirate);
+  const mark = (i: OrderItem) => (i.tax_category === "zero" ? " (Z)" : i.tax_category === "exempt" || i.tax_category === "out_of_scope" ? " (E)" : "");
+
+  return (
+    <Receipt ready auto={auto} onPrinted={onPrinted}>
+      <div className="text-center">
+        <div className="text-[15px] font-bold">{r.name}</div>
+        {ar && r.name_ar && <div dir="rtl" className="text-[14px] font-bold">{r.name_ar}</div>}
+        {r.address && <div>{r.address}{emirate ? `, ${emirate.label}` : ""}</div>}
+        {ar && r.address_ar && <div dir="rtl">{r.address_ar}</div>}
+        {r.phone && <div>Tel: {r.phone}</div>}
+        {registered && <div className="font-bold">{lbl("TRN", "trn")}: {r.gstin}</div>}
+        <div className="font-bold mt-1 text-[14px]">{registered ? (ar ? `TAX INVOICE / ${AR.tax}` : "TAX INVOICE") : ar ? `INVOICE / ${AR.plain}` : "INVOICE"}</div>
+      </div>
+      <Dashes />
+      <div className="flex justify-between"><span>{lbl("No", "no")}: {o.bill_no}</span><span>{o.table ? o.table.code : `Token ${o.token_no}`}</span></div>
+      <div className="flex justify-between">
+        <span>{lbl("Date", "date")}: {when.toLocaleDateString("en-GB", { timeZone: r.time_zone })}</span>
+        <span>{when.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: r.time_zone })}</span>
+      </div>
+      {(o.customer_name || o.customer_gstin) && (
+        <>
+          <Dashes />
+          <div>{lbl("Customer", "customer")}: {o.customer_name ?? ""}{o.customer_phone ? ` · ${o.customer_phone}` : ""}</div>
+          {(o.delivery_address || data.custAddress) && <div>{o.delivery_address || data.custAddress}</div>}
+          {o.customer_gstin && <div className="font-bold">{lbl("Customer TRN", "trn")}: {o.customer_gstin}</div>}
+        </>
+      )}
+      <Dashes />
+      <div className="flex font-bold"><span className="flex-1">Item</span><span className="w-12 text-right">Qty</span><span className="w-16 text-right">AED</span></div>
+      {data.items.map((i) => (
+        <div key={i.id}>
+          <div className="flex">
+            <span className="flex-1 pr-1">{i.name}{mark(i)}</span>
+            <span className="w-12 text-right">{qtyWithUnit(Number(i.qty), i.unit)}</span>
+            <span className="w-16 text-right">{n(i.line_total)}</span>
+          </div>
+          <div className="text-[11px] pl-2">
+            @ {n(i.unit_price)}
+            {i.hsn ? ` · ${i.hsn}` : ""}
+            {registered ? ` · VAT ${Number(i.tax_rate)}%: ${n(i.tax_amount)}` : ""}
+          </div>
+        </div>
+      ))}
+      <Dashes />
+      <Line label={lbl(o.tax_inclusive ? "Subtotal (incl. VAT)" : "Subtotal", "subtotal")} value={n(o.subtotal)} />
+      {Number(o.discount) > 0 && <Line label={lbl("Discount", "discount")} value={`-${n(o.discount)}`} />}
+      {Number(o.service_charge) > 0 && <Line label={lbl("Service charge", "sc")} value={n(o.service_charge)} />}
+      {Number(o.municipality_fee) > 0 && <Line label={lbl("Municipality fee", "mf")} value={n(o.municipality_fee)} />}
+      {Number(o.delivery_fee) > 0 && <Line label="Delivery" value={n(o.delivery_fee)} />}
+      {registered && (
+        <>
+          <Line label={lbl("Taxable amount", "taxable")} value={n(taxable + (deliveryNet > 0 ? deliveryNet : 0))} />
+          {zero > 0 && <Line label={lbl("Zero-rated (Z)", "zero")} value={n(zero)} />}
+          {exempt > 0 && <Line label={lbl("Exempt / out of scope (E)", "exempt")} value={n(exempt)} />}
+          <Line label={lbl(`VAT ${Number(rate)}%`, "vat")} value={n(o.tax)} />
+        </>
+      )}
+      <Dashes />
+      <div className="flex justify-between text-[15px] font-bold">
+        <span>{lbl(o.tax_inclusive || !registered ? "TOTAL AED" : "TOTAL AED (incl. VAT)", "total")}</span>
+        <span>{n(o.total)}</span>
+      </div>
+      {o.tax_inclusive && registered && <div className="text-center text-[11px]">Prices include VAT</div>}
+      {Number(o.benefits?.earned) > 0 && <div className="text-center mt-1">You earned {o.benefits!.earned} points on this bill</div>}
+      {data.payments.length > 0 && (
+        <>
+          <Dashes />
+          {data.payments.map((p, idx) => (
+            <Line key={idx} label={`${ar ? `${AR.paid} · ` : "Paid · "}${p.method.toUpperCase()}`} value={n(p.amount)} />
+          ))}
+          {change > 0 && <Line label="Change" value={change.toFixed(2)} />}
+        </>
+      )}
+      {o.status !== "settled" && <div className="text-center font-bold mt-1">** NOT PAID **</div>}
+      <Dashes />
+      {data.footer && <div className="text-center">{data.footer}</div>}
+    </Receipt>
+  );
 }
 
 function Line({ label, value }: { label: string; value: string }) {

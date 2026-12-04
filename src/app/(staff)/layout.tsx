@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { BarChart3, BellRing, ChefHat, ClipboardList, BookOpen, CalendarDays, FileText, Gift, LayoutGrid, LogOut, Package, Percent, RotateCcw, Truck, UserCog, Users, Menu as MoreIcon, ReceiptText, Settings as SettingsIcon, UtensilsCrossed, Wallet, X } from "lucide-react";
+import { BarChart3, BellRing, Landmark, ChefHat, ClipboardList, BookOpen, CalendarDays, FileText, Gift, LayoutGrid, LogOut, Package, Percent, RotateCcw, Truck, UserCog, Users, Menu as MoreIcon, ReceiptText, Settings as SettingsIcon, UtensilsCrossed, Wallet, X } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { StaffContext, type StaffContextValue } from "@/lib/staff-context";
 import type { Restaurant, Settings, StaffRole } from "@/lib/types";
@@ -14,6 +14,7 @@ import { ALL_PERMS, type Perm } from "@/lib/permissions";
 import { applyTheme } from "@/lib/theme";
 import { bookingOf } from "@/lib/salon";
 import { remindersOf } from "@/lib/reminders";
+import { setCountry } from "@/lib/locale";
 import { loyaltyOf } from "@/lib/loyalty";
 import { useNotify } from "@/components/Notify";
 
@@ -60,7 +61,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
       setSupport(sup ?? null);
       const { data: members, error } = await supabase
         .from("staff_members")
-        .select("role, title, perms, active, created_at, restaurant:restaurants(id, name, address, phone, gstin, business_type, status, valid_until, allowed_modules, max_staff, brand_color, sidebar_color, logo_url, upi_id, booking_slug)")
+        .select("role, title, perms, active, created_at, restaurant:restaurants(id, name, address, phone, gstin, business_type, status, valid_until, allowed_modules, max_staff, brand_color, sidebar_color, logo_url, upi_id, booking_slug, country, time_zone, emirate, name_ar, address_ar, vat_registered)")
         .eq("user_id", user.id)
         .order("active", { ascending: false })
         .order("created_at", { ascending: true })
@@ -83,6 +84,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
         return;
       }
       const restaurant = member.restaurant as unknown as Restaurant;
+      setCountry(restaurant.country);
       const { data: settings, error: sErr } = await supabase
         .from("restaurant_settings")
         .select("*")
@@ -97,7 +99,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
         title: member.title ?? (member.role === "owner" ? "Owner" : "Staff"),
         perms: member.role === "owner" ? ALL_PERMS : (member.perms ?? []),
         restaurant,
-        settings: { ...settings, gst_rate: Number(settings.gst_rate), delivery_fee: Number(settings.delivery_fee), modules: modulesOf(settings.modules), booking: bookingOf(settings.booking), loyalty: loyaltyOf(settings.loyalty), reminders: remindersOf(settings.reminders) } as Settings,
+        settings: { ...settings, gst_rate: Number(settings.gst_rate), delivery_fee: Number(settings.delivery_fee), modules: modulesOf(settings.modules), booking: bookingOf(settings.booking), loyalty: loyaltyOf(settings.loyalty), reminders: remindersOf(settings.reminders), service_charge_pct: Number(settings.service_charge_pct ?? 0), municipality_fee_pct: Number(settings.municipality_fee_pct ?? 0) } as Settings,
       });
     } catch (err) {
       setState({ kind: "error", message: errorText(err) });
@@ -245,6 +247,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
   const quotesOn = Boolean(mods.quotes) && allowedMod("quotes") && can("billing");
   const apptOn = Boolean(mods.appointments) && allowedMod("appointments") && can("billing");
   const remindersOn = allowedMod("customers") && (Boolean(mods.appointments) || Boolean(mods.loyalty)) && (can("billing") || can("customers"));
+  const vatOn = state.restaurant.country === "AE" && can("reports") && allowedMod("reports");
   const commissionOn = Boolean(mods.appointments) && allowedMod("appointments") && can("reports") && allowedMod("reports");
   const offersOn = Boolean(mods.loyalty) && allowedMod("loyalty") && customersOn && (can("menu") || can("customers"));
   const returnsOn = Boolean(mods.returns) && allowedMod("returns") && (can("cancel_bill") || can("settle"));
@@ -279,6 +282,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
     ...(offersOn ? [{ href: "/offers", label: "Offers and loyalty", short: "Offers", icon: Gift, where: "desktop" as const }] : []),
     ...(returnsOn ? [{ href: "/returns", label: "Returns", short: "Returns", icon: RotateCcw, where: "desktop" as const }] : []),
     ...(remindersOn ? [{ href: "/reminders", label: "Client alerts", short: "Alerts", icon: BellRing, where: "desktop" as const }] : []),
+    ...(vatOn ? [{ href: "/vat", label: "VAT return", short: "VAT", icon: Landmark, where: "desktop" as const }] : []),
     ...(commissionOn ? [{ href: "/commission", label: "Commission", short: "Commission", icon: Percent, where: "desktop" as const }] : []),
     ...(can("shift") ? [{ href: "/shift", label: "Cash shift", short: "Shift", icon: Wallet, where: "desktop" as const }] : []),
     ...(can("reports") && allowedMod("reports") ? [{ href: "/reports", label: "Reports", short: "Reports", icon: BarChart3, where: "desktop" as const }] : []),
@@ -311,6 +315,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
   if (!returnsOn) blockedOnMore.add("/returns");
   if (!apptOn) blockedOnMore.add("/calendar");
   if (!commissionOn) blockedOnMore.add("/commission");
+  if (!vatOn) blockedOnMore.add("/vat");
   if (!remindersOn) blockedOnMore.add("/reminders");
   if (!offersOn) blockedOnMore.add("/offers");
   const pathAllowed =

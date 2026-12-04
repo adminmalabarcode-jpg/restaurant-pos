@@ -19,6 +19,12 @@ export interface Restaurant {
   logo_url: string | null;
   upi_id: string | null;
   booking_slug: string | null;
+  country: "IN" | "AE";
+  time_zone: string;
+  emirate: string | null;
+  name_ar: string | null;
+  address_ar: string | null;
+  vat_registered: boolean;
 }
 
 /** Features the software provider has given this business. */
@@ -76,6 +82,12 @@ export interface Settings {
   booking: BookingSettings;
   loyalty: LoyaltySettings;
   reminders: ReminderSettings;
+  prices_include_tax: boolean;
+  service_charge_pct: number;
+  municipality_fee_pct: number;
+  vat_period: "monthly" | "quarterly";
+  vat_first_month: number;
+  invoice_lang: "en" | "en_ar";
 }
 
 export type ReminderKind = "confirm" | "before" | "rebook" | "birthday" | "miss";
@@ -207,7 +219,10 @@ export interface MenuItem {
   wholesale_price: number | null;
   contractor_price: number | null;
   duration_min: number | null;
+  tax_category?: TaxCategory;
 }
+
+export type TaxCategory = "standard" | "zero" | "exempt" | "out_of_scope";
 
 export type PriceLevel = "retail" | "wholesale" | "contractor";
 
@@ -250,6 +265,10 @@ export interface Order {
   bill_printed_at: string | null;
   created_at: string;
   settled_at: string | null;
+  service_charge?: number;
+  municipality_fee?: number;
+  delivery_tax?: number;
+  tax_inclusive?: boolean;
   benefits?: { manual?: number; packs?: number; membership?: number; membership_name?: string | null; points?: number; points_value?: number; earned?: number } | null;
 }
 
@@ -265,6 +284,10 @@ export interface OrderItem {
   unit: string;
   hsn: string | null;
   tax_rate: number;
+  tax_category?: TaxCategory;
+  net_amount?: number | null;
+  fee_amount?: number | null;
+  tax_amount?: number | null;
 }
 
 export interface KotItem {

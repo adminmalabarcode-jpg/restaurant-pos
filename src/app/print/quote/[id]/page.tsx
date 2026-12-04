@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { loc, setCountry } from "@/lib/locale";
 import { useParams } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { errorText, money } from "@/lib/format";
@@ -45,6 +46,7 @@ export default function QuotePrint() {
         supabase.from("quote_items").select("*").eq("quote_id", id).order("name"),
         supabase.from("restaurants").select("*").eq("id", (q as Q).restaurant_id).single(),
       ]);
+      setCountry((b.data as Restaurant).country);
       setD({ q: q as Q, items: (it.data ?? []) as I[], biz: b.data as Restaurant });
     })();
   }, [id, supabase]);
@@ -59,7 +61,7 @@ export default function QuotePrint() {
               <div className="text-xs font-bold uppercase text-[#555]">To</div>
               <div className="font-bold">{d.q.customer_name || "Customer"}</div>
               {d.q.customer_phone && <div>{d.q.customer_phone}</div>}
-              {d.q.customer_gstin && <div>GSTIN: {d.q.customer_gstin}</div>}
+              {d.q.customer_gstin && <div>{loc().taxIdName}: {d.q.customer_gstin}</div>}
               {d.q.site_address && <div>Site: {d.q.site_address}</div>}
             </div>
             <div className="text-right">{d.q.valid_until && <div>Valid till <strong>{new Date(d.q.valid_until).toLocaleDateString("en-IN")}</strong></div>}</div>
@@ -69,10 +71,10 @@ export default function QuotePrint() {
               <tr className="border-y border-black text-left">
                 <th className="py-2 pr-2 w-8">#</th>
                 <th className="py-2 pr-2">Item</th>
-                <th className="py-2 pr-2">HSN</th>
+                <th className="py-2 pr-2">{loc().code === "AE" ? "Code" : "HSN"}</th>
                 <th className="py-2 pr-2 text-right">Qty</th>
                 <th className="py-2 pr-2 text-right">Rate</th>
-                <th className="py-2 pr-2 text-right">GST</th>
+                <th className="py-2 pr-2 text-right">{loc().taxName}</th>
                 <th className="py-2 text-right">Amount</th>
               </tr>
             </thead>
@@ -93,12 +95,12 @@ export default function QuotePrint() {
           <div className="flex justify-end mt-4">
             <div className="w-64 flex flex-col gap-1">
               <div className="flex justify-between"><span>Items</span><span>{money(Number(d.q.subtotal))}</span></div>
-              <div className="flex justify-between"><span>GST</span><span>{money(Number(d.q.tax))}</span></div>
+              <div className="flex justify-between"><span>{loc().taxName}</span><span>{money(Number(d.q.tax))}</span></div>
               <div className="flex justify-between text-lg font-extrabold border-t border-black pt-1"><span>Total</span><span>{money(Number(d.q.total))}</span></div>
             </div>
           </div>
           {d.q.note && <p className="mt-6">Note: {d.q.note}</p>}
-          <p className="mt-10 text-xs text-[#555]">Prices are valid till the date above. Transport and unloading extra unless written here.</p>
+          <p className="mt-10 text-xs text-[#555]">{loc().code === "AE" ? "Prices are shown before VAT; VAT is added as listed. " : ""}Prices are valid till the date above. Transport and unloading extra unless written here.</p>
           <div className="mt-12 text-right">For {d.biz.name}<br /><br />Authorised signatory</div>
         </>
       )}

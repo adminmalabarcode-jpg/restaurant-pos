@@ -12,7 +12,7 @@ import { errorText } from "@/lib/format";
 import { useAdmin } from "@/components/admin/AdminContext";
 import { useNotify } from "@/components/Notify";
 import { BizAvatar, Card, CardTitle, HealthPill, PlanBar, StatCard, Switch, TypeIcon, btnGhost, btnPrimary, featureIcon, inputCls } from "@/components/admin/ui";
-import { FEATURES, TYPE_LABEL, dateIn, endOfDay, healthOf, inr, relTime, toggleFeature } from "@/lib/admin";
+import { FEATURES, TYPE_LABEL, cash, dateIn, endOfDay, healthOf, relTime, toggleFeature } from "@/lib/admin";
 import type { BusinessType } from "@/lib/types";
 
 export default function BusinessDetail() {
@@ -25,6 +25,7 @@ export default function BusinessDetail() {
   const [name, setName] = useState("");
   const [type, setType] = useState<BusinessType>("restaurant");
   const [maxStaff, setMaxStaff] = useState(5);
+  const [country, setCountryPick] = useState<"IN" | "AE">("IN");
   const [plan, setPlan] = useState<"trial" | "active">("active");
   const [until, setUntil] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
@@ -35,6 +36,7 @@ export default function BusinessDetail() {
     setName(b.name);
     setType(b.business_type);
     setMaxStaff(b.max_staff);
+    setCountryPick(b.country ?? "IN");
     setPlan(b.status === "trial" ? "trial" : "active");
     setUntil(b.valid_until ? new Date(b.valid_until).toLocaleDateString("en-CA") : "");
   }, [b]);
@@ -76,6 +78,21 @@ export default function BusinessDetail() {
       });
       if (!ok) return;
     }
+    if (country !== (biz.country ?? "IN")) {
+      const ok = await confirm({
+        title: `Move ${biz.name} to ${country === "AE" ? "the UAE" : "India"}?`,
+        body:
+          country === "AE"
+            ? "Money shows in AED, time in Dubai, tax becomes 5% VAT with prices including VAT, and bills become UAE Tax Invoices (English and Arabic). The owner must then enter the TRN and emirate in Settings. Old bills keep their amounts."
+            : "Money shows in ₹, time in India, tax becomes GST. Old bills keep their amounts.",
+        confirmLabel: "Change country",
+      });
+      if (!ok) return;
+      setBusy("details");
+      const { error } = await supabase.rpc("admin_set_country", { p_id: biz.id, p_country: country });
+      setBusy(null);
+      if (error) return toast(errorText(error), "error");
+    }
     await update({ name: name.trim(), business_type: type, max_staff: maxStaff }, "Details saved", "details");
   }
 
@@ -104,7 +121,7 @@ export default function BusinessDetail() {
   }
 
   const health = healthOf(biz);
-  const detailsChanged = name.trim() !== biz.name || type !== biz.business_type || maxStaff !== biz.max_staff;
+  const detailsChanged = name.trim() !== biz.name || type !== biz.business_type || maxStaff !== biz.max_staff || country !== (biz.country ?? "IN");
   const planChanged =
     (biz.status !== "suspended" && plan !== biz.status) ||
     until !== (biz.valid_until ? new Date(biz.valid_until).toLocaleDateString("en-CA") : "");
@@ -150,8 +167,8 @@ export default function BusinessDetail() {
       </Card>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <StatCard icon={IndianRupee} tone="emerald" label="Sales today" value={inr(biz.sales_today)} sub={`${biz.bills_today} bills`} />
-        <StatCard icon={TrendingUp} label="Last 30 days" value={inr(biz.sales_30d)} sub={`${biz.bills_total} bills in total`} />
+        <StatCard icon={IndianRupee} tone="emerald" label="Sales today" value={cash(biz.sales_today, biz.country)} sub={`${biz.bills_today} bills`} />
+        <StatCard icon={TrendingUp} label="Last 30 days" value={cash(biz.sales_30d, biz.country)} sub={`${biz.bills_total} bills in total`} />
         <StatCard icon={Users} tone="sky" label="Staff logins" value={`${biz.staff_count} / ${biz.max_staff}`} sub="Owner not counted" />
         <StatCard icon={Receipt} tone="amber" label="Last bill" value={relTime(biz.last_bill_at)} sub={`${biz.item_count} items listed`} />
       </div>
@@ -287,6 +304,23 @@ export default function BusinessDetail() {
                     >
                       <TypeIcon type={t} size={18} />
                       {TYPE_LABEL[t]}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="flex flex-col gap-1.5 text-sm font-medium text-slate-700">
+                Country
+                <div className="grid grid-cols-2 gap-2">
+                  {(["IN", "AE"] as const).map((c) => (
+                    <button
+                      key={c}
+                      onClick={() => setCountryPick(c)}
+                      className={`flex flex-col items-center gap-0.5 rounded-xl py-2.5 text-xs font-semibold ring-1 ${
+                        country === c ? "bg-indigo-50 ring-2 ring-indigo-500 text-indigo-700" : "bg-white ring-slate-200 text-slate-600"
+                      }`}
+                    >
+                      <span className="text-base">{c === "IN" ? "🇮🇳" : "🇦🇪"}</span>
+                      {c === "IN" ? "India · ₹ · GST" : "UAE · AED · VAT"}
                     </button>
                   ))}
                 </div>

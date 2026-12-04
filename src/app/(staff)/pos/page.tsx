@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { loc } from "@/lib/locale";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { ChevronRight, KeyRound, Minus, Plus, Search, StickyNote, Trash2, X } from "lucide-react";
@@ -285,16 +286,29 @@ function PosScreen() {
 
   const itemById = useMemo(() => Object.fromEntries(items.map((i) => [i.id, i])), [items]);
   const rateOf = (menuItemId: string) => {
-    const r = itemById[menuItemId]?.tax_rate;
+    const it = itemById[menuItemId];
+    if (it?.tax_category && it.tax_category !== "standard") return 0;
+    if (restaurant.country === "AE" && !restaurant.vat_registered) return 0;
+    const r = it?.tax_rate;
     return r === null || r === undefined ? settings.gst_rate : Number(r);
   };
   const lineAmount = (l: CartLine) => Math.round(l.price * l.qty * 100) / 100;
   const subtotal = lines.reduce((s, l) => s + lineAmount(l), 0);
-  const tax = Math.round(lines.reduce((s, l) => s + lineAmount(l) * rateOf(l.menuItemId), 0)) / 100;
+  // UAE: prices can hold VAT (and fees); otherwise tax and fees go on top. The server has the final figures.
+  const incl = settings.prices_include_tax;
+  const feePct = (Number(settings.service_charge_pct) || 0) + (Number(settings.municipality_fee_pct) || 0);
+  const fees = incl
+    ? lines.reduce((s, l) => s + (lineAmount(l) / ((1 + feePct / 100) * (1 + rateOf(l.menuItemId) / 100))) * (feePct / 100), 0)
+    : (subtotal * feePct) / 100;
+  const tax = incl
+    ? Math.round(lines.reduce((s, l) => { const r = rateOf(l.menuItemId); return s + lineAmount(l) - lineAmount(l) / (1 + r / 100); }, 0) * 100) / 100
+    : Math.round(lines.reduce((s, l) => s + lineAmount(l) * (1 + feePct / 100) * rateOf(l.menuItemId), 0)) / 100;
   const rates = Array.from(new Set(lines.map((l) => rateOf(l.menuItemId))));
-  const gstLabel = rates.length === 1 ? `GST (${rates[0]}%)` : "GST";
+  const taxName = loc().taxName;
+  const gstLabel = rates.length === 1 ? `${taxName} (${rates[0]}%)` : taxName;
   const deliveryFee = orderType === "delivery" ? settings.delivery_fee : 0;
-  const total = subtotal + tax + deliveryFee;
+  const total = incl ? subtotal + deliveryFee : subtotal + Math.round(fees * 100) / 100 + tax + deliveryFee;
+  const serverMath = incl || feePct > 0 || restaurant.country === "AE";
   // Whole-number items count by quantity; kg / sq.ft lines count as one item each.
   const itemCount = lines.reduce((s, l) => s + (Number.isInteger(l.qty) ? l.qty : 1), 0);
 
@@ -519,7 +533,7 @@ function PosScreen() {
           subtotal: Number(o.subtotal),
           deliveryFee: Number(o.delivery_fee),
           taxSum: lineRates.reduce((s, x) => s + x.amt * x.rate, 0),
-          gstLabel: distinct.length === 1 ? `GST (${distinct[0]}%)` : "GST",
+          gstLabel: distinct.length === 1 ? `${loc().taxName} (${distinct[0]}%)` : loc().taxName,
         });
       }
     } catch (err) {
@@ -758,8 +772,8 @@ function PosScreen() {
                 />
                 {!isRestaurant && (
                   <input
-                    aria-label="Customer GSTIN"
-                    placeholder="GSTIN (for business bills)"
+                    aria-label={`Customer ${loc().taxIdName}`}
+                    placeholder={`${loc().taxIdName} (for business bills)`}
                     value={customer.gstin}
                     onChange={(e) => setCustomer({ ...customer, gstin: e.target.value.toUpperCase().replace(/\s/g, "") })}
                     maxLength={15}
@@ -863,7 +877,8 @@ function PosScreen() {
         <div className="shrink-0 border-t border-line bg-white px-4 md:px-5 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))] flex flex-col gap-2">
           <div className="flex flex-col gap-1 text-sm">
             <div className="flex justify-between"><span>Subtotal</span><span>{money(subtotal)}</span></div>
-            <div className="flex justify-between text-muted"><span>{gstLabel}</span><span>{money(tax)}</span></div>
+            {feePct > 0 && <div className="flex justify-between text-muted"><span>Service charge and fees{incl ? " (included)" : ""}</span><span>{money(fees)}</span></div>}
+            <div className="flex justify-between text-muted"><span>{gstLabel}{incl ? " (included)" : ""}</span><span>{money(tax)}</span></div>
             {deliveryFee > 0 && (
               <div className="flex justify-between text-muted"><span>Delivery charge</span><span>{money(deliveryFee)}</span></div>
             )}
@@ -925,6 +940,8 @@ function PosScreen() {
       {settle && (
         <SettleDialog
           title={settle.title}
+          orderId={settle.orderId}
+          serverMath={serverMath}
           subtotal={settle.subtotal}
           deliveryFee={settle.deliveryFee}
           taxSum={settle.taxSum}

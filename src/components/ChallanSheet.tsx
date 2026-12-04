@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { loc } from "@/lib/locale";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useStaff } from "@/lib/staff-context";
 import { useNotify } from "@/components/Notify";
@@ -48,7 +49,7 @@ export function ChallanSheet({
       {field("site_address", "Deliver to (site address)")}
       <div className="grid grid-cols-2 gap-2">
         {field("vehicle_no", "Vehicle no.", { placeholder: "KL 07 AB 1234" })}
-        {field("eway_bill_no", "E-way bill no.", { placeholder: "If goods over ₹50,000" })}
+        {loc().code === "IN" && field("eway_bill_no", "E-way bill no.", { placeholder: "If goods over ₹50,000" })}
         {field("driver_name", "Driver")}
         {field("driver_phone", "Driver phone", { inputMode: "tel" })}
       </div>

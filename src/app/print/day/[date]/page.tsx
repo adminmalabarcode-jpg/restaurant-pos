@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
+import { loc, setCountry } from "@/lib/locale";
 import { useParams, useSearchParams } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { errorText, prettyDay } from "@/lib/format";
@@ -23,12 +24,13 @@ function DayPrint() {
       const { data: auth } = await supabase.auth.getUser();
       const { data: m } = await supabase
         .from("staff_members")
-        .select("restaurant:restaurants(id, name)")
+        .select("restaurant:restaurants(id, name, country)")
         .eq("user_id", auth.user?.id ?? "")
         .limit(1)
         .maybeSingle();
-      const rest = m?.restaurant as unknown as { id: string; name: string } | null;
+      const rest = m?.restaurant as unknown as { id: string; name: string; country: string } | null;
       if (!rest) return setError("Restaurant not found");
+      setCountry(rest.country);
       setName(rest.name);
       const { data, error } = await supabase.rpc("day_report", { p_restaurant: rest.id, p_day: date });
       if (error) return setError(errorText(error));
@@ -50,7 +52,7 @@ function DayPrint() {
           <Line l="Bills" r={String(t.bills)} />
           <Line l="Food sales" r={n2(t.subtotal)} />
           <Line l="Discounts" r={`-${n2(t.discount)}`} />
-          <Line l="GST" r={n2(t.tax)} />
+          <Line l={loc().taxName} r={n2(t.tax)} />
           <Line l="Delivery charges" r={n2(t.delivery_fee)} />
           <div className="flex justify-between font-bold text-[14px]"><span>NET SALES</span><span>{n2(t.total)}</span></div>
           <Line l="Average bill" r={n2(t.avg_bill)} />

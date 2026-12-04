@@ -1,13 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { loc } from "@/lib/locale";
 import { KeyRound } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useStaff } from "@/lib/staff-context";
 import { useNotify } from "@/components/Notify";
 import { errorText } from "@/lib/format";
 
-const on = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
+const on = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: loc().timeZone });
 import { waLink } from "@/lib/reminders";
 
 /** Make a PIN and open WhatsApp with the sign-in message. Returns the PIN. */

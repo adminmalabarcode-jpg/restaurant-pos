@@ -1,4 +1,5 @@
 import type { AppointmentStatus, BookingSettings } from "./types";
+import { loc, zoneOffset } from "./locale";
 
 export const DEFAULT_BOOKING: BookingSettings = { online: false, open: "10:00", close: "20:00", slot: 15, days_off: [], lead_min: 60, max_days: 30, note: null };
 
@@ -33,12 +34,12 @@ export function clock(min: number) {
 }
 
 /** yyyy-mm-dd of a Date in the business's time zone (India by default). */
-export function dayKey(d: Date, tz = "Asia/Kolkata") {
+export function dayKey(d: Date, tz = loc().timeZone) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
 }
 
 /** Minutes from local midnight of an ISO time, in the business's time zone. */
-export function minOfDay(iso: string, tz = "Asia/Kolkata") {
+export function minOfDay(iso: string, tz = loc().timeZone) {
   const p = new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(new Date(iso));
   const h = Number(p.find((x) => x.type === "hour")?.value ?? 0) % 24;
   const m = Number(p.find((x) => x.type === "minute")?.value ?? 0);
@@ -47,7 +48,8 @@ export function minOfDay(iso: string, tz = "Asia/Kolkata") {
 
 /** ISO time for a local day + "HH:MM" in India (UTC+5:30, no daylight saving). */
 export function istIso(day: string, hhmm: string) {
-  return `${day}T${hhmm}:00+05:30`;
+  // name kept for old callers: uses the business's own time zone
+  return `${day}T${hhmm}:00${zoneOffset(day)}`;
 }
 
 export function addDays(day: string, n: number) {

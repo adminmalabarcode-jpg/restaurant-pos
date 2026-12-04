@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { loc } from "@/lib/locale";
 import { ArrowDownCircle, ArrowUpCircle, Printer, Wallet } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useStaff } from "@/lib/staff-context";
@@ -9,7 +10,8 @@ import { errorText, money, timeOf } from "@/lib/format";
 import { METHOD_LABEL, type ShiftSummary } from "@/lib/report-types";
 import { usePrintQueue } from "@/components/PrintQueue";
 
-const NOTES = [500, 200, 100, 50, 20, 10];
+const NOTES_IN = [500, 200, 100, 50, 20, 10];
+const NOTES_AE = [1000, 500, 200, 100, 50, 20, 10, 5];
 
 export default function ShiftPage() {
   const supabase = supabaseBrowser();
@@ -71,7 +73,7 @@ export default function ShiftPage() {
   }, [load]);
 
   const noteTotal = useMemo(
-    () => NOTES.reduce((s, n) => s + n * (Number(counts[n]) || 0), 0) + (Number(coins) || 0),
+    () => (loc().code === "AE" ? NOTES_AE : NOTES_IN).reduce((s, n) => s + n * (Number(counts[n]) || 0), 0) + (Number(coins) || 0),
     [counts, coins],
   );
   const counted = direct !== "" ? Number(direct) || 0 : noteTotal;
@@ -157,7 +159,7 @@ export default function ShiftPage() {
               ))}
             </div>
             <label className="flex flex-col gap-1 text-sm font-semibold">
-              Opening cash (₹)
+              Opening cash ({loc().currency})
               <input
                 inputMode="decimal"
                 value={opening}
@@ -247,7 +249,7 @@ export default function ShiftPage() {
               <input
                 aria-label="Amount"
                 inputMode="decimal"
-                placeholder="Amount (₹)"
+                placeholder={`Amount (${loc().currency})`}
                 value={move.amount}
                 onChange={(e) => setMove({ ...move, amount: e.target.value.replace(/[^0-9.]/g, "") })}
                 className="min-h-12 rounded-xl border border-line px-3"
@@ -273,9 +275,9 @@ export default function ShiftPage() {
                 <p className="text-sm text-muted">Count the cash in the drawer. Enter the number of notes, or type the total.</p>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                {NOTES.map((n) => (
+                {(loc().code === "AE" ? NOTES_AE : NOTES_IN).map((n) => (
                   <label key={n} className="flex items-center gap-2 text-sm">
-                    <span className="w-14 font-semibold">₹{n} ×</span>
+                    <span className="w-16 font-semibold">{loc().symbol}{n} ×</span>
                     <input
                       inputMode="numeric"
                       value={counts[n] ?? ""}
@@ -301,7 +303,7 @@ export default function ShiftPage() {
                 </label>
               </div>
               <label className="flex items-center justify-between gap-2 text-sm font-semibold">
-                Or total counted (₹)
+                Or total counted ({loc().currency})
                 <input
                   inputMode="decimal"
                   value={direct}

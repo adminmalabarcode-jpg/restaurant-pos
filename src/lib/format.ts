@@ -1,12 +1,18 @@
-const inr = new Intl.NumberFormat("en-IN", {
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 2,
-});
+import { loc } from "./locale";
 
-/** ₹1,234.5 style. Supabase returns numeric columns as strings, so accept both. */
+const fmts = new Map<string, Intl.NumberFormat>();
+
+/** ₹1,234.5 or AED 1,234.50, by the business's country. Accepts numeric strings from Supabase. */
 export function money(value: number | string | null | undefined): string {
   const n = Number(value ?? 0);
-  return "₹" + inr.format(Number.isFinite(n) ? n : 0);
+  const c = loc();
+  const key = `${c.numberLocale}:${c.decimals}`;
+  let f = fmts.get(key);
+  if (!f) {
+    f = new Intl.NumberFormat(c.numberLocale, { minimumFractionDigits: c.decimals, maximumFractionDigits: 2 });
+    fmts.set(key, f);
+  }
+  return c.symbol + f.format(Number.isFinite(n) ? n : 0);
 }
 
 export function round2(n: number): number {
@@ -29,8 +35,8 @@ export function errorText(err: unknown): string {
   return "Something went wrong. Try again.";
 }
 
-/** Today's date in India as YYYY-MM-DD (the restaurant's business day). */
-export function todayLocal(timeZone = "Asia/Kolkata"): string {
+/** Today's date in the business's time zone as YYYY-MM-DD. */
+export function todayLocal(timeZone = loc().timeZone): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 }
 

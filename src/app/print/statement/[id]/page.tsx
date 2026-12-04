@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
+import { loc, setCountry } from "@/lib/locale";
 import { useParams, useSearchParams } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { errorText, money } from "@/lib/format";
@@ -31,6 +32,7 @@ function Statement() {
         supabase.rpc("customer_ledger", { p_customer: id }),
       ]);
       if (r.error || l.error) return setError(errorText(r.error || l.error));
+      setCountry((r.data as Restaurant | null)?.country);
       setData({
         biz: r.data as Restaurant,
         cust: c as { name: string | null; phone: string; gstin: string | null },
@@ -55,7 +57,7 @@ function Statement() {
           </div>
           <Dashes />
           <div>{data.cust.name || "Customer"} · {data.cust.phone}</div>
-          {data.cust.gstin && <div>GSTIN: {data.cust.gstin}</div>}
+          {data.cust.gstin && <div>{loc().taxIdName}: {data.cust.gstin}</div>}
           <div>As on {new Date().toLocaleDateString("en-IN")}</div>
           <Dashes />
           <div className="flex font-bold">

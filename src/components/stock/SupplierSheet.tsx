@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { loc } from "@/lib/locale";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useStaff } from "@/lib/staff-context";
 import { useNotify } from "@/components/Notify";
@@ -45,10 +46,10 @@ export function SupplierSheet({ onClose, onDone }: { onClose: () => void; onDone
       {field("name", "Name")}
       <div className="grid grid-cols-2 gap-2">
         {field("phone", "Phone", { inputMode: "tel" })}
-        {field("gstin", "GSTIN")}
+        {field("gstin", loc().taxIdName)}
       </div>
       {field("address", "Address")}
-      {field("opening", "Old balance you owe (₹)", { inputMode: "decimal" })}
+      {field("opening", `Old balance you owe (${loc().currency})`, { inputMode: "decimal" })}
       <button disabled={busy} onClick={save} className="min-h-12 rounded-2xl bg-brand text-white font-bold disabled:opacity-60">
         {busy ? "Saving…" : "Save supplier"}
       </button>

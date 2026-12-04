@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
+import { setCountry } from "@/lib/locale";
 import { useParams, useSearchParams } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { errorText } from "@/lib/format";
@@ -23,7 +24,8 @@ function ShiftPrint() {
     (async () => {
       const { data, error } = await supabase.rpc("shift_summary", { p_shift: id });
       if (error) return setError(errorText(error));
-      const { data: sh } = await supabase.from("shifts").select("restaurant:restaurants(name)").eq("id", id).single();
+      const { data: sh } = await supabase.from("shifts").select("restaurant:restaurants(name, country)").eq("id", id).single();
+      setCountry((sh?.restaurant as unknown as { country: string } | null)?.country);
       setName((sh?.restaurant as unknown as { name: string } | null)?.name ?? "");
       setS(data as ShiftSummary);
     })();

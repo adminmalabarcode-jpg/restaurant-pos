@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { loc } from "@/lib/locale";
 import { ChevronLeft, ChevronRight, Download, Printer } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useStaff } from "@/lib/staff-context";
@@ -41,7 +42,7 @@ export default function ReportsPage() {
     const { data, error } = await supabase.rpc("day_bills", { p_restaurant: restaurant.id, p_day: day });
     if (error) return setError(errorText(error));
     const rows = (data ?? []) as Record<string, string | number | null>[];
-    const head = ["Bill no", "Time", "Type", "Table", "Subtotal", "Discount", "GST", "Delivery", "Total", "Paid by"];
+    const head = ["Bill no", "Time", "Type", "Table", "Subtotal", "Discount", loc().taxName, "Delivery", "Total", "Paid by"];
     const esc = (v: unknown) => {
       const s = v == null ? "" : String(v);
       return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
@@ -123,7 +124,7 @@ export default function ReportsPage() {
             <Stat label="Net sales" value={money(t.total)} strong />
             <Stat label="Bills" value={String(t.bills)} />
             <Stat label="Average bill" value={money(t.avg_bill)} />
-            <Stat label="GST collected" value={money(t.tax)} />
+            <Stat label={`${loc().taxName} collected`} value={money(t.tax)} />
             <Stat label="Food sales (before GST)" value={money(t.subtotal)} />
             <Stat label="Discounts given" value={money(t.discount)} />
             <Stat label="Delivery charges" value={money(t.delivery_fee)} />

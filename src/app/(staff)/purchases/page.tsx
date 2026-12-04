@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { loc } from "@/lib/locale";
 import Link from "next/link";
 import { Phone, Plus, Truck, Wallet } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
@@ -181,11 +182,11 @@ function PaySheet({ supplier, onClose, onDone }: { supplier: Supplier; onClose: 
     <Sheet title={`Pay ${supplier.name}`} onClose={onClose}>
       <p className="text-sm text-muted -mt-2">You owe {money(supplier.balance)}</p>
       <label className="flex flex-col gap-1 text-sm font-semibold">
-        Amount (₹)
+        Amount ({loc().currency})
         <input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))} className="min-h-12 rounded-xl border border-line px-3 font-normal text-lg" />
       </label>
       <div className="flex gap-1 p-1 rounded-2xl bg-track">
-        {["cash", "upi", "bank", "cheque"].map((m) => (
+        {(loc().code === "AE" ? ["cash", "card", "bank", "cheque"] : ["cash", "upi", "bank", "cheque"]).map((m) => (
           <button key={m} onClick={() => setMethod(m)} className={`flex-1 min-h-10 rounded-xl text-sm font-bold capitalize ${method === m ? "bg-white shadow-sm" : "text-muted"}`}>
             {m === "upi" ? "UPI" : m}
           </button>

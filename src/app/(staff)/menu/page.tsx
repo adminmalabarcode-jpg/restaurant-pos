@@ -1,12 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { loc, TAX_CATEGORIES } from "@/lib/locale";
 import { ImagePlus, Pencil, Plus, Trash2, X } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useStaff } from "@/lib/staff-context";
 import { useNotify } from "@/components/Notify";
 import { errorText, money } from "@/lib/format";
-import type { Category, MenuItem } from "@/lib/types";
+import type { Category, MenuItem, TaxCategory } from "@/lib/types";
 import { VegMark } from "@/components/pos/MenuCard";
 import { UNITS, termsOf } from "@/lib/business";
 
@@ -31,18 +32,20 @@ interface Draft {
   wholesale: string;
   contractor: string;
   duration: string; // minutes, salons
+  tax_category: TaxCategory;
 }
 
 const EMPTY: Draft = {
   name: "", description: "", price: "", category_id: "", is_veg: true, is_available: true, image_url: null,
   unit: "nos", allow_decimal: false, tax_rate: "", hsn: "",
-  track_stock: false, opening: "", reorder: "", cost: "", barcode: "", wholesale: "", contractor: "", duration: "",
+  track_stock: false, opening: "", reorder: "", cost: "", barcode: "", wholesale: "", contractor: "", duration: "", tax_category: "standard",
 };
 const GST_SLABS = ["0", "5", "12", "18", "28"];
 
 export default function MenuPage() {
   const supabase = supabaseBrowser();
   const { restaurant, can, settings } = useStaff();
+  const uae = restaurant.country === "AE";
   const { toast, confirm } = useNotify();
   const terms = termsOf(restaurant.business_type);
   const item = terms.item.toLowerCase();
@@ -107,7 +110,7 @@ export default function MenuPage() {
     }
     const taxRate = draft.tax_rate === "" ? null : Number(draft.tax_rate);
     if (taxRate !== null && (!Number.isFinite(taxRate) || taxRate < 0 || taxRate > 40)) {
-      setError("GST must be between 0 and 40%.");
+      setError(`${loc().taxName} must be between 0 and 40%.`);
       return;
     }
     setBusy(true);
@@ -132,7 +135,8 @@ export default function MenuPage() {
         image_url,
         unit: draft.unit.trim() || "nos",
         allow_decimal: draft.allow_decimal,
-        tax_rate: taxRate,
+        tax_rate: uae ? (draft.tax_category === "standard" ? taxRate : 0) : taxRate,
+        tax_category: uae ? draft.tax_category : "standard",
         hsn: draft.hsn.trim() || null,
         track_stock: draft.track_stock,
         reorder_level: draft.reorder === "" ? null : Number(draft.reorder),
@@ -237,8 +241,8 @@ export default function MenuPage() {
                     <span className="flex items-center gap-1.5 font-semibold text-sm">{isRestaurant && <VegMark veg={i.is_veg} />} {i.name}</span>
                     <span className="text-sm text-muted">
                       {money(i.price)}{i.unit && !["nos", "plate", "service"].includes(i.unit) ? ` / ${i.unit}` : ""}
-                      {` · GST ${i.tax_rate ?? settings.gst_rate}%`}
-                      {i.hsn ? ` · HSN ${i.hsn}` : ""}
+                      {i.tax_category && i.tax_category !== "standard" ? ` · ${TAX_CATEGORIES.find((t) => t.key === i.tax_category)?.label}` : ` · ${loc().taxName} ${i.tax_rate ?? settings.gst_rate}%`}
+                      {i.hsn ? ` · ${loc().code === "AE" ? "Code" : "HSN"} ${i.hsn}` : ""}
                       {i.duration_min ? ` · ${i.duration_min} min` : ""}
                     </span>
                   </span>
@@ -273,6 +277,7 @@ export default function MenuPage() {
                             allow_decimal: i.allow_decimal,
                             tax_rate: i.tax_rate === null || i.tax_rate === undefined ? "" : String(Number(i.tax_rate)),
                             hsn: i.hsn ?? "",
+                            tax_category: i.tax_category ?? "standard",
                             track_stock: i.track_stock,
                             opening: "",
                             reorder: i.reorder_level === null || i.reorder_level === undefined ? "" : String(Number(i.reorder_level)),
@@ -315,7 +320,7 @@ export default function MenuPage() {
             </label>
             <div className="grid grid-cols-2 gap-3">
               <label className="flex flex-col gap-1 text-sm font-semibold">
-                Price (₹)
+                Price ({loc().currency})
                 <input inputMode="decimal" value={draft.price} onChange={(e) => setDraft({ ...draft, price: e.target.value.replace(/[^0-9.]/g, "") })} className="min-h-11 rounded-xl border border-line px-3 font-normal" />
               </label>
               <label className="flex flex-col gap-1 text-sm font-semibold">
@@ -345,6 +350,15 @@ export default function MenuPage() {
                 <input type="checkbox" checked={draft.allow_decimal} onChange={(e) => setDraft({ ...draft, allow_decimal: e.target.checked })} className="size-5 accent-brand" />
                 Allow 2.5, 0.75…
               </label>
+              {uae ? (
+              <label className="flex flex-col gap-1 text-sm font-semibold">
+                VAT
+                <select value={draft.tax_category} onChange={(e) => setDraft({ ...draft, tax_category: e.target.value as TaxCategory, tax_rate: "" })} className="min-h-11 rounded-xl border border-line px-2 font-normal bg-white">
+                  {TAX_CATEGORIES.map((t) => <option key={t.key} value={t.key}>{t.key === "standard" ? `Standard ${settings.gst_rate}%` : t.label}</option>)}
+                </select>
+                <span className="text-xs font-normal text-muted">{TAX_CATEGORIES.find((t) => t.key === draft.tax_category)?.hint}</span>
+              </label>
+              ) : (
               <label className="flex flex-col gap-1 text-sm font-semibold">
                 GST %
                 <select value={draft.tax_rate} onChange={(e) => setDraft({ ...draft, tax_rate: e.target.value })} className="min-h-11 rounded-xl border border-line px-2 font-normal bg-white">
@@ -353,9 +367,10 @@ export default function MenuPage() {
                   {draft.tax_rate !== "" && !GST_SLABS.includes(draft.tax_rate) && <option value={draft.tax_rate}>{draft.tax_rate}%</option>}
                 </select>
               </label>
+              )}
               <label className="flex flex-col gap-1 text-sm font-semibold">
-                {isRestaurant ? "HSN / SAC (optional)" : "HSN / SAC"}
-                <input value={draft.hsn} onChange={(e) => setDraft({ ...draft, hsn: e.target.value.replace(/[^0-9]/g, "").slice(0, 8) })} inputMode="numeric" className="min-h-11 rounded-xl border border-line px-3 font-normal" />
+                {uae ? "Item code (optional)" : isRestaurant ? "HSN / SAC (optional)" : "HSN / SAC"}
+                <input value={draft.hsn} onChange={(e) => setDraft({ ...draft, hsn: uae ? e.target.value.replace(/[^A-Za-z0-9-]/g, "").slice(0, 20) : e.target.value.replace(/[^0-9]/g, "").slice(0, 8) })} inputMode={uae ? "text" : "numeric"} className="min-h-11 rounded-xl border border-line px-3 font-normal" />
               </label>
             </div>
             {settings.modules.appointments && (
@@ -368,11 +383,11 @@ export default function MenuPage() {
             {!isRestaurant && restaurant.business_type !== "salon" && (
               <div className="grid grid-cols-2 gap-3">
                 <label className="flex flex-col gap-1 text-sm font-semibold">
-                  Wholesale price (₹)
+                  Wholesale price ({loc().currency})
                   <input inputMode="decimal" value={draft.wholesale} placeholder="Same as price" onChange={(e) => setDraft({ ...draft, wholesale: e.target.value.replace(/[^0-9.]/g, "") })} className="min-h-11 rounded-xl border border-line px-3 font-normal" />
                 </label>
                 <label className="flex flex-col gap-1 text-sm font-semibold">
-                  Contractor price (₹)
+                  Contractor price ({loc().currency})
                   <input inputMode="decimal" value={draft.contractor} placeholder="Same as price" onChange={(e) => setDraft({ ...draft, contractor: e.target.value.replace(/[^0-9.]/g, "") })} className="min-h-11 rounded-xl border border-line px-3 font-normal" />
                 </label>
               </div>
@@ -395,7 +410,7 @@ export default function MenuPage() {
                     <input inputMode="decimal" value={draft.reorder} onChange={(e) => setDraft({ ...draft, reorder: e.target.value.replace(/[^0-9.]/g, "") })} className="min-h-11 rounded-xl border border-line px-3 font-normal bg-white" />
                   </label>
                   <label className="flex flex-col gap-1 text-sm font-semibold">
-                    Cost price (₹)
+                    Cost price ({loc().currency})
                     <input inputMode="decimal" value={draft.cost} onChange={(e) => setDraft({ ...draft, cost: e.target.value.replace(/[^0-9.]/g, "") })} className="min-h-11 rounded-xl border border-line px-3 font-normal bg-white" />
                   </label>
                 </div>

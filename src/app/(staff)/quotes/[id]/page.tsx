@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { loc } from "@/lib/locale";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, Check, MessageCircle, Printer, Receipt, Truck, XCircle } from "lucide-react";
@@ -118,7 +119,7 @@ export default function QuoteDetail() {
       {(quote.site_address || quote.customer_gstin) && (
         <div className="bg-white border border-line rounded-2xl p-4 text-sm">
           {quote.site_address && <div>Site: {quote.site_address}</div>}
-          {quote.customer_gstin && <div className="text-muted">GSTIN {quote.customer_gstin}</div>}
+          {quote.customer_gstin && <div className="text-muted">{loc().taxIdName} {quote.customer_gstin}</div>}
           {quote.price_level !== "retail" && <div className="text-muted capitalize">{quote.price_level} prices</div>}
         </div>
       )}
@@ -129,7 +130,7 @@ export default function QuoteDetail() {
             <span className="flex-1 min-w-0">
               <span className="block font-semibold">{i.name}</span>
               <span className="block text-xs text-muted">
-                {qtyWithUnit(i.qty, i.unit)} × {money(i.unit_price)} · GST {i.tax_rate}%{i.hsn ? ` · HSN ${i.hsn}` : ""}
+                {qtyWithUnit(i.qty, i.unit)} × {money(i.unit_price)} · {loc().taxName} {i.tax_rate}%{i.hsn ? ` · ${loc().code === "AE" ? "Code" : "HSN"} ${i.hsn}` : ""}
               </span>
             </span>
             <span className="font-bold">{money(i.line_total)}</span>

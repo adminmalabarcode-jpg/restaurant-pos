@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { intlPhone } from "@/lib/locale";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowLeft, BookOpen, Cake, CalendarDays, Gift, MessageCircle, Phone, ShieldCheck, Star } from "lucide-react";
@@ -82,7 +83,6 @@ export default function ClientPage() {
   const oldOffers = offers.filter((o) => !liveOffers.includes(o));
   const upcoming = appts.filter((a) => new Date(a.starts_at) > new Date() && a.status === "booked").reverse();
   const pv = settings.loyalty.point_value;
-  const phone10 = c.phone.replace(/\D/g, "").slice(-10);
 
   async function saveEdit() {
     if (!edit || !c) return;
@@ -164,7 +164,7 @@ export default function ClientPage() {
           <a href={`tel:${c.phone}`} className="min-h-11 rounded-xl bg-track font-bold text-sm flex items-center justify-center gap-1.5">
             <Phone size={16} aria-hidden /> Call
           </a>
-          <a href={`https://wa.me/91${phone10}`} target="_blank" rel="noreferrer" className="min-h-11 rounded-xl bg-[#1FA855] text-white font-bold text-sm flex items-center justify-center gap-1.5">
+          <a href={`https://wa.me/${intlPhone(c.phone)}`} target="_blank" rel="noreferrer" className="min-h-11 rounded-xl bg-[#1FA855] text-white font-bold text-sm flex items-center justify-center gap-1.5">
             <MessageCircle size={16} aria-hidden /> WhatsApp
           </a>
           {mods.appointments ? (

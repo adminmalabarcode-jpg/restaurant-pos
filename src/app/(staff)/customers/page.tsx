@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { loc } from "@/lib/locale";
 import { Pencil, Phone, Plus, Search, X } from "lucide-react";
 import Link from "next/link";
 import { supabaseBrowser } from "@/lib/supabase/client";
@@ -52,7 +53,8 @@ export default function CustomersPage() {
     const phone = draft.phone.replace(/[^0-9+]/g, "");
     const gstin = draft.gstin.trim().toUpperCase();
     if (phone.length < 8) return setError("Enter a valid phone number.");
-    if (gstin && !GSTIN_RE.test(gstin)) return setError("GSTIN should be 15 characters, like 32ABCDE1234F1Z5.");
+    if (gstin && loc().code === "IN" && !GSTIN_RE.test(gstin)) return setError("GSTIN should be 15 characters, like 32ABCDE1234F1Z5.");
+    if (gstin && loc().code === "AE" && !/^\d{15}$/.test(gstin)) return setError("TRN should be 15 digits.");
     setBusy(true);
     setError("");
     const row = {
@@ -93,7 +95,7 @@ export default function CustomersPage() {
         </button>
       </div>
       <p className="text-sm text-muted -mt-2">
-        Customers are saved automatically when you type a phone number on a bill. Next time, their name and GSTIN fill in by themselves.
+        Customers are saved automatically when you type a phone number on a bill. Next time, their name and {loc().taxIdName} fill in by themselves.
       </p>
 
       <label className="flex items-center gap-2 bg-white border border-line rounded-xl px-3 min-h-11">
@@ -124,7 +126,7 @@ export default function CustomersPage() {
                 <span className="block font-semibold truncate">{c.name || "No name"}</span>
                 <span className="block text-sm text-muted truncate">
                   {c.phone}
-                  {c.gstin ? ` · GSTIN ${c.gstin}` : ""}
+                  {c.gstin ? ` · ${loc().taxIdName} ${c.gstin}` : ""}
                 </span>
                 <span className="block text-xs text-muted">
                   {c.visits ? `${c.visits} ${c.visits === 1 ? "bill" : "bills"} · ${money(c.spent ?? 0)}` : "No paid bills yet"}
@@ -184,13 +186,13 @@ export default function CustomersPage() {
             </div>
             <Field label="Phone" value={draft.phone} inputMode="tel" onChange={(v) => setDraft({ ...draft, phone: v })} />
             <Field label="Name" value={draft.name} onChange={(v) => setDraft({ ...draft, name: v })} />
-            <Field label="GSTIN (for business bills)" value={draft.gstin} onChange={(v) => setDraft({ ...draft, gstin: v.toUpperCase().replace(/\s/g, "") })} />
+            <Field label={`${loc().taxIdName} (for business bills)`} value={draft.gstin} onChange={(v) => setDraft({ ...draft, gstin: v.toUpperCase().replace(/\s/g, "") })} />
             <Field label="Address" value={draft.address} onChange={(v) => setDraft({ ...draft, address: v })} />
             <Field label="Notes" value={draft.notes} onChange={(v) => setDraft({ ...draft, notes: v })} />
             <div className="grid grid-cols-3 gap-2">
-              <Field label="Credit limit (₹)" value={draft.limit} inputMode="tel" onChange={(v) => setDraft({ ...draft, limit: v.replace(/[^0-9.]/g, "") })} />
+              <Field label={`Credit limit (${loc().currency})`} value={draft.limit} inputMode="tel" onChange={(v) => setDraft({ ...draft, limit: v.replace(/[^0-9.]/g, "") })} />
               <Field label="Pay within (days)" value={draft.days} inputMode="tel" onChange={(v) => setDraft({ ...draft, days: v.replace(/\D/g, "") })} />
-              <Field label="Old balance (₹)" value={draft.opening} inputMode="tel" onChange={(v) => setDraft({ ...draft, opening: v.replace(/[^0-9.-]/g, "") })} />
+              <Field label={`Old balance (${loc().currency})`} value={draft.opening} inputMode="tel" onChange={(v) => setDraft({ ...draft, opening: v.replace(/[^0-9.-]/g, "") })} />
             </div>
             <p className="text-xs text-muted -mt-1">Leave the credit limit empty for no limit. Old balance is what they owed before you started using this app.</p>
             {error && <p role="alert" className="text-sm text-nonveg">{error}</p>}

@@ -1,6 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { supabaseBrowser } from "@/lib/supabase/client";
+import { loc } from "@/lib/locale";
 import { X } from "lucide-react";
 import { money } from "@/lib/format";
 import { benefitAmounts, type BenefitChoice, type ClientBenefits } from "@/lib/loyalty";
@@ -28,6 +30,8 @@ const fromPaise = (p: number) => p / 100;
 
 export function SettleDialog({
   title,
+  orderId,
+  serverMath = false,
   subtotal,
   deliveryFee,
   taxSum,
@@ -39,6 +43,9 @@ export function SettleDialog({
   onConfirm,
 }: {
   title: string;
+  /** The bill being paid; with serverMath the total comes from the server (VAT-inclusive prices, fees). */
+  orderId?: string;
+  serverMath?: boolean;
   subtotal: number;
   deliveryFee: number;
   /** Sum of (line amount × GST %) over the bill's lines, as saved on the server. */
@@ -58,7 +65,9 @@ export function SettleDialog({
   const [reference, setReference] = useState("");
   const [splitCash, setSplitCash] = useState("");
   const [creditPaid, setCreditPaid] = useState("");
-  const [creditPaidBy, setCreditPaidBy] = useState<"cash" | "upi">("cash");
+  const uae = loc().code === "AE";
+  const second: "upi" | "card" = uae ? "card" : "upi";
+  const [creditPaidBy, setCreditPaidBy] = useState<"cash" | "upi" | "card">("cash");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [choice, setChoice] = useState<BenefitChoice>(() => ({
@@ -70,7 +79,7 @@ export function SettleDialog({
   const ben = useMemo(() => (client ? benefitAmounts(client, choice, subtotal, manualNum) : null), [client, choice, subtotal, manualNum]);
   const benefitP = ben ? ben.totalP : 0;
 
-  const calc = useMemo(() => {
+  const calc0 = useMemo(() => {
     const subP = toPaise(subtotal);
     const discP = Math.min(Math.max(toPaise(Number(discount) || 0), 0) + benefitP, subP);
     const baseP = subP - discP;
@@ -83,6 +92,25 @@ export function SettleDialog({
     const totalP = baseP + taxP + toPaise(deliveryFee);
     return { discP, taxP, totalP };
   }, [subtotal, discount, taxSum, deliveryFee, benefitP]);
+
+  // Prices with VAT inside, service charge, municipality fee: the server works out the bill.
+  const [server, setServer] = useState<{ key: number; taxP: number; totalP: number; scP: number; mfP: number; inclusive: boolean } | null>(null);
+  useEffect(() => {
+    if (!serverMath || !orderId) return;
+    const key = calc0.discP;
+    let alive = true;
+    const t = window.setTimeout(async () => {
+      const { data } = await supabaseBrowser().rpc("bill_preview", { p_order: orderId, p_discount: fromPaise(calc0.discP) });
+      const b = data as { tax: number; total: number; service_charge: number; municipality_fee: number; inclusive: boolean } | null;
+      if (alive && b) setServer({ key, taxP: toPaise(Number(b.tax)), totalP: toPaise(Number(b.total)), scP: toPaise(Number(b.service_charge)), mfP: toPaise(Number(b.municipality_fee)), inclusive: Boolean(b.inclusive) });
+    }, 250);
+    return () => {
+      alive = false;
+      window.clearTimeout(t);
+    };
+  }, [serverMath, orderId, calc0.discP]);
+  const waiting = serverMath && (!server || server.key !== calc0.discP);
+  const calc = serverMath && server && server.key === calc0.discP ? { ...calc0, taxP: server.taxP, totalP: server.totalP } : calc0;
 
   const total = fromPaise(calc.totalP);
   const receivedNum = Number(received) || 0;
@@ -119,7 +147,7 @@ export function SettleDialog({
       const upi = fromPaise(calc.totalP - toPaise(splitCashNum));
       payments = [
         { method: "cash", amount: splitCashNum },
-        { method: "upi", amount: upi, reference: reference.trim() || undefined },
+        { method: second, amount: upi, reference: reference.trim() || undefined },
       ].filter((p) => p.amount > 0) as PaymentInput[];
     }
     setBusy(true);
@@ -141,7 +169,7 @@ export function SettleDialog({
 
   const modes: { id: Mode; label: string }[] = [
     { id: "cash", label: "Cash" },
-    { id: "upi", label: "UPI" },
+    ...(uae ? [] : [{ id: "upi" as Mode, label: "UPI" }]),
     { id: "card", label: "Card" },
     { id: "split", label: "Split" },
     ...(credit !== undefined ? [{ id: "credit" as Mode, label: "Credit" }] : []),
@@ -165,7 +193,7 @@ export function SettleDialog({
           <Row label="Subtotal" value={money(subtotal)} />
           {allowDiscount && (
           <label className="flex items-center justify-between gap-2">
-            <span>Discount (₹)</span>
+            <span>Discount ({loc().currency})</span>
             <input
               inputMode="decimal"
               value={discount}
@@ -209,7 +237,9 @@ export function SettleDialog({
               )}
             </div>
           )}
-          <Row label={gstLabel} value={money(fromPaise(calc.taxP))} muted />
+          {server && server.scP > 0 && <Row label="Service charge" value={money(fromPaise(server.scP))} muted />}
+          {server && server.mfP > 0 && <Row label="Municipality fee" value={money(fromPaise(server.mfP))} muted />}
+          <Row label={server?.inclusive ? `${gstLabel} (included)` : gstLabel} value={waiting ? "…" : money(fromPaise(calc.taxP))} muted />
           {deliveryFee > 0 && <Row label="Delivery charge" value={money(deliveryFee)} muted />}
           <div className="flex justify-between font-display text-2xl font-bold pt-1 border-t border-line mt-1">
             <span>Total</span>
@@ -217,7 +247,7 @@ export function SettleDialog({
           </div>
         </div>
 
-        <div className={`grid ${modes.length === 5 ? "grid-cols-5" : "grid-cols-4"} gap-2`} role="radiogroup" aria-label="Payment mode">
+        <div className={`grid ${modes.length === 5 ? "grid-cols-5" : modes.length === 3 ? "grid-cols-3" : "grid-cols-4"} gap-2`} role="radiogroup" aria-label="Payment mode">
           {modes.map((m) => (
             <button
               key={m.id}
@@ -275,7 +305,7 @@ export function SettleDialog({
             )}
             {mode === "split" && (
               <div className="flex justify-between bg-sand rounded-xl p-3">
-                <span>UPI part</span>
+                <span>{uae ? "Card part" : "UPI part"}</span>
                 <strong>{money(fromPaise(calc.totalP - toPaise(splitCashNum)))}</strong>
               </div>
             )}
@@ -309,9 +339,9 @@ export function SettleDialog({
               </label>
               {creditNow > 0 && (
                 <div className="flex gap-1 p-1 rounded-2xl bg-track">
-                  {(["cash", "upi"] as const).map((m) => (
+                  {(["cash", second] as const).map((m) => (
                     <button key={m} onClick={() => setCreditPaidBy(m)} className={`flex-1 min-h-9 rounded-xl text-xs font-bold ${creditPaidBy === m ? "bg-white shadow-sm" : "text-muted"}`}>
-                      {m === "cash" ? "Cash" : "UPI"}
+                      {m === "cash" ? "Cash" : m === "card" ? "Card" : "UPI"}
                     </button>
                   ))}
                 </div>
@@ -333,7 +363,7 @@ export function SettleDialog({
 
         <button
           onClick={confirm}
-          disabled={busy || (mode === "credit" && (!credit || overLimit))}
+          disabled={busy || waiting || (mode === "credit" && (!credit || overLimit))}
           className="min-h-14 rounded-2xl bg-ok text-white font-bold text-base disabled:opacity-60"
         >
           {busy ? "Settling…" : mode === "credit" ? `Settle · ${money(creditAmt)} on credit` : `Settle and close ${money(total)}`}
