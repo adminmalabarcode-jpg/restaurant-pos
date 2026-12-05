@@ -4,7 +4,7 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { loc, normPhone } from "@/lib/locale";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { ChefHat, ChevronRight, FileText, KeyRound, Minus, PauseCircle, Plus, Search, ShoppingBag, StickyNote, Trash2, X } from "lucide-react";
+import { Armchair, ChefHat, ChevronRight, FileText, KeyRound, Minus, PauseCircle, Plus, Search, ShoppingBag, StickyNote, Trash2, X } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useStaff } from "@/lib/staff-context";
 import { errorText, money } from "@/lib/format";
@@ -451,7 +451,7 @@ function PosScreen() {
     return `Bill #${no}`;
   }
 
-  async function run(action: "hold" | "kot" | "settle") {
+  async function run(action: "hold" | "kot" | "table" | "settle") {
     const problem = validate();
     if (problem) {
       setError(problem);
@@ -463,6 +463,12 @@ function PosScreen() {
       if (action === "hold") {
         const r = await save("held", false);
         flash(`${billTitle(r.bill_no)} held`);
+        setSheetOpen(false);
+        resetBill();
+        router.replace("/pos");
+      } else if (action === "table") {
+        const r = await save("open", mods.kot);
+        flash(`Table ${table?.code ?? ""} is seated · ${billTitle(r.bill_no)}${r.kot_id ? " · KOT sent" : ""}`);
         setSheetOpen(false);
         resetBill();
         router.replace("/pos");
@@ -944,6 +950,17 @@ function PosScreen() {
           {error && <p role="alert" className="text-sm text-nonveg font-semibold">{error}</p>}
 
           <div className="flex gap-2">
+            {orderType === "dine_in" ? (
+              // Dine-in: the bill stays on the table (table shows as seated) until the guests pay.
+              <button
+                disabled={busy}
+                onClick={() => run("table")}
+                className="flex-1 min-h-12 rounded-2xl border-2 border-brand text-brand font-extrabold text-sm flex items-center justify-center gap-1.5 disabled:opacity-50"
+              >
+                {mods.kot ? <ChefHat size={17} aria-hidden /> : <Armchair size={17} aria-hidden />}
+                {table ? `${mods.kot ? "Send to kitchen" : "Save to"} · ${table.code}` : "Save to table"}
+              </button>
+            ) : (
             <button
               disabled={busy}
               onClick={() => run("hold")}
@@ -951,12 +968,13 @@ function PosScreen() {
             >
               <PauseCircle size={17} aria-hidden /> Hold
             </button>
-            {mods.quotes && (
+            )}
+            {mods.quotes && orderType !== "dine_in" && (
               <button disabled={busy} onClick={saveQuote} className="flex-1 min-h-12 rounded-2xl border border-line font-bold text-sm flex items-center justify-center gap-1.5 disabled:opacity-50">
                 <FileText size={17} aria-hidden /> Quote
               </button>
             )}
-            {mods.kot && (
+            {mods.kot && orderType !== "dine_in" && (
               <button disabled={busy} onClick={() => run("kot")} className="flex-1 min-h-12 rounded-2xl border border-line font-bold text-sm flex items-center justify-center gap-1.5 disabled:opacity-50">
                 <ChefHat size={17} aria-hidden /> KOT
               </button>
@@ -968,7 +986,7 @@ function PosScreen() {
               onClick={() => run("settle")}
               className="min-h-14 rounded-2xl bg-brand text-white font-extrabold text-[17px] flex items-center justify-between px-5 disabled:opacity-50"
             >
-              <span>{busy ? "Saving…" : "Pay"}</span>
+              <span>{busy ? "Saving…" : orderType === "dine_in" && table ? `Pay · free ${table.code}` : "Pay"}</span>
               <span className="flex items-center gap-1">{money(total)} <ChevronRight size={20} aria-hidden /></span>
             </button>
           ) : (

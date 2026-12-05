@@ -92,6 +92,10 @@ export default function TablesPage() {
         </div>
       )}
 
+      <p className="text-sm text-muted -mt-1">
+        Tap a free table to start its bill. It shows as seated once you press <strong>Save to table</strong> or <strong>Send to kitchen</strong>, turns orange when the bill is printed, and becomes free again after payment.
+      </p>
+
       {error && <p role="alert" className="text-sm text-nonveg">{error}</p>}
 
       <div className="grid gap-2.5 md:gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-[repeat(auto-fill,minmax(220px,1fr))]">
