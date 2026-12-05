@@ -267,7 +267,7 @@ function CreatePanel({ onClose }: { onClose: () => void }) {
               ))}
             </div>
             <div className="grid grid-cols-3 gap-2">
-              {(["restaurant", "retail", "salon"] as BusinessType[]).map((t) => (
+              {(["restaurant", "retail", "salon", "lodge"] as BusinessType[]).map((t) => (
                 <button
                   type="button"
                   key={t}

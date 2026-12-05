@@ -1,6 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import {
-  BarChart3, BellRing, BookOpen, CalendarDays, ChefHat, ClipboardList, FileText, Gift, Landmark, LayoutGrid, Package,
+  BarChart3, BedDouble, BellRing, BookOpen, CalendarDays, CalendarRange, Globe, BedSingle, ChefHat, ClipboardList, FileText, Gift, Landmark, LayoutGrid, Package,
   Percent, ReceiptText, RotateCcw, Settings as SettingsIcon, Truck, UserCog, Users, UtensilsCrossed, Wallet,
 } from "lucide-react";
 import type { Restaurant, Settings } from "@/lib/types";
@@ -55,12 +55,16 @@ export function navFor({ restaurant, settings, can, isOwner, openBills = 0 }: In
   const returnsOn = Boolean(mods.returns) && allowedMod("returns") && (can("cancel_bill") || can("settle"));
   const tablesOn = Boolean(mods.tables) && can("billing");
   const kitchenOn = Boolean(mods.kitchen) && (can("kitchen") || can("billing"));
+  const roomsOn = Boolean(mods.rooms) && allowedMod("rooms") && (can("billing") || can("settle"));
+  const roomSetupOn = Boolean(mods.rooms) && allowedMod("rooms") && can("settings");
 
   const g = (group: NavGroup) => toneByKey(NAV_GROUPS.find((x) => x.key === group)!.tone);
   const item = (on: boolean, href: string, label: string, short: string, help: string, icon: LucideIcon, group: NavGroup, badge?: number): NavItem[] =>
     on ? [{ href, label, short, help, icon, group, tone: g(group), badge }] : [];
 
   const items: NavItem[] = [
+    ...item(roomsOn, "/rooms", "Front desk", "Rooms", "Arrivals, in house, leaving, rooms to clean", BedDouble, "Sell"),
+    ...item(roomsOn, "/rooms/calendar", "Bookings", "Bookings", "Room calendar, all sites in one place", CalendarRange, "Sell"),
     ...item(can("billing"), "/pos", "New order", "Order", "Make a bill", ReceiptText, "Sell"),
     ...item(tablesOn, "/tables", "Tables", "Tables", "Who is sitting where", LayoutGrid, "Sell"),
     ...item(apptOn, "/calendar", "Appointments", "Calendar", "Calendar, walk-ins, online bookings", CalendarDays, "Sell"),
@@ -80,18 +84,22 @@ export function navFor({ restaurant, settings, can, isOwner, openBills = 0 }: In
     ...item(reportsOn, "/reports", "Reports", "Reports", "Sales, payments, top items, CSV", BarChart3, "Money"),
     ...item(vatOn, "/vat", "VAT return", "VAT", "Form 201 figures, due dates", Landmark, "Money"),
     ...item(commissionOn, "/commission", "Commission", "Commission", "Monthly sales per stylist", Percent, "Money"),
+    ...item(roomSetupOn, "/rooms/channels", "Online bookings", "Online", "Booking.com, Agoda and more", Globe, "Setup"),
+    ...item(roomSetupOn, "/rooms/setup", "Rooms and prices", "Rooms", "Room types, numbers, prices by date", BedSingle, "Setup"),
     ...item(isOwner, "/staff", "Staff", "Staff", "Logins, jobs and permissions", UserCog, "Setup"),
     ...item(true, "/settings", "Settings", "Settings", "Features, printing, tax, colours", SettingsIcon, "Setup"),
   ];
 
   // Phones: Order and Bills, then the two or three most useful pages for this business, then More.
-  const core = items.filter((i) => i.href === "/pos" || i.href === "/held").map((i) => i.href);
-  const optional = ["/calendar", "/tables", "/kitchen", "/khata", "/stock", "/customers"].filter((h) => items.some((i) => i.href === h));
-  const phoneTabs = [...core, ...optional].slice(0, 4);
+  const core = roomsOn
+    ? ["/rooms", "/rooms/calendar", "/pos"].filter((h) => items.some((i) => i.href === h))
+    : items.filter((i) => i.href === "/pos" || i.href === "/held").map((i) => i.href);
+  const optional = [...(roomsOn ? ["/customers"] : []), "/calendar", "/tables", "/kitchen", "/khata", "/stock", "/customers"].filter((h) => items.some((i) => i.href === h));
+  const phoneTabs = [...new Set([...core, ...optional])].slice(0, 4);
 
   const allowed = (pathname: string) => {
     const first = "/" + (pathname.split("/")[1] ?? "");
-    return first === "/more" || items.some((i) => i.href === first);
+    return first === "/more" || items.some((i) => i.href === first || (first === "/rooms" && i.href.startsWith("/rooms")));
   };
 
   return { items, phoneTabs, allowed, firstPage: items[0]?.href ?? "/more" };
@@ -99,5 +107,6 @@ export function navFor({ restaurant, settings, can, isOwner, openBills = 0 }: In
 
 /** True when this nav entry is the page being shown. */
 export function isActive(href: string, pathname: string) {
+  if (href === "/rooms") return pathname === "/rooms" || pathname.startsWith("/rooms/stay");
   return pathname === href || pathname.startsWith(href + "/");
 }

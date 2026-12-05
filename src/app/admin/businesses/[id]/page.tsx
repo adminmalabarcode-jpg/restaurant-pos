@@ -294,7 +294,7 @@ export default function BusinessDetail() {
               <div className="flex flex-col gap-1.5 text-sm font-medium text-slate-700">
                 Type
                 <div className="grid grid-cols-3 gap-2">
-                  {(["restaurant", "retail", "salon"] as BusinessType[]).map((t) => (
+                  {(["restaurant", "retail", "salon", "lodge"] as BusinessType[]).map((t) => (
                     <button
                       key={t}
                       onClick={() => setType(t)}

@@ -29,6 +29,7 @@ export default function OpenBillsPage() {
       .select("*, table:dining_tables(code)")
       .eq("restaurant_id", restaurant.id)
       .in("status", ["open", "held"])
+        .is("stay_id", null)
       .order("created_at", { ascending: false });
     if (error) setError(errorText(error));
     setRows((data ?? []) as Row[]);

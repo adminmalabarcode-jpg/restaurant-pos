@@ -135,7 +135,8 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
         .from("orders")
         .select("id", { count: "exact", head: true })
         .eq("restaurant_id", restaurantId)
-        .in("status", ["open", "held"]);
+        .in("status", ["open", "held"])
+        .is("stay_id", null);
       if (alive) setOpenBills(count ?? 0);
     };
     refresh();

@@ -4,7 +4,7 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { loc, normPhone } from "@/lib/locale";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { Armchair, ChefHat, ChevronRight, FileText, KeyRound, Minus, PauseCircle, Plus, Search, ShoppingBag, StickyNote, Trash2, X } from "lucide-react";
+import { Armchair, BedDouble, ChefHat, ChevronRight, FileText, KeyRound, Minus, PauseCircle, Plus, Search, ShoppingBag, StickyNote, Trash2, X } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useStaff } from "@/lib/staff-context";
 import { errorText, money } from "@/lib/format";
@@ -16,6 +16,7 @@ import { sendClientPin } from "@/components/salon/ClientLoginCard";
 import { StylistAvatar } from "@/components/salon/StylistAvatar";
 import { SettleDialog, type CreditCustomer, type PaymentInput } from "@/components/pos/SettleDialog";
 import { useNotify } from "@/components/Notify";
+import { Sheet } from "@/components/Sheet";
 import { usePrintQueue } from "@/components/PrintQueue";
 import type { ClientBenefits } from "@/lib/loyalty";
 
@@ -327,6 +328,40 @@ function PosScreen() {
 
   // Phones: the bill opens as a full-screen sheet with its buttons pinned to the bottom.
   const [sheetOpen, setSheetOpen] = useState(false);
+  // Lodge: guests staying now, so a restaurant or room-service bill can go on their room bill.
+  const [roomGuests, setRoomGuests] = useState<{ id: string; guest_name: string; room: string }[]>([]);
+  const [roomPick, setRoomPick] = useState(false);
+  useEffect(() => {
+    if (!mods.rooms) return;
+    supabase
+      .from("stays")
+      .select("id, guest_name, room:rooms(number)")
+      .eq("restaurant_id", restaurant.id)
+      .eq("status", "in_house")
+      .order("guest_name")
+      .then(({ data }) => setRoomGuests(((data ?? []) as unknown as { id: string; guest_name: string; room: { number: string } | null }[]).map((g) => ({ id: g.id, guest_name: g.guest_name, room: g.room?.number ?? "" }))));
+  }, [supabase, restaurant.id, mods.rooms, roomPick]);
+
+  async function chargeToRoom(stayId: string, label: string) {
+    const problem = validate();
+    if (problem) return setError(problem);
+    setError("");
+    setBusy(true);
+    try {
+      const r = await save("open", settings.auto_send_kot && mods.kot);
+      const { error } = await supabase.rpc("post_to_room", { p_order: r.order_id, p_stay: stayId });
+      if (error) throw error;
+      flash(`Added to room ${label}'s bill`);
+      setRoomPick(false);
+      setSheetOpen(false);
+      resetBill();
+      router.replace("/pos");
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  }
   const table = tables.find((t) => t.id === tableId);
 
   // ---- Cart actions ----
@@ -1013,6 +1048,24 @@ function PosScreen() {
               </button>
             )}
           </div>
+          {mods.rooms && roomGuests.length > 0 && (
+            <button disabled={busy} onClick={() => setRoomPick(true)} className="min-h-12 rounded-2xl border border-line font-bold text-sm flex items-center justify-center gap-1.5 disabled:opacity-50">
+              <BedDouble size={17} aria-hidden /> Charge to room
+            </button>
+          )}
+          {roomPick && (
+            <Sheet title="Charge to which room?" onClose={() => setRoomPick(false)}>
+              <div className="grid grid-cols-2 gap-2">
+                {roomGuests.map((g) => (
+                  <button key={g.id} disabled={busy} onClick={() => chargeToRoom(g.id, g.room)} className="min-h-16 rounded-2xl border border-line bg-white flex flex-col items-center justify-center px-2">
+                    <span className="font-extrabold text-lg">{g.room || "–"}</span>
+                    <span className="text-xs text-muted font-bold truncate max-w-full">{g.guest_name}</span>
+                  </button>
+                ))}
+              </div>
+              <p className="text-xs text-muted">The items move to the guest&apos;s room bill and are paid at check-out.</p>
+            </Sheet>
+          )}
           {canSettle ? (
             <button
               disabled={busy}

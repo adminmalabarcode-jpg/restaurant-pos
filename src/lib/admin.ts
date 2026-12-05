@@ -39,15 +39,17 @@ export const FEATURES: { key: keyof AllowedModules; label: string; hint: string 
   { key: "returns", label: "Returns and credit notes", hint: "Sales returns, refunds" },
   { key: "appointments", label: "Appointments", hint: "Salon calendar and online booking" },
   { key: "loyalty", label: "Loyalty and packages", hint: "Points, packs, memberships" },
+  { key: "rooms", label: "Rooms and front desk", hint: "Bookings, check-in, Booking.com and Agoda" },
 ];
 
 export const DEFAULT_FEATURES: Record<BusinessType, AllowedModules> = {
-  restaurant: { dine_in: true, tables: true, kot: true, kitchen: true, delivery: true, customers: true, reports: true, stock: true, khata: true, quotes: true, returns: true, appointments: true, loyalty: true },
-  retail: { dine_in: false, tables: false, kot: false, kitchen: false, delivery: true, customers: true, reports: true, stock: true, khata: true, quotes: true, returns: true, appointments: true, loyalty: true },
-  salon: { dine_in: false, tables: false, kot: false, kitchen: false, delivery: false, customers: true, reports: true, stock: true, khata: true, quotes: true, returns: true, appointments: true, loyalty: true },
+  restaurant: { dine_in: true, tables: true, kot: true, kitchen: true, delivery: true, customers: true, reports: true, stock: true, khata: true, quotes: true, returns: true, appointments: true, loyalty: true, rooms: false },
+  retail: { dine_in: false, tables: false, kot: false, kitchen: false, delivery: true, customers: true, reports: true, stock: true, khata: true, quotes: true, returns: true, appointments: true, loyalty: true, rooms: false },
+  salon: { dine_in: false, tables: false, kot: false, kitchen: false, delivery: false, customers: true, reports: true, stock: true, khata: true, quotes: true, returns: true, appointments: true, loyalty: true, rooms: false },
+  lodge: { dine_in: true, tables: true, kot: true, kitchen: true, delivery: false, customers: true, reports: true, stock: true, khata: true, quotes: false, returns: false, appointments: false, loyalty: true, rooms: true },
 };
 
-export const TYPE_LABEL: Record<BusinessType, string> = { restaurant: "Restaurant", retail: "Shop", salon: "Salon" };
+export const TYPE_LABEL: Record<BusinessType, string> = { restaurant: "Restaurant", retail: "Shop", salon: "Salon", lodge: "Lodge / Hotel" };
 
 /** Tables need dine-in; the kitchen screen needs KOT. */
 export function toggleFeature(a: AllowedModules, k: keyof AllowedModules): AllowedModules {

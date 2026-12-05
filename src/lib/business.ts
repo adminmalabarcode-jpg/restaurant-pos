@@ -14,12 +14,14 @@ export const TERMS: Record<BusinessType, Terms> = {
   restaurant: { business: "Restaurant", catalog: "Menu", item: "Dish", items: "Dishes", takeaway: "Takeaway", sampleHint: "12 sample dishes with photos" },
   retail: { business: "Shop", catalog: "Products", item: "Product", items: "Products", takeaway: "Counter sale", sampleHint: "Cement, steel, sand, tiles and pipes with GST and HSN" },
   salon: { business: "Salon", catalog: "Services", item: "Service", items: "Services", takeaway: "Walk-in", sampleHint: "Haircut, beard, facial and a few products" },
+  lodge: { business: "Hotel", catalog: "Items", item: "Item", items: "Items", takeaway: "Counter", sampleHint: "Standard, Deluxe and Suite rooms on two floors" },
 };
 
 export const BUSINESS_TYPES: { value: BusinessType; label: string; blurb: string }[] = [
   { value: "restaurant", label: "Restaurant / Café", blurb: "Tables, KOT, kitchen screen, delivery" },
   { value: "retail", label: "Shop / Hardware", blurb: "Counter sales, kg/bag/sq.ft, GST invoice" },
   { value: "salon", label: "Salon / Spa", blurb: "Services, walk-ins, customer list" },
+  { value: "lodge", label: "Lodge / Hotel", blurb: "Rooms, check-in, Booking.com and Agoda" },
 ];
 
 export const MODULE_LABELS: { key: keyof Modules; label: string; hint: string }[] = [
@@ -34,9 +36,10 @@ export const MODULE_LABELS: { key: keyof Modules; label: string; hint: string }[
   { key: "returns", label: "Returns and credit notes", hint: "Take items back, refund or reduce khata" },
   { key: "appointments", label: "Appointments and online booking", hint: "Calendar per stylist, booking link for clients" },
   { key: "loyalty", label: "Loyalty, packages and memberships", hint: "Points on every bill, prepaid packs, member discounts" },
+  { key: "rooms", label: "Rooms and front desk", hint: "Bookings, check-in, room bills, Booking.com and Agoda" },
 ];
 
-export const DEFAULT_MODULES: Modules = { dine_in: true, tables: true, kot: true, kitchen: true, delivery: true, stock: false, khata: false, quotes: false, returns: false, appointments: false, loyalty: false };
+export const DEFAULT_MODULES: Modules = { dine_in: true, tables: true, kot: true, kitchen: true, delivery: true, stock: false, khata: false, quotes: false, returns: false, appointments: false, loyalty: false, rooms: false };
 
 export function modulesOf(m: Partial<Modules> | null | undefined): Modules {
   return { ...DEFAULT_MODULES, ...(m ?? {}) };

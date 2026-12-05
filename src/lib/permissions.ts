@@ -41,6 +41,8 @@ export function rolePresets(type: BusinessType): RolePreset[] {
   const accountant: RolePreset = { title: "Accountant", perms: ["reports"] };
   if (type === "retail")
     return [manager, cashier, { title: "Sales staff", perms: ["billing"] }, { title: "Store keeper", perms: ["billing", "menu", "stock"] }, accountant];
+  if (type === "lodge")
+    return [manager, { title: "Front desk", perms: ["billing", "settle", "shift", "customers"] }, { title: "Housekeeping", perms: ["billing"] }, accountant];
   if (type === "salon")
     return [manager, { title: "Receptionist", perms: ["billing", "settle", "shift", "customers"] }, { title: "Stylist", perms: ["billing"] }, accountant];
   return [manager, cashier, { title: "Waiter", perms: ["billing"] }, { title: "Kitchen", perms: ["kitchen"] }, accountant];

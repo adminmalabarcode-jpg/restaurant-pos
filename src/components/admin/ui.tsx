@@ -1,6 +1,6 @@
 "use client";
 
-import { Bike, BookOpen, CalendarDays, Gift, ChefHat, FileText, Package, RotateCcw, ClipboardList, LayoutGrid, Scissors, Store, Users, UtensilsCrossed, BarChart3, ReceiptText } from "lucide-react";
+import { Bike, BookOpen, CalendarDays, Gift, ChefHat, FileText, Package, RotateCcw, ClipboardList, LayoutGrid, Scissors, Store, Users, UtensilsCrossed, BarChart3, ReceiptText, BedDouble } from "lucide-react";
 import type { AllowedModules, BusinessType } from "@/lib/types";
 import { FEATURES, HEALTH, daysLeft, healthOf, type Biz } from "@/lib/admin";
 import { toneByKey } from "@/lib/palette";
@@ -76,7 +76,7 @@ export function HealthPill({ b }: { b: Biz }) {
   );
 }
 
-const TYPE_ICON: Record<BusinessType, typeof Store> = { restaurant: UtensilsCrossed, retail: Store, salon: Scissors };
+const TYPE_ICON: Record<BusinessType, typeof Store> = { restaurant: UtensilsCrossed, retail: Store, salon: Scissors, lodge: BedDouble };
 export function TypeIcon({ type, size = 16, className = "" }: { type: BusinessType; size?: number; className?: string }) {
   const I = TYPE_ICON[type] ?? Store;
   return <I size={size} className={className} aria-hidden />;
@@ -102,6 +102,7 @@ export function BizAvatar({ b, size = "md" }: { b: Pick<Biz, "name" | "brand_col
 }
 
 const FEATURE_ICON: Record<keyof AllowedModules, typeof Store> = {
+  rooms: BedDouble,
   dine_in: UtensilsCrossed,
   tables: LayoutGrid,
   kot: ReceiptText,

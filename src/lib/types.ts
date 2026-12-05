@@ -33,7 +33,7 @@ export interface AllowedModules extends Modules {
   reports: boolean;
 }
 
-export type BusinessType = "restaurant" | "retail" | "salon";
+export type BusinessType = "restaurant" | "retail" | "salon" | "lodge";
 
 /** Feature switches. Each business turns on only what it uses. */
 export interface Modules {
@@ -48,6 +48,7 @@ export interface Modules {
   returns: boolean;
   appointments: boolean;
   loyalty: boolean;
+  rooms: boolean;
 }
 
 export interface Customer {
@@ -88,6 +89,7 @@ export interface Settings {
   vat_period: "monthly" | "quarterly";
   vat_first_month: number;
   invoice_lang: "en" | "en_ar";
+  lodge?: LodgeSettings;
 }
 
 export type ReminderKind = "confirm" | "before" | "rebook" | "birthday" | "miss";
@@ -332,3 +334,85 @@ export const ORDER_TYPE_LABEL: Record<OrderType, string> = {
   takeaway: "Takeaway",
   delivery: "Delivery",
 };
+
+// ---------- Lodge / hotel ----------
+export type RoomStatus = "ready" | "dirty" | "out_of_order";
+export type StayStatus = "booked" | "in_house" | "checked_out" | "cancelled" | "no_show";
+export type StaySource = "direct" | "walk_in" | "phone" | "booking_com" | "agoda" | "expedia" | "airbnb" | "mmt" | "other";
+
+export interface RoomType {
+  id: string;
+  restaurant_id: string;
+  name: string;
+  base_rate: number;
+  max_adults: number;
+  max_children: number;
+  sort: number;
+  zs_room_type_id: number | null;
+  zs_rate_plan_id: number | null;
+}
+
+export interface Room {
+  id: string;
+  restaurant_id: string;
+  room_type_id: string;
+  number: string;
+  floor: string;
+  status: RoomStatus;
+  note: string;
+  sort: number;
+}
+
+export interface Stay {
+  id: string;
+  restaurant_id: string;
+  room_type_id: string;
+  room_id: string | null;
+  status: StayStatus;
+  source: StaySource;
+  source_ref: string | null;
+  zs_booking_id: number | null;
+  guest_name: string;
+  guest_phone: string | null;
+  guest_email: string | null;
+  guest_country: string | null;
+  adults: number;
+  children: number;
+  check_in: string;
+  check_out: string;
+  nightly: { date: string; amount: number }[];
+  total: number;
+  payment_collect: "property" | "ota" | "unknown";
+  ota_commission: number | null;
+  customer_id: string | null;
+  foreign_guest: boolean;
+  nationality: string | null;
+  id_type: string | null;
+  id_last4: string | null;
+  passport_no: string | null;
+  visa_no: string | null;
+  form_c_in_at: string | null;
+  form_c_out_at: string | null;
+  checked_in_at: string | null;
+  checked_out_at: string | null;
+  order_id: string | null;
+  conflict: string | null;
+  notes: string;
+  created_at: string;
+}
+
+export interface StayPayment {
+  id: string;
+  stay_id: string;
+  method: "cash" | "upi" | "card" | "online" | "credit";
+  amount: number;
+  reference: string | null;
+  created_at: string;
+}
+
+export interface LodgeSettings {
+  check_in_time?: string;
+  check_out_time?: string;
+  low_exempt?: boolean;
+  tourism_fee?: number;
+}
