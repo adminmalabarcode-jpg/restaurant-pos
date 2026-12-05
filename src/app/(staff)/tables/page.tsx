@@ -7,14 +7,8 @@ import { useStaff } from "@/lib/staff-context";
 import { errorText, money, timeAgo } from "@/lib/format";
 import type { DiningArea, DiningTable, Order } from "@/lib/types";
 import { KITCHEN_BADGE, useKitchenStatus } from "@/lib/useKitchenStatus";
+import { TableArt, type TableStatus } from "@/components/tables/TableArt";
 
-type Status = "free" | "occupied" | "billed";
-
-const LOOK: Record<Status, string> = {
-  free: "bg-white text-ink border-line",
-  occupied: "bg-brand text-white border-brand",
-  billed: "bg-blue-700 text-white border-blue-700",
-};
 
 export default function TablesPage() {
   const supabase = supabaseBrowser();
@@ -69,55 +63,58 @@ export default function TablesPage() {
   const busyCount = tables.filter((t) => orderByTable[t.id]).length;
   const billedCount = tables.filter((t) => orderByTable[t.id]?.bill_printed_at).length;
 
+  const freeCount = tables.length - busyCount;
+
   return (
-    <div className="p-4 md:p-6 flex flex-col gap-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="font-display text-2xl font-bold">Tables</h1>
-          <p className="text-sm text-muted">
-            {busyCount} of {tables.length} occupied · {billedCount} bill printed
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-3 text-xs text-ink-2">
-          <Legend className="bg-white border border-line" label="Free" />
-          <Legend className="bg-brand" label="Occupied" />
-          <Legend className="bg-blue-700" label="Bill printed" />
+    <div className="p-3 md:p-6 flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <h1 className="font-display text-2xl font-bold mr-auto">Tables</h1>
+        <div className="flex gap-2 overflow-x-auto no-scrollbar text-[13px] font-bold">
+          <Legend dot="var(--color-chair)" bg="bg-white" label={`Free ${freeCount}`} />
+          <Legend dot="var(--color-brand)" bg="bg-brand-soft" label={`Seated ${busyCount - billedCount}`} />
+          <Legend dot="var(--color-warn)" bg="bg-[var(--color-warn-soft)]" label={`Bill out ${billedCount}`} />
         </div>
       </div>
 
-      <div className="flex gap-2 overflow-x-auto">
-        {[{ id: "all", name: "All" }, ...areas].map((a) => (
-          <button
-            key={a.id}
-            onClick={() => setArea(a.id)}
-            className={`whitespace-nowrap px-4 min-h-10 rounded-full text-sm font-semibold border ${
-              area === a.id ? "bg-ink text-white border-ink" : "bg-white border-line"
-            }`}
-          >
-            {a.name}
-          </button>
-        ))}
-      </div>
+      {areas.length > 0 && (
+        <div role="tablist" aria-label="Area" className="flex gap-1 p-1 bg-track rounded-2xl self-start max-w-full overflow-x-auto no-scrollbar">
+          {[{ id: "all", name: "All" }, ...areas].map((a) => (
+            <button
+              key={a.id}
+              role="tab"
+              aria-selected={area === a.id}
+              onClick={() => setArea(a.id)}
+              className={`whitespace-nowrap px-4 min-h-10 rounded-xl text-sm font-bold ${area === a.id ? "bg-white text-ink shadow-sm" : "text-muted"}`}
+            >
+              {a.name}
+            </button>
+          ))}
+        </div>
+      )}
 
       {error && <p role="alert" className="text-sm text-nonveg">{error}</p>}
 
-      <div className="grid gap-3 grid-cols-[repeat(auto-fill,minmax(110px,1fr))]">
+      <div className="grid gap-2.5 md:gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-[repeat(auto-fill,minmax(220px,1fr))]">
         {shown.map((t) => {
           const o = orderByTable[t.id];
-          const status: Status = !o ? "free" : o.bill_printed_at ? "billed" : "occupied";
+          const status: TableStatus = !o ? "free" : o.bill_printed_at ? "billed" : "seated";
+          // guests not entered: show the table as full
+          const guests = o ? Math.min(t.seats, o.guests && o.guests > 0 ? o.guests : t.seats) : 0;
+          const sub = !o ? "Free" : status === "billed" ? "Bill out" : timeAgo(o.created_at);
           return (
             <Link
               key={t.id}
               href={o ? `/pos?order=${o.id}` : `/pos?table=${t.id}`}
-              className={`min-h-24 rounded-2xl border-[1.5px] p-3 flex flex-col gap-0.5 ${LOOK[status]}`}
+              aria-label={`Table ${t.code}, ${o ? `${guests} guests, ${money(o.total)}${status === "billed" ? ", bill printed" : ""}` : `free, ${t.seats} seats`}`}
+              className="bg-white rounded-2xl p-2 pb-2.5 flex flex-col gap-1 border-2 border-transparent shadow-[var(--shadow-card)] hover:border-line transition-colors"
             >
-              <span className="font-display text-xl font-bold">{t.code}</span>
-              <span className="text-xs opacity-90">{t.seats} seats</span>
-              <span className="text-xs font-semibold">
-                {o ? `${money(o.total)} · ${timeAgo(o.created_at)}` : "Free"}
+              <TableArt seats={t.seats} shape={t.shape} guests={guests} status={status} label={t.code} sub={sub} />
+              <span className="flex items-center justify-between gap-2 px-1 text-xs font-bold">
+                <span className="text-muted truncate">{o ? `${guests} of ${t.seats} seated` : `${t.seats} seats`}</span>
+                {o && <span>{money(o.total)}</span>}
               </span>
               {o && kitchen[o.id] && (
-                <span className={`self-start mt-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${KITCHEN_BADGE[kitchen[o.id]].className}`}>
+                <span className={`self-start mx-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${KITCHEN_BADGE[kitchen[o.id]].className}`}>
                   {KITCHEN_BADGE[kitchen[o.id]].label}
                 </span>
               )}
@@ -132,10 +129,10 @@ export default function TablesPage() {
   );
 }
 
-function Legend({ className, label }: { className: string; label: string }) {
+function Legend({ dot, bg, label }: { dot: string; bg: string; label: string }) {
   return (
-    <span className="flex items-center gap-1.5">
-      <span className={`size-3 rounded ${className}`} />
+    <span className={`shrink-0 min-h-8 px-3 rounded-full flex items-center gap-1.5 ${bg}`}>
+      <span className="size-2.5 rounded-[3px]" style={{ background: dot }} />
       {label}
     </span>
   );

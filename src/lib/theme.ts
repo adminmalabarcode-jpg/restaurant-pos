@@ -47,15 +47,48 @@ export function safeBrand(hex: string) {
   return c;
 }
 
-export function themeVars(brandHex: string, sidebarHex: string): Record<string, string> {
+/** Light or dark screens, chosen per person on this device ("system" follows the phone or computer). */
+export type ThemeMode = "light" | "dark" | "system";
+const MODE_KEY = "pos-theme";
+
+export function getThemeMode(): ThemeMode {
+  try {
+    const m = localStorage.getItem(MODE_KEY);
+    return m === "dark" || m === "system" ? m : "light";
+  } catch {
+    return "light";
+  }
+}
+
+export function isDark(mode: ThemeMode = getThemeMode()) {
+  if (mode === "system") return typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: dark)").matches;
+  return mode === "dark";
+}
+
+let lastBrand = DEFAULT_BRAND;
+let lastSidebar = DEFAULT_SIDEBAR;
+
+export function setThemeMode(mode: ThemeMode) {
+  try {
+    localStorage.setItem(MODE_KEY, mode);
+  } catch {
+    /* private mode: the choice lasts for this visit */
+  }
+  applyTheme(lastBrand, lastSidebar, mode);
+}
+
+export function themeVars(brandHex: string, sidebarHex: string, dark = false): Record<string, string> {
   const brand = safeBrand(brandHex);
+  const card = "#17181d";
   const sidebar = HEX_RE.test(sidebarHex) ? sidebarHex : DEFAULT_SIDEBAR;
   const darkSidebar = luminance(sidebar) < 0.4;
   return {
     "--color-brand": brand,
     "--color-brand-dark": mix(brand, "#000000", 0.2),
-    "--color-brand-soft": mix(brand, "#ffffff", 0.93),
-    "--color-brand-line": mix(brand, "#ffffff", 0.7),
+    "--color-brand-soft": dark ? mix(brand, card, 0.8) : mix(brand, "#ffffff", 0.93),
+    "--color-brand-line": dark ? mix(brand, card, 0.5) : mix(brand, "#ffffff", 0.7),
+    // Brand-coloured text: lighter on dark screens so it stays readable
+    "--color-brand-text": dark ? mix(brand, "#ffffff", 0.5) : brand,
     "--color-sidebar": sidebar,
     "--color-sidebar-fg": darkSidebar ? "#f4f2ee" : "#1c1b19",
     // Highlight for the active tab and the business name in the sidebar
@@ -64,9 +97,13 @@ export function themeVars(brandHex: string, sidebarHex: string): Record<string, 
   };
 }
 
-export function applyTheme(brandHex: string, sidebarHex: string) {
+export function applyTheme(brandHex: string, sidebarHex: string, mode: ThemeMode = getThemeMode()) {
+  lastBrand = brandHex;
+  lastSidebar = sidebarHex;
   const root = document.documentElement;
-  for (const [k, v] of Object.entries(themeVars(brandHex, sidebarHex))) root.style.setProperty(k, v);
+  const dark = isDark(mode);
+  root.dataset.theme = dark ? "dark" : "light";
+  for (const [k, v] of Object.entries(themeVars(brandHex, sidebarHex, dark))) root.style.setProperty(k, v);
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute("content", HEX_RE.test(sidebarHex) ? sidebarHex : DEFAULT_SIDEBAR);
 }

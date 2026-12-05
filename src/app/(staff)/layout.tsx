@@ -14,6 +14,7 @@ import { BUSINESS_TYPES, modulesOf, termsOf } from "@/lib/business";
 import type { BusinessType } from "@/lib/types";
 import { ALL_PERMS, type Perm } from "@/lib/permissions";
 import { applyTheme } from "@/lib/theme";
+import { ThemeToggle, useSystemThemeFollow } from "@/components/ThemeToggle";
 import { bookingOf } from "@/lib/salon";
 import { remindersOf } from "@/lib/reminders";
 import { setCountry } from "@/lib/locale";
@@ -116,9 +117,13 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
   // This business's own colours.
   const brand = state.kind === "ready" ? state.restaurant.brand_color : null;
   const sidebar = state.kind === "ready" ? state.restaurant.sidebar_color : null;
-  useEffect(() => {
+  const reapplyTheme = useCallback(() => {
     if (brand && sidebar) applyTheme(brand, sidebar);
   }, [brand, sidebar]);
+  useEffect(() => {
+    reapplyTheme();
+  }, [reapplyTheme]);
+  useSystemThemeFollow(reapplyTheme);
 
   // Count of open + held bills for the nav badge.
   const restaurantId = state.kind === "ready" ? state.restaurant.id : null;
@@ -250,7 +255,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
       // eslint-disable-next-line @next/next/no-img-element
       <img src={state.restaurant.logo_url} alt="" style={{ width: size, height: size }} className="rounded-xl object-cover bg-white shrink-0 shadow-sm" />
     ) : (
-      <span style={{ width: size, height: size }} className="rounded-xl bg-sidebar text-sidebar-accent font-display font-extrabold grid place-items-center shrink-0 text-sm shadow-sm">
+      <span style={{ width: size, height: size }} className="rounded-xl bg-brand text-white font-display font-extrabold grid place-items-center shrink-0 text-sm shadow-sm">
         {initials}
       </span>
     );
@@ -259,36 +264,37 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
     <StaffContext.Provider value={ctx}>
       <div className="min-h-screen md:flex">
         {/* ---------- Tablet: icon rail ---------- */}
-        <nav aria-label="Main" className="no-print hidden md:flex lg:hidden sticky top-0 h-screen w-[92px] shrink-0 flex-col items-center gap-1 bg-white border-r border-line py-3 overflow-y-auto no-scrollbar">
-          <Link href={firstPage} aria-label={state.restaurant.name} className="mb-2"><Logo size={44} /></Link>
+        <nav aria-label="Main" className="no-print hidden md:flex lg:hidden sticky top-0 h-screen w-[92px] shrink-0 flex-col items-center gap-1 bg-sidebar text-sidebar-fg py-4 overflow-y-auto no-scrollbar">
+          <Link href={firstPage} aria-label={state.restaurant.name} className="mb-3"><Logo size={44} /></Link>
           {nav.map((n) => {
             const on = isActive(n.href, pathname);
             const Icon = n.icon;
             return (
               <Link key={n.href} href={n.href} aria-label={n.label} aria-current={on ? "page" : undefined}
-                className="relative w-[80px] flex flex-col items-center gap-1 py-1.5 rounded-2xl text-[11px] font-semibold"
-                style={on ? { color: n.tone.fg } : undefined}>
-                <span className={`size-11 grid place-items-center rounded-2xl transition-colors ${on ? "" : "text-muted hover:bg-sand"}`} style={on ? { background: n.tone.soft } : undefined}>
-                  <Icon size={21} aria-hidden />
-                </span>
-                <span className={`truncate max-w-full ${on ? "" : "text-muted"}`}>{n.short}</span>
-                {n.badge ? <span className="absolute top-0.5 right-3 min-w-5 h-5 px-1 rounded-full bg-brand text-white text-[10px] font-bold grid place-items-center">{n.badge}</span> : null}
+                className={`relative w-[76px] min-h-[62px] flex flex-col items-center justify-center gap-1 rounded-2xl text-[11px] font-bold transition-colors ${on ? "bg-sidebar-hover" : "opacity-70 hover:opacity-100 hover:bg-sidebar-hover"}`}
+                style={on ? { color: "var(--color-sidebar-accent)" } : undefined}>
+                <Icon size={21} aria-hidden />
+                <span className="truncate max-w-full">{n.short}</span>
+                {n.badge ? <span className="absolute top-1 right-2 min-w-5 h-5 px-1 rounded-full bg-brand text-white text-[10px] font-bold grid place-items-center">{n.badge}</span> : null}
               </Link>
             );
           })}
-          <button onClick={signOut} aria-label="Sign out" className="mt-auto size-11 grid place-items-center rounded-2xl text-muted hover:bg-sand">
-            <LogOut size={20} aria-hidden />
-          </button>
+          <div className="mt-auto flex flex-col items-center gap-1 pt-2">
+            <ThemeToggle compact className="opacity-80 hover:opacity-100 hover:bg-sidebar-hover" />
+            <button onClick={signOut} aria-label="Sign out" className="size-11 grid place-items-center rounded-2xl opacity-80 hover:opacity-100 hover:bg-sidebar-hover">
+              <LogOut size={20} aria-hidden />
+            </button>
+          </div>
         </nav>
 
         {/* ---------- Laptop: grouped sidebar ---------- */}
-        <nav aria-label="Main" className="no-print hidden lg:flex sticky top-0 h-screen w-64 shrink-0 flex-col bg-white border-r border-line">
+        <nav aria-label="Main" className="no-print hidden lg:flex sticky top-0 h-screen w-64 shrink-0 flex-col bg-sidebar text-sidebar-fg">
           <div className="p-4 pb-3">
-            <Link href={firstPage} className="flex items-center gap-3 p-2 rounded-2xl bg-sand">
+            <Link href={firstPage} className="flex items-center gap-3 p-2 rounded-2xl hover:bg-sidebar-hover">
               <Logo size={40} />
               <span className="min-w-0">
                 <span className="block font-display font-extrabold truncate leading-tight">{state.restaurant.name}</span>
-                <span className="block text-xs text-muted truncate">{state.title}</span>
+                <span className="block text-xs opacity-70 truncate">{state.title}</span>
               </span>
             </Link>
           </div>
@@ -298,17 +304,15 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
               if (!list.length) return null;
               return (
                 <div key={g.key} className="flex flex-col gap-0.5">
-                  <div className="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-muted">{g.key}</div>
+                  <div className="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider opacity-55">{g.key}</div>
                   {list.map((n) => {
                     const on = isActive(n.href, pathname);
                     const Icon = n.icon;
                     return (
                       <Link key={n.href} href={n.href} aria-current={on ? "page" : undefined}
-                        className={`flex items-center gap-3 px-2 min-h-11 rounded-xl text-sm font-semibold transition-colors ${on ? "" : "text-ink-2 hover:bg-sand"}`}
-                        style={on ? { background: n.tone.soft, color: n.tone.fg } : undefined}>
-                        <span className="size-8 grid place-items-center rounded-lg shrink-0" style={{ background: on ? "#ffffff" : n.tone.soft, color: n.tone.fg }}>
-                          <Icon size={17} aria-hidden />
-                        </span>
+                        className={`flex items-center gap-3 px-3 min-h-11 rounded-xl text-sm font-semibold transition-colors ${on ? "bg-sidebar-hover" : "opacity-75 hover:opacity-100 hover:bg-sidebar-hover"}`}
+                        style={on ? { color: "var(--color-sidebar-accent)" } : undefined}>
+                        <Icon size={19} aria-hidden className="shrink-0" />
                         <span className="flex-1 truncate">{n.label}</span>
                         {n.badge ? <span className="min-w-6 h-6 px-1.5 rounded-full bg-brand text-white text-xs font-bold grid place-items-center">{n.badge}</span> : null}
                       </Link>
@@ -318,33 +322,35 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
               );
             })}
           </div>
-          <div className="p-3 border-t border-line flex items-center gap-2">
-            <span className="size-9 rounded-full bg-brand-soft text-brand font-bold grid place-items-center uppercase shrink-0">{state.email.slice(0, 1)}</span>
-            <span className="flex-1 min-w-0 text-xs text-muted truncate">{state.email}</span>
-            <button onClick={signOut} aria-label="Sign out" className="size-9 grid place-items-center rounded-xl text-muted hover:bg-sand">
+          <div className="p-3 border-t border-white/10 flex items-center gap-2">
+            <span className="size-9 rounded-full bg-sidebar-hover font-bold grid place-items-center uppercase shrink-0">{state.email.slice(0, 1)}</span>
+            <span className="flex-1 min-w-0 text-xs opacity-70 truncate">{state.email}</span>
+            <ThemeToggle compact className="!size-9 !rounded-xl opacity-80 hover:opacity-100 hover:bg-sidebar-hover" />
+            <button onClick={signOut} aria-label="Sign out" className="size-9 grid place-items-center rounded-xl opacity-80 hover:opacity-100 hover:bg-sidebar-hover">
               <LogOut size={18} aria-hidden />
             </button>
           </div>
         </nav>
 
-        <div className="flex-1 min-w-0 pb-[calc(96px+env(safe-area-inset-bottom))] md:pb-0">
+        <div className="flex-1 min-w-0 pb-[calc(72px+env(safe-area-inset-bottom))] md:pb-0">
           <PlanBanner restaurant={state.restaurant} support={support} isOwner={isOwner} />
           {pathAllowed ? children : <NotAvailable to={firstPage} />}
         </div>
 
-        {/* ---------- Phone: floating tab bar ---------- */}
+        {/* ---------- Phone: tab bar docked at the bottom ---------- */}
         <nav aria-label="Main" style={{ gridTemplateColumns: `repeat(${tabs.length + 1}, minmax(0, 1fr))` }}
-          className="no-print md:hidden fixed z-30 inset-x-3 bottom-[calc(10px+env(safe-area-inset-bottom))] grid gap-1 p-1.5 rounded-[26px] bg-white shadow-[var(--shadow-float)]">
+          className="no-print md:hidden fixed z-30 inset-x-0 bottom-0 grid px-2 pt-1.5 pb-[calc(6px+env(safe-area-inset-bottom))] bg-white border-t border-line">
           {[...tabs, { href: "/more", label: "More", short: "More", icon: MoreIcon, tone: toneByKey("sky"), badge: 0 } as const].map((n) => {
             const on = n.href === "/more" ? onMore : isActive(n.href, pathname);
             const Icon = n.icon;
             return (
               <Link key={n.href} href={n.href} aria-label={n.label} aria-current={on ? "page" : undefined}
-                className="relative flex flex-col items-center justify-center gap-1 min-h-[58px] rounded-[20px] text-[11px] font-semibold"
-                style={on ? { background: n.tone.soft, color: n.tone.fg } : undefined}>
-                <Icon size={22} aria-hidden className={on ? "" : "text-muted"} />
-                <span className={`leading-none ${on ? "font-bold" : "text-muted"}`}>{n.short}</span>
-                {n.badge ? <span className="absolute top-1 left-1/2 ml-2 min-w-5 h-5 px-1 rounded-full bg-brand text-white text-[10px] font-bold grid place-items-center">{n.badge}</span> : null}
+                className={`relative flex flex-col items-center justify-center gap-1 min-h-[56px] text-[11px] ${on ? "text-brand font-extrabold" : "text-muted font-semibold"}`}>
+                <span className={`h-8 w-14 rounded-full grid place-items-center transition-colors ${on ? "bg-brand-soft" : ""}`}>
+                  <Icon size={22} aria-hidden />
+                </span>
+                <span className="leading-none">{n.short}</span>
+                {n.badge ? <span className="absolute top-0.5 left-1/2 ml-2.5 min-w-5 h-5 px-1 rounded-full bg-brand text-white text-[10px] font-bold grid place-items-center">{n.badge}</span> : null}
               </Link>
             );
           })}

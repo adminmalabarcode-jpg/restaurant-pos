@@ -9,10 +9,17 @@ import { useRouter } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useStaff } from "@/lib/staff-context";
 import { errorText } from "@/lib/format";
-import type { DiningArea, DiningTable, Modules, Settings } from "@/lib/types";
+import type { DiningArea, DiningTable, Modules, Settings, TableShape } from "@/lib/types";
 import { BUSINESS_TYPES, MODULE_LABELS, termsOf } from "@/lib/business";
 import { BRAND_PRESETS, HEX_RE, applyTheme, safeBrand } from "@/lib/theme";
 import { useNotify } from "@/components/Notify";
+
+const TABLE_SHAPES: { value: TableShape; label: string }[] = [
+  { value: "auto", label: "Auto shape" },
+  { value: "round", label: "Round" },
+  { value: "square", label: "Square" },
+  { value: "rect", label: "Long" },
+];
 import { IMAGE_ACCEPT, imageExt, imageProblem } from "@/lib/upload";
 
 const TOGGLES: { key: keyof Settings; label: string; help: string; needs?: keyof Modules; restaurantOnly?: boolean }[] = [
@@ -325,7 +332,7 @@ function TablesEditor({ editable, onError }: { editable: boolean; onError: (m: s
   const [areas, setAreas] = useState<DiningArea[]>([]);
   const [tables, setTables] = useState<DiningTable[]>([]);
   const [areaName, setAreaName] = useState("");
-  const [table, setTable] = useState({ code: "", seats: "4", area_id: "" });
+  const [table, setTable] = useState({ code: "", seats: "4", area_id: "", shape: "auto" as TableShape });
 
   const load = useCallback(async () => {
     const [a, t] = await Promise.all([
@@ -357,11 +364,18 @@ function TablesEditor({ editable, onError }: { editable: boolean; onError: (m: s
       restaurant_id: restaurant.id,
       code: table.code.trim(),
       seats,
+      shape: table.shape,
       area_id: table.area_id || null,
       sort: tables.length + 1,
     });
     if (error) return onError(error.code === "23505" ? "A table with that name already exists." : errorText(error));
     setTable({ ...table, code: "" });
+    load();
+  }
+
+  async function setShape(id: string, shape: TableShape) {
+    const { error } = await supabase.from("dining_tables").update({ shape }).eq("id", id);
+    if (error) return onError(errorText(error));
     load();
   }
 
@@ -393,6 +407,11 @@ function TablesEditor({ editable, onError }: { editable: boolean; onError: (m: s
                 <span key={t.id} className="flex items-center gap-1 border border-line rounded-lg pl-3 text-sm">
                   {t.code} · {t.seats}
                   {editable && (
+                    <select aria-label={`Shape of table ${t.code}`} value={t.shape ?? "auto"} onChange={(e) => setShape(t.id, e.target.value as TableShape)} className="min-h-9 bg-transparent text-xs font-semibold text-muted px-1">
+                      {TABLE_SHAPES.map((sh) => <option key={sh.value} value={sh.value}>{sh.label}</option>)}
+                    </select>
+                  )}
+                  {editable && (
                     <button aria-label={`Delete table ${t.code}`} onClick={() => remove("dining_tables", t.id, `table ${t.code}`)} className="size-9 grid place-items-center text-muted">
                       <Trash2 size={14} />
                     </button>
@@ -409,6 +428,9 @@ function TablesEditor({ editable, onError }: { editable: boolean; onError: (m: s
           <form onSubmit={addTable} className="flex flex-wrap gap-2 pt-2 border-t border-line">
             <input aria-label="Table name" placeholder="Table, e.g. T13" value={table.code} onChange={(e) => setTable({ ...table, code: e.target.value })} className="flex-1 min-w-24 min-h-11 rounded-xl border border-line px-3" />
             <input aria-label="Seats" inputMode="numeric" value={table.seats} onChange={(e) => setTable({ ...table, seats: e.target.value.replace(/\D/g, "") })} className="w-16 min-h-11 rounded-xl border border-line px-3" />
+            <select aria-label="Shape" value={table.shape} onChange={(e) => setTable({ ...table, shape: e.target.value as TableShape })} className="min-h-11 rounded-xl border border-line px-2 bg-white">
+              {TABLE_SHAPES.map((sh) => <option key={sh.value} value={sh.value}>{sh.label}</option>)}
+            </select>
             <select aria-label="Area" value={table.area_id} onChange={(e) => setTable({ ...table, area_id: e.target.value })} className="min-h-11 rounded-xl border border-line px-2 bg-white">
               <option value="">No area</option>
               {areas.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}

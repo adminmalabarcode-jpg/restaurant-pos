@@ -25,9 +25,48 @@
   --color-sidebar-fg: #f4f2ee;
   --color-sidebar-accent: #fdba74;
   --color-sidebar-hover: rgba(255, 255, 255, 0.1);
+  --color-card: #ffffff;
+  --color-brand-text: #c2410c;
+  --color-warn: #d97706;
+  --color-warn-soft: #fef3e2;
+  --color-warn-ink: #92400e;
+  --color-chair: #d5d2dc;
+  --color-chair-edge: #b9b5c2;
   --shadow-card: 0 1px 2px rgba(23, 22, 28, 0.04), 0 8px 24px rgba(23, 22, 28, 0.06);
   --shadow-float: 0 12px 32px rgba(23, 22, 28, 0.16);
 }
+
+/* ---------- Dark mode: the same tokens, darker values (set by lib/theme on <html data-theme="dark">) ---------- */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-sand: #0e0f12;
+  --color-card: #17181d;
+  --color-ink: #f2f2f5;
+  --color-ink-2: #d4d4da;
+  --color-muted: #a3a3ad;
+  --color-line: #2a2c35;
+  --color-track: #24262e;
+  --color-warn-soft: #3a2a12;
+  --color-warn-ink: #fbbf24;
+  --color-chair: #3a3c46;
+  --color-chair-edge: #2a2c35;
+  --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.03), 0 8px 24px rgba(0, 0, 0, 0.35);
+  --shadow-float: 0 12px 32px rgba(0, 0, 0, 0.55);
+}
+[data-theme="dark"] .bg-white { background-color: var(--color-card); }
+[data-theme="dark"] .bg-white\/70,
+[data-theme="dark"] .bg-white\/90 { background-color: rgba(23, 24, 29, 0.9); }
+[data-theme="dark"] .bg-ink.text-white,
+[data-theme="dark"] .bg-ink .text-white { color: #0e0f12; }
+[data-theme="dark"] .bg-ink\/50 { background-color: rgba(0, 0, 0, 0.6); }
+[data-theme="dark"] .text-brand { color: var(--color-brand-text); }
+[data-theme="dark"] input.border-line,
+[data-theme="dark"] select.border-line,
+[data-theme="dark"] textarea.border-line,
+[data-theme="dark"] input.border,
+[data-theme="dark"] select.border,
+[data-theme="dark"] textarea.border { border-color: #3a3c46; background-color: #1e2027; }
+[data-theme="dark"] .bg-sand\/95 { background-color: rgba(14, 15, 18, 0.95); }
 
 html,
 body {
@@ -120,4 +159,21 @@ button:disabled {
   .no-print {
     display: none !important;
   }
+}
+
+/* Dine-in floor: chairs slide out when guests sit down. */
+.table-chair {
+  position: absolute;
+  border-radius: 28%;
+  transition: left 0.45s cubic-bezier(0.2, 0.8, 0.2, 1), top 0.45s cubic-bezier(0.2, 0.8, 0.2, 1), background-color 0.3s, box-shadow 0.3s;
+}
+.table-top {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  transition: background-color 0.3s, border-color 0.3s, box-shadow 0.3s;
 }

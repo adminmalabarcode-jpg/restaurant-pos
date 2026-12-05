@@ -52,7 +52,7 @@ export default function BookPage() {
       setInfo(i);
       if (i) {
         setCountry(i.country);
-        applyTheme(i.brand_color, i.sidebar_color);
+        applyTheme(i.brand_color, i.sidebar_color, "light");
         document.title = `Book · ${i.name}`;
         let d = i.today;
         for (let n = 0; n < 7 && i.booking.days_off.includes(new Date(`${d}T12:00:00Z`).getUTCDay()); n++) d = addDays(d, 1);

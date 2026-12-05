@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { ChangePasswordButton } from "@/components/auth/PasswordTools";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { useStaff } from "@/lib/staff-context";
 import { NAV_GROUPS, navFor } from "@/lib/nav";
 
@@ -14,7 +15,7 @@ export default function MorePage() {
   return (
     <div className="p-4 md:p-6 lg:p-8 flex flex-col gap-5 max-w-4xl">
       <header className="flex items-center gap-3">
-        <span className="size-12 rounded-2xl bg-sidebar text-sidebar-accent font-display font-extrabold grid place-items-center text-lg">
+        <span className="size-12 rounded-2xl bg-brand text-white font-display font-extrabold grid place-items-center text-lg">
           {restaurant.name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase()}
         </span>
         <div className="min-w-0">
@@ -48,6 +49,11 @@ export default function MorePage() {
           </section>
         );
       })}
+
+      <section aria-labelledby="grp-screen" className="flex flex-col gap-2">
+        <h2 id="grp-screen" className="px-1 text-xs font-bold uppercase tracking-wider text-muted">Screen</h2>
+        <ThemeToggle />
+      </section>
 
       <ChangePasswordButton className="min-h-12 rounded-2xl bg-white shadow-[var(--shadow-card)] font-semibold flex items-center justify-center gap-2" />
     </div>

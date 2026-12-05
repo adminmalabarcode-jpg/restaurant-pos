@@ -67,7 +67,7 @@ export default function ClientHome() {
     setCountry(p.business.country);
     TZ = p.business.time_zone ?? "Asia/Kolkata";
     setMe(p);
-    applyTheme(p.business.brand_color, p.business.sidebar_color);
+    applyTheme(p.business.brand_color, p.business.sidebar_color, "light");
     document.title = `${p.business.name} · My account`;
   }, [supabase, key]);
 

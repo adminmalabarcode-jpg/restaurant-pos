@@ -232,12 +232,15 @@ export interface DiningArea {
   sort: number;
 }
 
+export type TableShape = "auto" | "round" | "square" | "rect";
+
 export interface DiningTable {
   id: string;
   area_id: string | null;
   code: string;
   seats: number;
   sort: number;
+  shape?: TableShape;
 }
 
 export interface Order {
