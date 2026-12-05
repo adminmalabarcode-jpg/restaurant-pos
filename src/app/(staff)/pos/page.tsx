@@ -451,6 +451,39 @@ function PosScreen() {
     return `Bill #${no}`;
   }
 
+  /** Choosing a table that already has an open bill opens that bill, and adds anything already on screen to it. */
+  async function pickTable(id: string) {
+    setTableId(id);
+    if (!id || orderId) return;
+    const { data } = await supabase
+      .from("orders")
+      .select("id, bill_no, guests")
+      .eq("restaurant_id", restaurant.id)
+      .eq("table_id", id)
+      .eq("order_type", "dine_in")
+      .in("status", ["open", "held"])
+      .order("created_at")
+      .limit(1);
+    const open = (data ?? [])[0] as { id: string; bill_no: number; guests: number | null } | undefined;
+    if (!open) return;
+    const code = tables.find((t) => t.id === id)?.code ?? "";
+    if (lines.length === 0) {
+      router.replace(`/pos?order=${open.id}`);
+      toast(`Table ${code} has bill #${open.bill_no}. Add items to it.`, "info");
+      return;
+    }
+    const { data: its, error: iErr } = await supabase.from("order_items").select("*").eq("order_id", open.id);
+    if (iErr) return setError(errorText(iErr));
+    const existing = ((its ?? []) as OrderItem[])
+      .filter((i) => i.menu_item_id)
+      .map((i) => ({ key: newKey(), menuItemId: i.menu_item_id!, name: i.name, price: Number(i.unit_price), qty: Number(i.qty), note: i.note, unit: i.unit ?? "nos", stylistId: (i as OrderItem & { stylist_id?: string | null }).stylist_id ?? null }));
+    setOrderId(open.id);
+    setBillNo(open.bill_no);
+    if (open.guests && !customer.guests) setCustomer({ ...customer, guests: String(open.guests) });
+    setLines([...existing, ...lines]);
+    toast(`Table ${code} already has bill #${open.bill_no}. Your items were added to it; press Save to keep them.`, "info");
+  }
+
   async function run(action: "hold" | "kot" | "table" | "settle") {
     const problem = validate();
     if (problem) {
@@ -772,7 +805,7 @@ function PosScreen() {
                   Table
                   <select
                     value={tableId}
-                    onChange={(e) => setTableId(e.target.value)}
+                    onChange={(e) => pickTable(e.target.value)}
                     className="min-h-11 rounded-xl border border-line bg-white px-2 text-sm font-semibold text-ink"
                   >
                     <option value="">Choose…</option>
