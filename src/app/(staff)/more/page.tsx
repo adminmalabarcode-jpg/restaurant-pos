@@ -1,78 +1,55 @@
 "use client";
 
 import Link from "next/link";
-import { loc } from "@/lib/locale";
+import { ChevronRight } from "lucide-react";
 import { ChangePasswordButton } from "@/components/auth/PasswordTools";
-import { BarChart3, BellRing, Landmark, BookOpen, CalendarDays, Percent, Gift, ChevronRight, FileText, RotateCcw, Package, Settings, Truck, UserCog, Users, UtensilsCrossed, Wallet } from "lucide-react";
-import { termsOf } from "@/lib/business";
 import { useStaff } from "@/lib/staff-context";
+import { NAV_GROUPS, navFor } from "@/lib/nav";
 
+/** Everything in the app, grouped, as friendly coloured tiles (phones reach most pages from here). */
 export default function MorePage() {
-  const { restaurant, can, isOwner, settings, title, email } = useStaff();
-  const terms = termsOf(restaurant.business_type);
-  const m = settings.modules;
-  const links = [
-    ...(can("shift") ? [{ href: "/shift", label: "Cash shift", help: "Open, cash in/out, close and count", icon: Wallet }] : []),
-    ...(can("reports") && restaurant.allowed_modules?.reports !== false ? [{ href: "/reports", label: "Day-end report", help: "Sales, payments, top items, CSV", icon: BarChart3 }] : []),
-    ...(restaurant.allowed_modules?.customers !== false ? [{ href: "/customers", label: "Customers", help: `Phone, ${loc().taxIdName}, visits and spend`, icon: Users }] : []),
-    ...(m.appointments && restaurant.allowed_modules?.appointments !== false && can("billing")
-      ? [{ href: "/calendar", label: "Appointments", help: "Calendar, walk-ins, online bookings", icon: CalendarDays }]
-      : []),
-    ...(restaurant.country === "AE" && can("reports") && restaurant.allowed_modules?.reports !== false
-      ? [{ href: "/vat", label: "VAT return", help: "Form 201 figures, due dates, accountant file", icon: Landmark }]
-      : []),
-    ...(restaurant.allowed_modules?.customers !== false && (m.appointments || m.loyalty) && (can("billing") || can("customers"))
-      ? [{ href: "/reminders", label: "Client alerts", help: "Booking reminders, birthdays, rebook on WhatsApp", icon: BellRing }]
-      : []),
-    ...(m.appointments && restaurant.allowed_modules?.appointments !== false && can("reports") && restaurant.allowed_modules?.reports !== false
-      ? [{ href: "/commission", label: "Stylist commission", help: "Monthly sales and commission per stylist", icon: Percent }]
-      : []),
-    ...(m.loyalty && restaurant.allowed_modules?.loyalty !== false && restaurant.allowed_modules?.customers !== false && (can("menu") || can("customers"))
-      ? [{ href: "/offers", label: "Offers and loyalty", help: "Packages, memberships, points", icon: Gift }]
-      : []),
-    ...(m.quotes && restaurant.allowed_modules?.quotes !== false && can("billing")
-      ? [
-          { href: "/quotes", label: "Quotations", help: "Quotes that turn into bills", icon: FileText },
-          { href: "/challans", label: "Delivery challans", help: "Vehicle, driver, site delivery", icon: Truck },
-        ]
-      : []),
-    ...(m.returns && restaurant.allowed_modules?.returns !== false && (can("cancel_bill") || can("settle"))
-      ? [{ href: "/returns", label: "Returns", help: "Credit notes, refunds, exchange", icon: RotateCcw }]
-      : []),
-    ...(m.khata && restaurant.allowed_modules?.khata !== false && (can("settle") || can("customers"))
-      ? [{ href: "/khata", label: "Khata (credit)", help: "Who owes you, collect, remind", icon: BookOpen }]
-      : []),
-    ...(m.stock && restaurant.allowed_modules?.stock !== false && (can("stock") || can("menu"))
-      ? [{ href: "/stock", label: "Stock", help: "Counts, low-stock alerts, adjust", icon: Package }]
-      : []),
-    ...(m.stock && restaurant.allowed_modules?.stock !== false && can("stock")
-      ? [{ href: "/purchases", label: "Purchases and suppliers", help: "Supplier bills, dues, payments", icon: Truck }]
-      : []),
-    { href: "/menu", label: terms.catalog, help: `${terms.items}, prices, GST, photos`, icon: UtensilsCrossed },
-    ...(isOwner ? [{ href: "/staff", label: "Staff", help: "Logins, jobs and what each person can do", icon: UserCog }] : []),
-    { href: "/settings", label: "Settings", help: "Features, printing, GST, sign out", icon: Settings },
-  ];
+  const { restaurant, settings, can, isOwner, title, email } = useStaff();
+  const { items } = navFor({ restaurant, settings, can, isOwner });
+
   return (
-    <div className="p-4 flex flex-col gap-3 max-w-xl">
-      <div>
-        <h1 className="font-display text-2xl font-bold">{restaurant.name}</h1>
-        <p className="text-sm text-muted">{email} · {title}</p>
-      </div>
-      <ul className="bg-white border border-line rounded-2xl divide-y divide-line">
-        {links.map(({ href, label, help, icon: Icon }) => (
-          <li key={href}>
-            <Link href={href} className="flex items-center gap-3 p-4 min-h-16">
-              <Icon size={22} className="text-brand" aria-hidden />
-              <span className="flex-1">
-                <span className="block font-semibold">{label}</span>
-                <span className="block text-sm text-muted">{help}</span>
-              </span>
-              <ChevronRight size={18} className="text-muted" aria-hidden />
-            </Link>
-          </li>
-        ))}
-      </ul>
-      <ChangePasswordButton className="min-h-12 rounded-2xl bg-white border border-line font-semibold flex items-center justify-center gap-2" />
+    <div className="p-4 md:p-6 lg:p-8 flex flex-col gap-5 max-w-4xl">
+      <header className="flex items-center gap-3">
+        <span className="size-12 rounded-2xl bg-sidebar text-sidebar-accent font-display font-extrabold grid place-items-center text-lg">
+          {restaurant.name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase()}
+        </span>
+        <div className="min-w-0">
+          <h1 className="font-display text-2xl font-bold truncate">{restaurant.name}</h1>
+          <p className="text-sm text-muted truncate">{title} · {email}</p>
+        </div>
+      </header>
+
+      {NAV_GROUPS.map((g) => {
+        const list = items.filter((i) => i.group === g.key);
+        if (!list.length) return null;
+        return (
+          <section key={g.key} aria-labelledby={`grp-${g.key}`} className="flex flex-col gap-2">
+            <h2 id={`grp-${g.key}`} className="px-1 text-xs font-bold uppercase tracking-wider text-muted">{g.key}</h2>
+            <ul className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              {list.map(({ href, label, help, icon: Icon, tone, badge }) => (
+                <li key={href}>
+                  <Link href={href} className="h-full min-h-[104px] bg-white rounded-[20px] p-3.5 flex flex-col gap-2 shadow-[var(--shadow-card)] hover:-translate-y-0.5 transition-transform">
+                    <span className="flex items-center justify-between">
+                      <span className="size-10 rounded-xl grid place-items-center" style={{ background: tone.soft, color: tone.fg }}>
+                        <Icon size={20} aria-hidden />
+                      </span>
+                      {badge ? <span className="min-w-6 h-6 px-1.5 rounded-full bg-brand text-white text-xs font-bold grid place-items-center">{badge}</span> : <ChevronRight size={16} className="text-muted" aria-hidden />}
+                    </span>
+                    <span className="font-bold leading-tight">{label}</span>
+                    <span className="text-xs text-muted leading-snug line-clamp-2">{help}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      })}
+
+      <ChangePasswordButton className="min-h-12 rounded-2xl bg-white shadow-[var(--shadow-card)] font-semibold flex items-center justify-center gap-2" />
     </div>
   );
 }

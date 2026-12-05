@@ -1,0 +1,103 @@
+import type { LucideIcon } from "lucide-react";
+import {
+  BarChart3, BellRing, BookOpen, CalendarDays, ChefHat, ClipboardList, FileText, Gift, Landmark, LayoutGrid, Package,
+  Percent, ReceiptText, RotateCcw, Settings as SettingsIcon, Truck, UserCog, Users, UtensilsCrossed, Wallet,
+} from "lucide-react";
+import type { Restaurant, Settings } from "@/lib/types";
+import type { Perm } from "@/lib/permissions";
+import { termsOf } from "@/lib/business";
+import { loc } from "@/lib/locale";
+import { toneByKey, type Tone } from "@/lib/palette";
+
+export type NavGroup = "Sell" | "Customers" | "Stock" | "Money" | "Setup";
+export const NAV_GROUPS: { key: NavGroup; tone: string }[] = [
+  { key: "Sell", tone: "coral" },
+  { key: "Customers", tone: "grape" },
+  { key: "Stock", tone: "teal" },
+  { key: "Money", tone: "mint" },
+  { key: "Setup", tone: "sky" },
+];
+
+export type NavItem = {
+  href: string;
+  label: string;
+  short: string;
+  help: string;
+  icon: LucideIcon;
+  group: NavGroup;
+  tone: Tone;
+  badge?: number;
+};
+
+type Input = {
+  restaurant: Restaurant;
+  settings: Settings;
+  can: (p: Perm) => boolean;
+  isOwner: boolean;
+  openBills?: number;
+};
+
+/** Every page this person can use, in menu order, with the rules for who sees what. */
+export function navFor({ restaurant, settings, can, isOwner, openBills = 0 }: Input) {
+  const mods = settings.modules;
+  const terms = termsOf(restaurant.business_type);
+  const allowedMod = (k: string) => (restaurant.allowed_modules as unknown as Record<string, boolean> | undefined)?.[k] !== false;
+  const reportsOn = can("reports") && allowedMod("reports");
+  const stockOn = Boolean(mods.stock) && allowedMod("stock") && (can("stock") || can("menu"));
+  const khataOn = Boolean(mods.khata) && allowedMod("khata") && (can("settle") || can("customers"));
+  const customersOn = allowedMod("customers");
+  const quotesOn = Boolean(mods.quotes) && allowedMod("quotes") && can("billing");
+  const apptOn = Boolean(mods.appointments) && allowedMod("appointments") && can("billing");
+  const remindersOn = customersOn && (Boolean(mods.appointments) || Boolean(mods.loyalty)) && (can("billing") || can("customers"));
+  const vatOn = restaurant.country === "AE" && reportsOn;
+  const commissionOn = Boolean(mods.appointments) && allowedMod("appointments") && reportsOn;
+  const offersOn = Boolean(mods.loyalty) && allowedMod("loyalty") && customersOn && (can("menu") || can("customers"));
+  const returnsOn = Boolean(mods.returns) && allowedMod("returns") && (can("cancel_bill") || can("settle"));
+  const tablesOn = Boolean(mods.tables) && can("billing");
+  const kitchenOn = Boolean(mods.kitchen) && (can("kitchen") || can("billing"));
+
+  const g = (group: NavGroup) => toneByKey(NAV_GROUPS.find((x) => x.key === group)!.tone);
+  const item = (on: boolean, href: string, label: string, short: string, help: string, icon: LucideIcon, group: NavGroup, badge?: number): NavItem[] =>
+    on ? [{ href, label, short, help, icon, group, tone: g(group), badge }] : [];
+
+  const items: NavItem[] = [
+    ...item(can("billing"), "/pos", "New order", "Order", "Make a bill", ReceiptText, "Sell"),
+    ...item(tablesOn, "/tables", "Tables", "Tables", "Who is sitting where", LayoutGrid, "Sell"),
+    ...item(apptOn, "/calendar", "Appointments", "Calendar", "Calendar, walk-ins, online bookings", CalendarDays, "Sell"),
+    ...item(can("billing") || can("settle"), "/held", "Open bills", "Bills", "Bills waiting for payment", ClipboardList, "Sell", openBills),
+    ...item(kitchenOn, "/kitchen", "Kitchen", "Kitchen", "Orders to cook and serve", ChefHat, "Sell"),
+    ...item(quotesOn, "/quotes", "Quotations", "Quotes", "Quotes that turn into bills", FileText, "Sell"),
+    ...item(quotesOn, "/challans", "Delivery challans", "Challans", "Vehicle, driver, site delivery", Truck, "Sell"),
+    ...item(returnsOn, "/returns", "Returns", "Returns", "Credit notes, refunds, exchange", RotateCcw, "Sell"),
+    ...item(customersOn, "/customers", "Customers", "Customers", `Phone, ${loc().taxIdName}, visits and spend`, Users, "Customers"),
+    ...item(khataOn, "/khata", "Khata (credit)", "Khata", "Who owes you, collect, remind", BookOpen, "Customers"),
+    ...item(offersOn, "/offers", "Offers and loyalty", "Offers", "Packages, memberships, points", Gift, "Customers"),
+    ...item(remindersOn, "/reminders", "Client alerts", "Alerts", "Booking reminders, birthdays, rebook", BellRing, "Customers"),
+    ...item(stockOn, "/stock", "Stock", "Stock", "Counts, low-stock alerts, adjust", Package, "Stock"),
+    ...item(stockOn && can("stock"), "/purchases", "Purchases", "Purchases", "Supplier bills, dues, payments", Truck, "Stock"),
+    ...item(true, "/menu", terms.catalog, terms.catalog, `${terms.items}, prices, ${loc().taxName}, photos`, UtensilsCrossed, "Stock"),
+    ...item(can("shift"), "/shift", "Cash shift", "Shift", "Open, cash in/out, close and count", Wallet, "Money"),
+    ...item(reportsOn, "/reports", "Reports", "Reports", "Sales, payments, top items, CSV", BarChart3, "Money"),
+    ...item(vatOn, "/vat", "VAT return", "VAT", "Form 201 figures, due dates", Landmark, "Money"),
+    ...item(commissionOn, "/commission", "Commission", "Commission", "Monthly sales per stylist", Percent, "Money"),
+    ...item(isOwner, "/staff", "Staff", "Staff", "Logins, jobs and permissions", UserCog, "Setup"),
+    ...item(true, "/settings", "Settings", "Settings", "Features, printing, tax, colours", SettingsIcon, "Setup"),
+  ];
+
+  // Phones: Order and Bills, then the two or three most useful pages for this business, then More.
+  const core = items.filter((i) => i.href === "/pos" || i.href === "/held").map((i) => i.href);
+  const optional = ["/calendar", "/tables", "/kitchen", "/khata", "/stock", "/customers"].filter((h) => items.some((i) => i.href === h));
+  const phoneTabs = [...core, ...optional].slice(0, 4);
+
+  const allowed = (pathname: string) => {
+    const first = "/" + (pathname.split("/")[1] ?? "");
+    return first === "/more" || items.some((i) => i.href === first);
+  };
+
+  return { items, phoneTabs, allowed, firstPage: items[0]?.href ?? "/more" };
+}
+
+/** True when this nav entry is the page being shown. */
+export function isActive(href: string, pathname: string) {
+  return pathname === href || pathname.startsWith(href + "/");
+}

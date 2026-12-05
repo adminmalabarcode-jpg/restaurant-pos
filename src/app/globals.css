@@ -5,17 +5,19 @@
   --font-display: var(--font-jakarta), system-ui, sans-serif;
 }
 
+/* Colourful & friendly: soft lavender-grey page, white cards, one brand colour
+   per business (set at runtime by applyTheme), plus the tone set in lib/palette.ts. */
 @theme {
   --color-brand: #c2410c;
   --color-brand-dark: #9a3412;
   --color-brand-soft: #fff4ec;
   --color-brand-line: #fbd5ba;
-  --color-ink: #16151a;
+  --color-ink: #17161c;
   --color-ink-2: #3a3842;
   --color-muted: #625f6c;
-  --color-sand: #f4f4f6;
-  --color-line: #e6e5ea;
-  --color-track: #e9e8ee;
+  --color-sand: #f6f5fb;
+  --color-line: #eceaf2;
+  --color-track: #eeedf4;
   --color-ok: #15803d;
   --color-veg: #15803d;
   --color-nonveg: #b91c1c;
@@ -23,6 +25,8 @@
   --color-sidebar-fg: #f4f2ee;
   --color-sidebar-accent: #fdba74;
   --color-sidebar-hover: rgba(255, 255, 255, 0.1);
+  --shadow-card: 0 1px 2px rgba(23, 22, 28, 0.04), 0 8px 24px rgba(23, 22, 28, 0.06);
+  --shadow-float: 0 12px 32px rgba(23, 22, 28, 0.16);
 }
 
 html,
@@ -31,32 +35,84 @@ body {
   color: var(--color-ink);
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
 }
 
-/* Premium look: white cards float on soft shadows instead of hard borders. */
+/* Cards float on soft shadows instead of hard borders (applies to every screen). */
 .bg-white.border.border-line {
   border-color: transparent;
-  box-shadow: 0 1px 2px rgba(22, 21, 26, 0.04), 0 6px 20px rgba(22, 21, 26, 0.06);
+  box-shadow: var(--shadow-card);
 }
-.rounded-2xl.bg-white.border {
+.rounded-2xl.bg-white.border,
+.rounded-2xl.bg-white {
   border-radius: 1.25rem;
 }
 h1.font-display {
   letter-spacing: -0.02em;
   font-weight: 800;
 }
-/* Inputs inside cards keep a visible edge */
-input.border-line,
-select.border-line,
-textarea.border-line {
-  border-color: #dcdbe2;
+h2.font-display {
+  letter-spacing: -0.01em;
 }
 
+/* Form fields: a clear edge, roomy, and a brand-coloured focus ring. */
+input.border-line,
+select.border-line,
+textarea.border-line,
+input.border,
+select.border,
+textarea.border {
+  border-color: #dedce6;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: none;
+  border-color: var(--color-brand);
+  box-shadow: 0 0 0 3px var(--color-brand-soft), 0 0 0 1px var(--color-brand);
+}
+
+/* Buttons and links: a visible keyboard ring and a gentle press. */
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+button:focus-visible,
+a:focus-visible,
+[role="tab"]:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
 button {
   cursor: pointer;
+  transition: transform 0.08s ease, background-color 0.15s, color 0.15s, box-shadow 0.15s, opacity 0.15s;
+}
+button:not(:disabled):active {
+  transform: scale(0.97);
 }
 button:disabled {
   cursor: not-allowed;
+}
+
+/* Rows that scroll sideways (category chips) without a scrollbar. */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+  button:not(:disabled):active {
+    transform: none;
+  }
 }
 
 /* Hide app chrome when printing a bill or KOT */

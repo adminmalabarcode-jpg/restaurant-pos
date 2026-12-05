@@ -3,6 +3,7 @@
 import { Bike, BookOpen, CalendarDays, Gift, ChefHat, FileText, Package, RotateCcw, ClipboardList, LayoutGrid, Scissors, Store, Users, UtensilsCrossed, BarChart3, ReceiptText } from "lucide-react";
 import type { AllowedModules, BusinessType } from "@/lib/types";
 import { FEATURES, HEALTH, daysLeft, healthOf, type Biz } from "@/lib/admin";
+import { toneByKey } from "@/lib/palette";
 
 export function PageHeader({ title, subtitle, action }: { title: string; subtitle?: string; action?: React.ReactNode }) {
   return (
@@ -17,14 +18,18 @@ export function PageHeader({ title, subtitle, action }: { title: string; subtitl
 }
 
 export function Card({ children, className = "" }: { children: React.ReactNode; className?: string }) {
-  return <div className={`bg-white rounded-2xl ring-1 ring-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ${className}`}>{children}</div>;
+  return <div className={`bg-white rounded-[20px] shadow-[var(--shadow-card)] ${className}`}>{children}</div>;
 }
 
 export function CardTitle({ icon: Icon, children, right }: { icon?: typeof Store; children: React.ReactNode; right?: React.ReactNode }) {
   return (
     <div className="flex items-center gap-2 px-5 pt-4 pb-3">
-      {Icon && <Icon size={18} className="text-slate-400" aria-hidden />}
-      <h2 className="font-semibold text-slate-900 flex-1">{children}</h2>
+      {Icon && (
+        <span className="size-8 rounded-lg bg-[#EFE6FF] text-[#6532B8] grid place-items-center">
+          <Icon size={16} aria-hidden />
+        </span>
+      )}
+      <h2 className="font-bold text-slate-900 flex-1">{children}</h2>
       {right}
     </div>
   );
@@ -43,24 +48,18 @@ export function StatCard({
   sub?: string;
   tone?: "indigo" | "emerald" | "sky" | "amber" | "rose";
 }) {
-  const tones = {
-    indigo: "bg-indigo-50 text-indigo-600",
-    emerald: "bg-emerald-50 text-emerald-600",
-    sky: "bg-sky-50 text-sky-600",
-    amber: "bg-amber-50 text-amber-600",
-    rose: "bg-rose-50 text-rose-600",
-  };
+  const t = toneByKey({ indigo: "grape", emerald: "mint", sky: "sky", amber: "sun", rose: "rose" }[tone]);
   return (
-    <Card className="p-4 flex items-start gap-3">
-      <span className={`size-10 rounded-xl grid place-items-center shrink-0 ${tones[tone]}`}>
+    <div className="rounded-[20px] p-4 flex flex-col gap-3 min-h-[124px]" style={{ background: t.soft }}>
+      <span className="size-10 rounded-xl grid place-items-center bg-white shadow-sm" style={{ color: t.fg }}>
         <Icon size={20} aria-hidden />
       </span>
       <div className="min-w-0">
-        <div className="text-xs font-medium text-slate-500">{label}</div>
-        <div className="font-display text-2xl font-bold text-slate-900 leading-tight">{value}</div>
-        {sub && <div className="text-xs text-slate-500 truncate">{sub}</div>}
+        <div className="text-xs font-bold" style={{ color: t.fg }}>{label}</div>
+        <div className="font-display text-2xl font-extrabold text-slate-900 leading-tight truncate">{value}</div>
+        {sub && <div className="text-xs text-slate-600 truncate">{sub}</div>}
       </div>
-    </Card>
+    </div>
   );
 }
 
@@ -169,7 +168,7 @@ export function Switch({ on, onChange, label, disabled }: { on: boolean; onChang
       aria-label={label}
       disabled={disabled}
       onClick={onChange}
-      className={`relative shrink-0 w-11 h-6 rounded-full transition-colors disabled:opacity-50 ${on ? "bg-indigo-600" : "bg-slate-300"}`}
+      className={`relative shrink-0 w-11 h-6 rounded-full transition-colors disabled:opacity-50 ${on ? "bg-[#6532B8]" : "bg-slate-300"}`}
     >
       <span className={`absolute top-0.5 size-5 rounded-full bg-white shadow transition-all ${on ? "left-[22px]" : "left-0.5"}`} />
     </button>
@@ -177,8 +176,8 @@ export function Switch({ on, onChange, label, disabled }: { on: boolean; onChang
 }
 
 export const inputCls =
-  "w-full min-h-11 rounded-xl bg-white ring-1 ring-slate-200 focus:ring-2 focus:ring-indigo-500 outline-none px-3 text-slate-900";
+  "w-full min-h-11 rounded-xl bg-white ring-1 ring-[#dedce6] focus:ring-2 focus:ring-[#8C5CF0] outline-none px-3 text-slate-900";
 export const btnPrimary =
-  "inline-flex items-center justify-center gap-2 min-h-11 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold shadow-sm shadow-indigo-600/20 disabled:opacity-60";
+  "inline-flex items-center justify-center gap-2 min-h-11 px-4 rounded-2xl bg-[#6532B8] hover:bg-[#542a9c] text-white font-bold shadow-[0_10px_22px_-10px_#6532B8] disabled:opacity-60";
 export const btnGhost =
-  "inline-flex items-center justify-center gap-2 min-h-10 px-3 rounded-xl ring-1 ring-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold disabled:opacity-60";
+  "inline-flex items-center justify-center gap-2 min-h-10 px-3 rounded-xl bg-white shadow-[var(--shadow-card)] hover:bg-[#f6f5fb] text-slate-700 text-sm font-bold disabled:opacity-60";

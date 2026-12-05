@@ -5,9 +5,17 @@ import Link from "next/link";
 import { AlertTriangle, ArrowRight, Building2, CalendarClock, Clock3, IndianRupee, Plus, Receipt, Sparkles, TrendingUp, UserX } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useAdmin } from "@/components/admin/AdminContext";
-import { BizAvatar, Card, CardTitle, HealthPill, PageHeader, StatCard, TypeIcon, btnPrimary } from "@/components/admin/ui";
+import { BizAvatar, Card, CardTitle, HealthPill, StatCard, TypeIcon } from "@/components/admin/ui";
 import { TYPE_LABEL, cash, daysLeft, healthOf, inr, relTime, type Biz } from "@/lib/admin";
 import type { BusinessType } from "@/lib/types";
+import { toneByKey } from "@/lib/palette";
+
+const TYPE_TONE = { restaurant: toneByKey("coral"), retail: toneByKey("teal"), salon: toneByKey("rose") };
+
+function greeting() {
+  const h = new Date().getHours();
+  return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+}
 
 interface Day {
   day: string;
@@ -74,20 +82,41 @@ export default function AdminOverview() {
   const total14 = days.reduce((s, d) => s + d.sales, 0);
 
   return (
-    <div className="p-4 md:p-8 flex flex-col gap-6 max-w-7xl mx-auto">
-      <PageHeader
-        title="Overview"
-        subtitle={new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
-        action={
-          <Link href="/admin/businesses?new=1" className={btnPrimary}>
+    <div className="p-4 md:p-6 lg:p-8 flex flex-col gap-5 max-w-7xl mx-auto">
+      <section className="relative overflow-hidden rounded-[28px] p-5 md:p-7 text-white bg-gradient-to-br from-[#7B4BE6] via-[#6366F1] to-[#3B86F0] shadow-[0_20px_40px_-20px_#6532B8]">
+        <span aria-hidden className="absolute -right-10 -top-10 size-48 rounded-full bg-white/10" />
+        <span aria-hidden className="absolute right-24 -bottom-16 size-40 rounded-full bg-white/10" />
+        <div className="relative flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="text-sm font-semibold text-white/80">{greeting()} 👋</p>
+            <h1 className="font-display text-2xl md:text-3xl font-extrabold tracking-tight">Control Center</h1>
+            <p className="text-sm text-white/80 mt-1">{new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</p>
+          </div>
+          <Link href="/admin/businesses?new=1" className="inline-flex items-center gap-2 min-h-11 px-4 rounded-2xl bg-white text-[#6532B8] font-bold shadow-sm hover:bg-white/90">
             <Plus size={18} aria-hidden /> New business
           </Link>
-        }
-      />
+        </div>
+        <div className="relative mt-5 grid grid-cols-2 sm:grid-cols-3 gap-3">
+          <div className="rounded-2xl bg-white/15 backdrop-blur p-3">
+            <div className="text-xs font-semibold text-white/80">Sales today · India</div>
+            <div className="font-display text-xl md:text-2xl font-extrabold">{inr(k.salesToday)}</div>
+          </div>
+          {hasUae && (
+            <div className="rounded-2xl bg-white/15 backdrop-blur p-3">
+              <div className="text-xs font-semibold text-white/80">Sales today · UAE</div>
+              <div className="font-display text-xl md:text-2xl font-extrabold">{cash(k.salesTodayAE, "AE")}</div>
+            </div>
+          )}
+          <div className="rounded-2xl bg-white/15 backdrop-blur p-3">
+            <div className="text-xs font-semibold text-white/80">Bills today</div>
+            <div className="font-display text-xl md:text-2xl font-extrabold">{k.billsToday}</div>
+          </div>
+        </div>
+      </section>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <StatCard icon={Building2} label="Businesses" value={loading ? "…" : String(k.total)} sub={`${k.paid} paid · ${k.trial} on trial`} />
-        <StatCard icon={IndianRupee} tone="emerald" label="Sales today (all)" value={hasUae ? `${inr(k.salesToday)} · ${cash(k.salesTodayAE, "AE")}` : inr(k.salesToday)} sub={`${k.billsToday} bills`} />
+        <StatCard icon={IndianRupee} tone="emerald" label="Sales, last 30 days" value={inr(k.sales30)} sub={hasUae ? `+ ${cash(k.sales30AE, "AE")}` : `${k.staff} staff logins in use`} />
         <StatCard icon={CalendarClock} tone="amber" label="Ending in 7 days" value={String(k.ending)} sub="Paid plans to renew" />
         <StatCard icon={AlertTriangle} tone="rose" label="Locked" value={String(k.locked)} sub="Expired or paused" />
       </div>
@@ -127,7 +156,7 @@ export default function AdminOverview() {
                       </span>
                     </div>
                     <div
-                      className={`w-full max-w-8 rounded-t-md ${today ? "bg-indigo-600" : "bg-indigo-200 group-hover:bg-indigo-400"}`}
+                      className={`w-full max-w-8 rounded-t-md ${today ? "bg-[#6532B8]" : "bg-[#D9C9FB] group-hover:bg-[#8C5CF0]"}`}
                       style={{ height: `${h}%` }}
                     />
                     <span className="text-[10px] text-slate-400">{date.getDate()}</span>
@@ -147,14 +176,14 @@ export default function AdminOverview() {
               return (
                 <li key={t} className="flex flex-col gap-1.5">
                   <div className="flex items-center gap-2 text-sm">
-                    <span className="size-8 rounded-lg bg-slate-100 text-slate-600 grid place-items-center">
+                    <span className="size-8 rounded-lg grid place-items-center" style={{ background: TYPE_TONE[t].soft, color: TYPE_TONE[t].fg }}>
                       <TypeIcon type={t} />
                     </span>
                     <span className="flex-1 font-medium text-slate-700">{TYPE_LABEL[t]}</span>
                     <span className="font-semibold text-slate-900">{byType[t]}</span>
                   </div>
                   <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden">
-                    <div className="h-full rounded-full bg-indigo-500" style={{ width: `${pct}%` }} />
+                    <div className="h-full rounded-full" style={{ width: `${pct}%`, background: TYPE_TONE[t].dot }} />
                   </div>
                 </li>
               );

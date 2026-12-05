@@ -4,13 +4,14 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { loc, normPhone } from "@/lib/locale";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { ChevronRight, KeyRound, Minus, Plus, Search, StickyNote, Trash2, X } from "lucide-react";
+import { ChefHat, ChevronRight, FileText, KeyRound, Minus, PauseCircle, Plus, Search, ShoppingBag, StickyNote, Trash2, X } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useStaff } from "@/lib/staff-context";
 import { errorText, money } from "@/lib/format";
 import type { Appointment, ClientOffer, Stylist, PriceLevel, CartLine, Category, DiningArea, DiningTable, MenuItem, Order, OrderItem, OrderType } from "@/lib/types";
 import { PRICE_LEVELS, enabledOrderTypes, fmtQty, orderTypeLabel, priceAt, termsOf } from "@/lib/business";
 import { MenuCard } from "@/components/pos/MenuCard";
+import { toneAt, type Tone } from "@/lib/palette";
 import { sendClientPin } from "@/components/salon/ClientLoginCard";
 import { StylistAvatar } from "@/components/salon/StylistAvatar";
 import { SettleDialog, type CreditCustomer, type PaymentInput } from "@/components/pos/SettleDialog";
@@ -269,6 +270,7 @@ function PosScreen() {
 
   // ---- Derived ----
   const catName = useMemo(() => Object.fromEntries(categories.map((c) => [c.id, c.name])), [categories]);
+  const catTone = useMemo(() => Object.fromEntries(categories.map((c, i) => [c.id, toneAt(i)])) as Record<string, Tone>, [categories]);
   const visibleItems = useMemo(() => {
     const q = search.trim().toLowerCase();
     return items.filter(
@@ -590,7 +592,7 @@ function PosScreen() {
   return (
     <div className="md:flex min-h-screen">
       {/* ---------- Menu ---------- */}
-      <main className="flex-1 min-w-0 px-3 pt-3 pb-40 md:p-6 flex flex-col gap-3 md:gap-4">
+      <main className="flex-1 min-w-0 px-3 pt-3 pb-40 md:px-6 md:pt-6 md:pb-8 flex flex-col gap-3 md:gap-4">
         {pinOffer && (
           <div role="status" className="bg-white border border-line rounded-2xl px-3 py-2.5 flex items-center gap-3 shadow-sm">
             <KeyRound size={18} className="text-brand shrink-0" aria-hidden />
@@ -609,79 +611,97 @@ function PosScreen() {
             <span className="font-semibold text-brand whitespace-nowrap">Open shift ›</span>
           </Link>
         )}
-        <div className="flex flex-wrap items-center gap-3 justify-between">
-          <div role="tablist" aria-label="Order type" className="w-full sm:w-auto flex bg-track rounded-2xl p-1 gap-1">
-            {typeTabs.map((t) => (
-              <button
-                key={t}
-                role="tab"
-                aria-selected={orderType === t}
-                onClick={() => setOrderType(t)}
-                className={`flex-1 sm:flex-none px-4 min-h-10 rounded-xl text-sm font-bold transition-colors ${orderType === t ? "bg-white text-ink shadow-[0_1px_3px_rgba(22,21,26,0.14)]" : "text-muted"}`}
-              >
-                {orderTypeLabel(t, terms)}
-              </button>
-            ))}
-          </div>
-          {hasLevels && (
-            <div role="tablist" aria-label="Price level" className="w-full sm:w-auto flex bg-track rounded-2xl p-1 gap-1">
-              {PRICE_LEVELS.map((pl) => (
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+          <div className="flex items-center gap-3 lg:mr-auto">
+            <h1 className="font-display text-2xl font-bold hidden md:block">New order</h1>
+            <div role="tablist" aria-label="Order type" className="flex-1 md:flex-none flex bg-white rounded-2xl p-1 gap-1 shadow-[var(--shadow-card)]">
+              {typeTabs.map((t) => (
                 <button
-                  key={pl.value}
+                  key={t}
                   role="tab"
-                  aria-selected={priceLevel === pl.value}
-                  onClick={() => changeLevel(pl.value)}
-                  className={`flex-1 sm:flex-none px-3 min-h-10 rounded-xl text-sm font-bold ${priceLevel === pl.value ? "bg-white text-ink shadow-[0_1px_3px_rgba(22,21,26,0.14)]" : "text-muted"}`}
+                  aria-selected={orderType === t}
+                  onClick={() => setOrderType(t)}
+                  className={`flex-1 md:flex-none px-4 min-h-10 rounded-xl text-sm font-bold ${orderType === t ? "bg-brand text-white shadow-sm" : "text-muted hover:text-ink"}`}
                 >
-                  {pl.label}
+                  {orderTypeLabel(t, terms)}
                 </button>
               ))}
             </div>
-          )}
-          <label className="w-full sm:w-auto sm:flex-[1_1_220px] sm:max-w-sm flex items-center gap-2 bg-white border border-line rounded-xl px-3 min-h-11">
-            <Search size={18} className="text-muted" aria-hidden />
-            <span className="sr-only">Search menu</span>
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              onKeyDown={(e) => {
-                // Barcode scanners type the code and press Enter.
-                if (e.key !== "Enter") return;
-                const code = search.trim();
-                const hit = items.find((i) => i.barcode && i.barcode === code && i.is_available);
-                if (hit) {
-                  e.preventDefault();
-                  addItem(hit);
-                  setSearch("");
-                  toast(`${hit.name} added`, "info");
-                }
-              }}
-              placeholder={isRestaurant ? `Search ${terms.item.toLowerCase()}` : `Search ${terms.item.toLowerCase()} or scan barcode`}
-              className="flex-1 min-w-0 bg-transparent outline-none text-sm"
-            />
-          </label>
+          </div>
+          <div className="flex flex-col sm:flex-row gap-3">
+            {hasLevels && (
+              <div role="tablist" aria-label="Price level" className="flex bg-white rounded-2xl p-1 gap-1 shadow-[var(--shadow-card)]">
+                {PRICE_LEVELS.map((pl) => (
+                  <button
+                    key={pl.value}
+                    role="tab"
+                    aria-selected={priceLevel === pl.value}
+                    onClick={() => changeLevel(pl.value)}
+                    className={`flex-1 sm:flex-none px-3 min-h-10 rounded-xl text-sm font-bold ${priceLevel === pl.value ? "bg-ink text-white" : "text-muted hover:text-ink"}`}
+                  >
+                    {pl.label}
+                  </button>
+                ))}
+              </div>
+            )}
+            <label className="flex-1 sm:min-w-[260px] flex items-center gap-2 bg-white rounded-2xl px-4 min-h-12 shadow-[var(--shadow-card)] focus-within:ring-2 focus-within:ring-brand">
+              <Search size={18} className="text-muted" aria-hidden />
+              <span className="sr-only">Search menu</span>
+              <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                onKeyDown={(e) => {
+                  // Barcode scanners type the code and press Enter.
+                  if (e.key !== "Enter") return;
+                  const code = search.trim();
+                  const hit = items.find((i) => i.barcode && i.barcode === code && i.is_available);
+                  if (hit) {
+                    e.preventDefault();
+                    addItem(hit);
+                    setSearch("");
+                    toast(`${hit.name} added`, "info");
+                  }
+                }}
+                placeholder={isRestaurant ? `Search ${terms.item.toLowerCase()}` : `Search ${terms.item.toLowerCase()} or scan barcode`}
+                className="flex-1 min-w-0 bg-transparent outline-none text-[15px] !shadow-none"
+              />
+              {search && (
+                <button aria-label="Clear search" onClick={() => setSearch("")} className="size-7 grid place-items-center rounded-full bg-sand text-muted">
+                  <X size={14} />
+                </button>
+              )}
+            </label>
+          </div>
         </div>
 
-        <div className="sticky top-0 z-10 -mx-3 px-3 py-2 bg-sand md:static md:mx-0 md:px-0 md:py-0 flex gap-2 overflow-x-auto">
-          {[{ id: "all", name: "All" }, ...categories].map((c) => (
-            <button
-              key={c.id}
-              onClick={() => setCat(c.id)}
-              className={`whitespace-nowrap px-4 min-h-10 rounded-full text-sm font-medium border ${
-                cat === c.id ? "bg-brand text-white border-brand" : "bg-white border-line text-ink-2"
-              }`}
-            >
-              {c.name}
-            </button>
-          ))}
+        <div role="tablist" aria-label="Categories" className="sticky top-0 z-10 -mx-3 px-3 py-2 bg-sand/95 backdrop-blur md:-mx-6 md:px-6 flex gap-2 overflow-x-auto no-scrollbar">
+          {[{ id: "all", name: "All" }, ...categories].map((c) => {
+            const tone = c.id === "all" ? null : catTone[c.id];
+            const on = cat === c.id;
+            return (
+              <button
+                key={c.id}
+                role="tab"
+                aria-selected={on}
+                onClick={() => setCat(c.id)}
+                className="shrink-0 whitespace-nowrap pl-2.5 pr-4 min-h-10 rounded-full text-sm font-bold flex items-center gap-2 shadow-[var(--shadow-card)]"
+                style={on ? { background: tone ? tone.dot : "var(--color-ink)", color: "#fff" } : { background: "#fff", color: tone ? tone.fg : "var(--color-ink-2)" }}
+              >
+                <span className="size-2.5 rounded-full" style={{ background: on ? "#fff" : tone ? tone.dot : "var(--color-ink)" }} aria-hidden />
+                {c.name}
+              </button>
+            );
+          })}
         </div>
 
         {loading ? (
-          <p className="text-muted">Loading menu…</p>
+          <div className="grid gap-3 grid-cols-2 sm:grid-cols-3 md:grid-cols-[repeat(auto-fill,minmax(160px,1fr))]" aria-label="Loading menu">
+            {Array.from({ length: 8 }).map((_, i) => <div key={i} className="h-40 rounded-[20px] bg-white/70 animate-pulse" />)}
+          </div>
         ) : visibleItems.length === 0 ? (
           <p className="text-muted py-10 text-center">{`Nothing available here. Add ${terms.items.toLowerCase()} in ${terms.catalog}.`}</p>
         ) : (
-          <div className="grid gap-2.5 sm:gap-3 grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(150px,1fr))]">
+          <div className="grid gap-3 grid-cols-2 sm:grid-cols-3 md:grid-cols-[repeat(auto-fill,minmax(160px,1fr))]">
             {visibleItems.map((item) => (
               <MenuCard
                 key={item.id}
@@ -690,6 +710,7 @@ function PosScreen() {
                 showImage={settings.show_images_pos}
                 showVeg={isRestaurant}
                 categoryName={item.category_id ? catName[item.category_id] ?? "" : ""}
+                tone={item.category_id ? catTone[item.category_id] ?? toneAt(0) : toneAt(0)}
                 onAdd={() => addItem(item)}
               />
             ))}
@@ -697,38 +718,47 @@ function PosScreen() {
         )}
       </main>
 
-      {/* ---------- Bill (sidebar on tablet/desktop, full-screen sheet on phones) ---------- */}
+      {/* ---------- Bill (panel on tablet/laptop, full-screen sheet on phones) ---------- */}
       <aside
         id="bill"
         aria-label="Current bill"
-        className={`${sheetOpen ? "fixed inset-0 z-40 flex" : "hidden"} md:flex md:sticky md:top-0 md:h-screen md:w-[340px] lg:w-[380px] md:shrink-0 flex-col bg-white md:border-l border-line`}
+        className={`${sheetOpen ? "fixed inset-0 z-40 flex" : "hidden"} md:flex md:sticky md:top-0 md:h-screen md:w-[350px] lg:w-[390px] md:shrink-0 flex-col bg-white md:shadow-[-8px_0_24px_rgba(23,22,28,0.05)]`}
       >
-        <div className="shrink-0 flex items-center justify-between gap-3 px-4 pt-4 pb-2 md:px-5">
-          <h2 className="font-display text-xl font-bold">{billNo ? `Bill #${billNo}` : "New bill"}</h2>
-          <div className="flex items-center gap-3">
-            <button onClick={() => { resetBill(); router.replace("/pos"); }} className="text-sm text-muted underline">
-              Clear
-            </button>
+        <div className="shrink-0 flex items-center justify-between gap-3 px-4 pt-[calc(16px+env(safe-area-inset-top))] md:pt-5 pb-3 md:px-5">
+          <div className="flex items-center gap-3 min-w-0">
             <button
               aria-label="Back to menu"
               onClick={() => setSheetOpen(false)}
-              className="md:hidden size-11 grid place-items-center rounded-xl border border-line"
+              className="md:hidden size-11 grid place-items-center rounded-2xl bg-sand"
             >
               <X size={20} />
             </button>
+            <div className="min-w-0">
+              <h2 className="font-display text-xl font-bold leading-tight">{billNo ? `Bill #${billNo}` : "Current order"}</h2>
+              <p className="text-xs text-muted">
+                {orderTypeLabel(orderType, terms)}
+                {orderType === "dine_in" && table ? ` · Table ${table.code}` : ""}
+                {itemCount > 0 ? ` · ${itemCount} ${itemCount === 1 ? "item" : "items"}` : ""}
+              </p>
+            </div>
           </div>
+          {lines.length > 0 && (
+            <button onClick={() => { resetBill(); router.replace("/pos"); }} className="min-h-9 px-3 rounded-xl text-sm font-bold text-nonveg bg-[#FFECEC]">
+              Clear
+            </button>
+          )}
         </div>
 
         <div className="flex-1 min-h-0 overflow-y-auto px-4 md:px-5 pb-3 flex flex-col gap-3">
-          <div className="bg-brand-soft border border-brand-line rounded-xl p-3 flex flex-col gap-2 text-sm">
+          <div className="bg-sand rounded-2xl p-3 flex flex-col gap-2 text-sm">
             {orderType === "dine_in" && (
               <div className="flex gap-2">
-                <label className="flex-1 flex flex-col gap-1 font-semibold">
+                <label className="flex-1 flex flex-col gap-1 text-xs font-bold text-muted">
                   Table
                   <select
                     value={tableId}
                     onChange={(e) => setTableId(e.target.value)}
-                    className="min-h-10 rounded-lg border border-line bg-white px-2 font-normal"
+                    className="min-h-11 rounded-xl border border-line bg-white px-2 text-sm font-semibold text-ink"
                   >
                     <option value="">Choose…</option>
                     {areas.map((a) => (
@@ -743,13 +773,13 @@ function PosScreen() {
                     ))}
                   </select>
                 </label>
-                <label className="w-20 flex flex-col gap-1 font-semibold">
+                <label className="w-24 flex flex-col gap-1 text-xs font-bold text-muted">
                   Guests
                   <input
                     inputMode="numeric"
                     value={customer.guests}
                     onChange={(e) => setCustomer({ ...customer, guests: e.target.value.replace(/\D/g, "") })}
-                    className="min-h-10 rounded-lg border border-line bg-white px-2 font-normal"
+                    className="min-h-11 rounded-xl border border-line bg-white px-3 text-sm font-semibold text-ink"
                   />
                 </label>
               </div>
@@ -761,16 +791,16 @@ function PosScreen() {
                   placeholder="Customer name"
                   value={customer.name}
                   onChange={(e) => setCustomer({ ...customer, name: e.target.value })}
-                  className="min-h-10 rounded-lg border border-line bg-white px-2"
+                  className="min-h-11 rounded-xl border border-line bg-white px-3"
                 />
                 <input
                   aria-label="Phone"
-                  placeholder="Phone"
+                  placeholder={loc().phoneHint}
                   inputMode="tel"
                   value={customer.phone}
                   onChange={(e) => setCustomer({ ...customer, phone: e.target.value })}
                   onBlur={lookupCustomer}
-                  className="min-h-10 rounded-lg border border-line bg-white px-2"
+                  className="min-h-11 rounded-xl border border-line bg-white px-3"
                 />
                 {!isRestaurant && (
                   <input
@@ -779,7 +809,7 @@ function PosScreen() {
                     value={customer.gstin}
                     onChange={(e) => setCustomer({ ...customer, gstin: e.target.value.toUpperCase().replace(/\s/g, "") })}
                     maxLength={15}
-                    className="col-span-2 min-h-10 rounded-lg border border-line bg-white px-2 uppercase"
+                    className="col-span-2 min-h-11 rounded-xl border border-line bg-white px-3 uppercase"
                   />
                 )}
                 {orderType === "delivery" && (
@@ -789,7 +819,7 @@ function PosScreen() {
                     rows={2}
                     value={customer.address}
                     onChange={(e) => setCustomer({ ...customer, address: e.target.value })}
-                    className="col-span-2 rounded-lg border border-line bg-white p-2 resize-none"
+                    className="col-span-2 rounded-xl border border-line bg-white p-3 resize-none"
                   />
                 )}
               </div>
@@ -797,147 +827,163 @@ function PosScreen() {
           </div>
 
           {stylists.length > 0 && (
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1" role="group" aria-label="Stylist for new services">
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1" role="group" aria-label="Stylist for new services">
               <span className="text-xs font-bold text-muted shrink-0">By</span>
               {stylists.map((s) => (
-                <button key={s.id} aria-pressed={lineStylist === s.id} onClick={() => setLineStylist(lineStylist === s.id ? "" : s.id)} className={`shrink-0 min-h-9 pl-0.5 pr-3 rounded-full text-xs font-bold flex items-center gap-1.5 ${lineStylist === s.id ? "bg-brand text-white" : "bg-track"}`}>
-                  <StylistAvatar name={s.name} photo={s.photo_url} size={28} />
+                <button key={s.id} aria-pressed={lineStylist === s.id} onClick={() => setLineStylist(lineStylist === s.id ? "" : s.id)} className={`shrink-0 min-h-10 pl-1 pr-3 rounded-full text-xs font-bold flex items-center gap-1.5 ${lineStylist === s.id ? "bg-brand text-white" : "bg-sand"}`}>
+                  <StylistAvatar name={s.name} photo={s.photo_url} size={30} />
                   {s.name}
                 </button>
               ))}
             </div>
           )}
           <div className="flex flex-col gap-2 min-h-24">
-            {lines.length === 0 && <p className="text-sm text-muted text-center py-8">Tap a {terms.item.toLowerCase()} to add it</p>}
-            {lines.map((l) => (
-              <div key={l.key} className="flex flex-col gap-1.5 pb-2 border-b border-dashed border-line">
-                <div className="flex items-center gap-2">
-                  <div className="flex-1 min-w-0">
-                    <div className="text-sm font-semibold truncate">{l.name}</div>
-                    <div className="text-xs text-muted">
-                      {money(l.price)} {["nos", "plate", "service"].includes(l.unit) ? "each" : `/ ${l.unit}`}
-                    </div>
-                  </div>
-                  <div className="flex items-center border border-line rounded-lg">
-                    <button aria-label={`Decrease ${l.name}`} onClick={() => changeQty(l.key, -1)} className="size-9 grid place-items-center">
-                      {l.qty <= 1 ? <Trash2 size={15} /> : <Minus size={15} />}
-                    </button>
-                    {itemById[l.menuItemId]?.allow_decimal ? (
-                      <DecimalQty value={l.qty} label={l.name} onChange={(n) => setQty(l.key, n)} />
-                    ) : (
-                      <span className="min-w-6 text-center font-semibold text-sm">{fmtQty(l.qty)}</span>
-                    )}
-                    <button aria-label={`Increase ${l.name}`} onClick={() => changeQty(l.key, 1)} className="size-9 grid place-items-center">
-                      <Plus size={15} />
-                    </button>
-                  </div>
-                  <div className="w-20 text-right text-sm font-semibold">{money(lineAmount(l))}</div>
-                </div>
-                {stylists.length > 0 && (
-                  <select
-                    aria-label={`Stylist for ${l.name}`}
-                    value={l.stylistId ?? ""}
-                    onChange={(e) => setLines((ls) => ls.map((x) => (x.key === l.key ? { ...x, stylistId: e.target.value || null } : x)))}
-                    className={`self-start min-h-8 rounded-lg px-2 text-xs font-bold ${l.stylistId ? "bg-brand-soft text-brand" : "bg-track text-muted"}`}
-                  >
-                    <option value="">No stylist</option>
-                    {stylists.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                  </select>
-                )}
-                {noteOpen[l.key] || l.note ? (
-                  <input
-                    aria-label={`Note for ${l.name}`}
-                    autoFocus={noteOpen[l.key] && !l.note}
-                    value={l.note}
-                    onChange={(e) => setLineNote(l.key, e.target.value)}
-                    placeholder={isRestaurant ? "Less spicy, no onion…" : "Note for this line"}
-                    className="min-h-9 rounded-lg border border-brand-line bg-brand-soft px-2 text-sm"
-                  />
-                ) : (
-                  <button
-                    onClick={() => setNoteOpen({ ...noteOpen, [l.key]: true })}
-                    className="self-start flex items-center gap-1 text-xs text-brand font-semibold"
-                  >
-                    <StickyNote size={13} aria-hidden /> Add note
-                  </button>
-                )}
+            {lines.length === 0 && (
+              <div className="flex flex-col items-center text-center gap-2 py-10 text-muted">
+                <span className="size-14 rounded-2xl bg-brand-soft text-brand grid place-items-center"><ShoppingBag size={26} aria-hidden /></span>
+                <p className="font-semibold text-ink">No items yet</p>
+                <p className="text-sm">Tap a {terms.item.toLowerCase()} to add it</p>
               </div>
-            ))}
+            )}
+            {lines.map((l) => {
+              const mi = itemById[l.menuItemId];
+              const tone = mi?.category_id ? catTone[mi.category_id] ?? toneAt(0) : toneAt(0);
+              return (
+                <div key={l.key} className="flex flex-col gap-1.5 p-2.5 rounded-2xl border border-line">
+                  <div className="flex items-center gap-2.5">
+                    <span className="size-10 rounded-xl grid place-items-center text-xs font-extrabold shrink-0" style={{ background: tone.soft, color: tone.fg }} aria-hidden>
+                      {l.name.slice(0, 2).toUpperCase()}
+                    </span>
+                    <div className="flex-1 min-w-0">
+                      <div className="text-sm font-bold truncate">{l.name}</div>
+                      <div className="text-xs text-muted">
+                        {money(l.price)} {["nos", "plate", "service"].includes(l.unit) ? "each" : `/ ${l.unit}`}
+                      </div>
+                    </div>
+                    <div className="text-right text-sm font-bold">{money(lineAmount(l))}</div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <div className="flex items-center bg-sand rounded-full p-0.5">
+                      <button aria-label={`Decrease ${l.name}`} onClick={() => changeQty(l.key, -1)} className={`size-9 grid place-items-center rounded-full ${l.qty <= 1 ? "text-nonveg" : ""} hover:bg-white`}>
+                        {l.qty <= 1 ? <Trash2 size={15} /> : <Minus size={15} />}
+                      </button>
+                      {mi?.allow_decimal ? (
+                        <DecimalQty value={l.qty} label={l.name} onChange={(n) => setQty(l.key, n)} />
+                      ) : (
+                        <span className="min-w-8 text-center font-bold text-sm">{fmtQty(l.qty)}</span>
+                      )}
+                      <button aria-label={`Increase ${l.name}`} onClick={() => changeQty(l.key, 1)} className="size-9 grid place-items-center rounded-full bg-white shadow-sm" style={{ color: tone.fg }}>
+                        <Plus size={15} />
+                      </button>
+                    </div>
+                    {stylists.length > 0 && (
+                      <select
+                        aria-label={`Stylist for ${l.name}`}
+                        value={l.stylistId ?? ""}
+                        onChange={(e) => setLines((ls) => ls.map((x) => (x.key === l.key ? { ...x, stylistId: e.target.value || null } : x)))}
+                        className={`min-h-9 max-w-32 rounded-full px-2 text-xs font-bold ${l.stylistId ? "bg-brand-soft text-brand" : "bg-sand text-muted"}`}
+                      >
+                        <option value="">No stylist</option>
+                        {stylists.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                      </select>
+                    )}
+                    {!(noteOpen[l.key] || l.note) && (
+                      <button
+                        onClick={() => setNoteOpen({ ...noteOpen, [l.key]: true })}
+                        className="ml-auto min-h-9 px-2 flex items-center gap-1 text-xs text-brand font-bold rounded-lg hover:bg-brand-soft"
+                      >
+                        <StickyNote size={13} aria-hidden /> Note
+                      </button>
+                    )}
+                  </div>
+                  {(noteOpen[l.key] || l.note) && (
+                    <input
+                      aria-label={`Note for ${l.name}`}
+                      autoFocus={noteOpen[l.key] && !l.note}
+                      value={l.note}
+                      onChange={(e) => setLineNote(l.key, e.target.value)}
+                      placeholder={isRestaurant ? "Less spicy, no onion…" : "Note for this line"}
+                      className="min-h-10 rounded-xl border border-brand-line bg-brand-soft px-3 text-sm"
+                    />
+                  )}
+                </div>
+              );
+            })}
             {lines.length > 0 && (
               <input
                 aria-label="Note for the whole order"
                 value={orderNote}
                 onChange={(e) => setOrderNote(e.target.value)}
                 placeholder="Note for the whole order (optional)"
-                className="min-h-9 rounded-lg border border-line px-2 text-sm"
+                className="min-h-11 rounded-xl border border-line px-3 text-sm"
               />
             )}
           </div>
-
         </div>
 
-        <div className="shrink-0 border-t border-line bg-white px-4 md:px-5 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))] flex flex-col gap-2">
-          <div className="flex flex-col gap-1 text-sm">
-            <div className="flex justify-between"><span>Subtotal</span><span>{money(subtotal)}</span></div>
+        <div className="shrink-0 px-4 md:px-5 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))] flex flex-col gap-3 border-t border-line">
+          <div className="flex flex-col gap-1 text-sm bg-sand rounded-2xl p-3">
+            <div className="flex justify-between"><span className="text-muted">Subtotal</span><span className="font-semibold">{money(subtotal)}</span></div>
             {feePct > 0 && <div className="flex justify-between text-muted"><span>Service charge and fees{incl ? " (included)" : ""}</span><span>{money(fees)}</span></div>}
             <div className="flex justify-between text-muted"><span>{gstLabel}{incl ? " (included)" : ""}</span><span>{money(tax)}</span></div>
             {deliveryFee > 0 && (
               <div className="flex justify-between text-muted"><span>Delivery charge</span><span>{money(deliveryFee)}</span></div>
             )}
-            <div className="flex justify-between font-display text-2xl font-bold pt-1 border-t border-line">
-              <span>Total</span><span>{money(total)}</span>
+            <div className="flex justify-between items-baseline font-display text-2xl font-extrabold pt-2 mt-1 border-t border-dashed border-[#d9d7e2]">
+              <span className="text-base font-bold">Total</span><span>{money(total)}</span>
             </div>
           </div>
 
-          {error && <p role="alert" className="text-sm text-nonveg">{error}</p>}
+          {error && <p role="alert" className="text-sm text-nonveg font-semibold">{error}</p>}
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="flex gap-2">
             <button
               disabled={busy}
               onClick={() => run("hold")}
-              className={`${mods.kot || mods.quotes ? "" : "col-span-2 "}min-h-12 rounded-xl border border-ink font-semibold text-sm disabled:opacity-50`}
+              className="flex-1 min-h-12 rounded-2xl bg-sand font-bold text-sm flex items-center justify-center gap-1.5 disabled:opacity-50"
             >
-              Hold bill
+              <PauseCircle size={17} aria-hidden /> Hold
             </button>
             {mods.quotes && (
-              <button disabled={busy} onClick={saveQuote} className="min-h-12 rounded-xl border border-ink font-semibold text-sm disabled:opacity-50">
-                Save as quote
+              <button disabled={busy} onClick={saveQuote} className="flex-1 min-h-12 rounded-2xl bg-sand font-bold text-sm flex items-center justify-center gap-1.5 disabled:opacity-50">
+                <FileText size={17} aria-hidden /> Quote
               </button>
             )}
             {mods.kot && (
-              <button disabled={busy} onClick={() => run("kot")} className="min-h-12 rounded-xl border border-ink font-semibold text-sm disabled:opacity-50">
-                Send KOT
+              <button disabled={busy} onClick={() => run("kot")} className="flex-1 min-h-12 rounded-2xl bg-[#FFF3D1] text-[#8A5A00] font-bold text-sm flex items-center justify-center gap-1.5 disabled:opacity-50">
+                <ChefHat size={17} aria-hidden /> KOT
               </button>
-            )}
-            {canSettle ? (
-              <button
-                disabled={busy}
-                onClick={() => run("settle")}
-                className="col-span-2 min-h-13 rounded-xl bg-brand text-white font-bold disabled:opacity-50"
-              >
-                {busy ? "Saving…" : `Settle ${money(total)}`}
-              </button>
-            ) : (
-              <p className="col-span-2 text-center text-xs text-muted">The cashier takes payment from Open bills.</p>
             )}
           </div>
+          {canSettle ? (
+            <button
+              disabled={busy}
+              onClick={() => run("settle")}
+              className="min-h-14 rounded-2xl bg-brand text-white font-extrabold text-base flex items-center justify-between px-5 shadow-[0_10px_24px_-8px_var(--color-brand)] disabled:opacity-50"
+            >
+              <span>{busy ? "Saving…" : "Pay"}</span>
+              <span className="flex items-center gap-1">{money(total)} <ChevronRight size={20} aria-hidden /></span>
+            </button>
+          ) : (
+            <p className="text-center text-xs text-muted">The cashier takes payment from Open bills.</p>
+          )}
         </div>
       </aside>
 
-      {/* Phones: summary bar above the bottom tabs; opens the bill sheet */}
+      {/* Phones: summary bar above the tab bar; opens the bill sheet */}
       {itemCount > 0 && !sheetOpen && (
         <button
           onClick={() => setSheetOpen(true)}
-          className="md:hidden no-print fixed left-3 right-3 bottom-[calc(96px+env(safe-area-inset-bottom))] z-30 bg-brand text-white rounded-2xl pl-4 pr-3 min-h-14 flex items-center justify-between font-semibold shadow-lg"
+          className="md:hidden no-print fixed left-3 right-3 bottom-[calc(92px+env(safe-area-inset-bottom))] z-30 bg-brand text-white rounded-[22px] pl-2 pr-4 min-h-[60px] flex items-center gap-3 font-semibold shadow-[0_12px_28px_-8px_var(--color-brand)]"
         >
-          <span className="flex flex-col items-start leading-tight">
-            <span>{itemCount} {itemCount === 1 ? "item" : "items"} · {money(total)}</span>
-            <span className="text-xs font-normal opacity-90">{orderType === "dine_in" ? (table ? `Table ${table.code}` : "Choose a table") : orderTypeLabel(orderType, terms)}</span>
+          <span className="size-11 rounded-2xl bg-white/20 grid place-items-center font-extrabold">{itemCount}</span>
+          <span className="flex-1 flex flex-col items-start leading-tight">
+            <span className="font-extrabold">{money(total)}</span>
+            <span className="text-xs font-medium opacity-90">{orderType === "dine_in" ? (table ? `Table ${table.code}` : "Choose a table") : orderTypeLabel(orderType, terms)}</span>
           </span>
-          <span className="flex items-center gap-1">View bill <ChevronRight size={18} aria-hidden /></span>
+          <span className="flex items-center gap-1 font-bold">View bill <ChevronRight size={18} aria-hidden /></span>
         </button>
       )}
-
 
       {settle && (
         <SettleDialog

@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { BarChart3, BellRing, Landmark, ChefHat, ClipboardList, BookOpen, CalendarDays, FileText, Gift, LayoutGrid, LogOut, Package, Percent, RotateCcw, Truck, UserCog, Users, Menu as MoreIcon, ReceiptText, Settings as SettingsIcon, UtensilsCrossed, Wallet, X } from "lucide-react";
+import { ChefHat, LayoutGrid as MoreIcon, LogOut, X } from "lucide-react";
+import { NAV_GROUPS, isActive, navFor } from "@/lib/nav";
+import { toneByKey } from "@/lib/palette";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { StaffContext, type StaffContextValue } from "@/lib/staff-context";
 import type { Restaurant, Settings, StaffRole } from "@/lib/types";
@@ -235,150 +237,119 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
     return <Onboarding email={state.email} onDone={load} onSignOut={signOut} />;
   }
 
-  // where: shown on both, only on the desktop rail, or only in the phone tab bar.
   const can = (p: Perm) => state.role === "owner" || state.perms.includes(p);
   const isOwner = state.role === "owner";
-  const mods = state.settings.modules;
-  const terms = termsOf(state.restaurant.business_type);
-  const allowedMod = (k: string) => (state.restaurant.allowed_modules as unknown as Record<string, boolean> | undefined)?.[k] !== false;
-  const stockOn = Boolean(mods.stock) && allowedMod("stock") && (can("stock") || can("menu"));
-  const khataOn = Boolean(mods.khata) && allowedMod("khata") && (can("settle") || can("customers"));
-  const customersOn = allowedMod("customers");
-  const quotesOn = Boolean(mods.quotes) && allowedMod("quotes") && can("billing");
-  const apptOn = Boolean(mods.appointments) && allowedMod("appointments") && can("billing");
-  const remindersOn = allowedMod("customers") && (Boolean(mods.appointments) || Boolean(mods.loyalty)) && (can("billing") || can("customers"));
-  const vatOn = state.restaurant.country === "AE" && can("reports") && allowedMod("reports");
-  const commissionOn = Boolean(mods.appointments) && allowedMod("appointments") && can("reports") && allowedMod("reports");
-  const offersOn = Boolean(mods.loyalty) && allowedMod("loyalty") && customersOn && (can("menu") || can("customers"));
-  const returnsOn = Boolean(mods.returns) && allowedMod("returns") && (can("cancel_bill") || can("settle"));
-  type NavItem = { href: string; label: string; short: string; icon: typeof ReceiptText; badge?: number; where: "both" | "desktop" | "mobile"; also?: string[] };
+  const { items: nav, phoneTabs, allowed, firstPage } = navFor({ restaurant: state.restaurant, settings: state.settings, can, isOwner, openBills });
+  const pathAllowed = allowed(pathname);
+  const tabs = nav.filter((n) => phoneTabs.includes(n.href));
+  const onMore = pathname.startsWith("/more") || !tabs.some((t) => isActive(t.href, pathname));
+  const initials = state.restaurant.name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
 
-  // Phones show 5 tabs at most: Order, Bills and More, plus the most useful
-  // of these for this business, in this order. The rest go under More.
-  const core = (can("billing") ? 1 : 0) + (can("billing") || can("settle") ? 1 : 0) + 1;
-  const optional: [string, boolean][] = [
-    ["/calendar", apptOn],
-    ["/tables", Boolean(mods.tables) && can("billing")],
-    ["/kitchen", Boolean(mods.kitchen) && (can("kitchen") || can("billing"))],
-    ["/khata", khataOn],
-    ["/stock", stockOn],
-    ["/customers", customersOn],
-  ];
-  const onPhone = new Set(optional.filter(([, on]) => on).slice(0, Math.max(0, 5 - core)).map(([h]) => h));
-  const where = (h: string) => (onPhone.has(h) ? ("both" as const) : ("desktop" as const));
-
-  const nav: NavItem[] = [
-    ...(can("billing") ? [{ href: "/pos", label: "New order", short: "Order", icon: ReceiptText, where: "both" as const }] : []),
-    ...(mods.tables && can("billing") ? [{ href: "/tables", label: "Tables", short: "Tables", icon: LayoutGrid, where: where("/tables") }] : []),
-    ...(apptOn ? [{ href: "/calendar", label: "Appointments", short: "Calendar", icon: CalendarDays, where: where("/calendar") }] : []),
-    ...(can("billing") || can("settle") ? [{ href: "/held", label: "Open bills", short: "Bills", icon: ClipboardList, badge: openBills, where: "both" as const }] : []),
-    ...(mods.kitchen && (can("kitchen") || can("billing")) ? [{ href: "/kitchen", label: "Kitchen", short: "Kitchen", icon: ChefHat, where: where("/kitchen") }] : []),
-    ...(khataOn ? [{ href: "/khata", label: "Khata (credit)", short: "Khata", icon: BookOpen, where: where("/khata") }] : []),
-    ...(stockOn ? [{ href: "/stock", label: "Stock", short: "Stock", icon: Package, where: where("/stock") }] : []),
-    ...(customersOn ? [{ href: "/customers", label: "Customers", short: "Customers", icon: Users, where: where("/customers") }] : []),
-    ...(stockOn && can("stock") ? [{ href: "/purchases", label: "Purchases", short: "Purchases", icon: Truck, where: "desktop" as const }] : []),
-    ...(quotesOn ? [{ href: "/quotes", label: "Quotations", short: "Quotes", icon: FileText, where: "desktop" as const }] : []),
-    ...(quotesOn ? [{ href: "/challans", label: "Challans", short: "Challans", icon: Truck, where: "desktop" as const }] : []),
-    ...(offersOn ? [{ href: "/offers", label: "Offers and loyalty", short: "Offers", icon: Gift, where: "desktop" as const }] : []),
-    ...(returnsOn ? [{ href: "/returns", label: "Returns", short: "Returns", icon: RotateCcw, where: "desktop" as const }] : []),
-    ...(remindersOn ? [{ href: "/reminders", label: "Client alerts", short: "Alerts", icon: BellRing, where: "desktop" as const }] : []),
-    ...(vatOn ? [{ href: "/vat", label: "VAT return", short: "VAT", icon: Landmark, where: "desktop" as const }] : []),
-    ...(commissionOn ? [{ href: "/commission", label: "Commission", short: "Commission", icon: Percent, where: "desktop" as const }] : []),
-    ...(can("shift") ? [{ href: "/shift", label: "Cash shift", short: "Shift", icon: Wallet, where: "desktop" as const }] : []),
-    ...(can("reports") && allowedMod("reports") ? [{ href: "/reports", label: "Reports", short: "Reports", icon: BarChart3, where: "desktop" as const }] : []),
-    { href: "/menu", label: terms.catalog, short: terms.catalog, icon: UtensilsCrossed, where: "desktop" },
-    ...(isOwner ? [{ href: "/staff", label: "Staff", short: "Staff", icon: UserCog, where: "desktop" as const }] : []),
-    { href: "/settings", label: "Settings", short: "Settings", icon: SettingsIcon, where: "desktop" },
-  ];
-  // Everything not on the phone tab bar is reached from More.
-  nav.push({ href: "/more", label: "More", short: "More", icon: MoreIcon, where: "mobile", also: nav.filter((n) => n.where === "desktop").map((n) => n.href) });
-  const phoneTabs = nav.filter((n) => n.where !== "desktop").length;
-  // Pages this person may open: every nav entry plus pages reached from More.
-  const allowedPaths = [
-    ...nav.flatMap((n) => [n.href, ...(n.also ?? [])]),
-    "/more",
-    "/settings",
-    "/menu",
-  ].filter((p, i, arr) => arr.indexOf(p) === i);
-  const blockedOnMore = new Set<string>();
-  if (!can("shift")) blockedOnMore.add("/shift");
-  if (!(can("reports") && allowedMod("reports"))) blockedOnMore.add("/reports");
-  if (!isOwner) blockedOnMore.add("/staff");
-  if (!customersOn) blockedOnMore.add("/customers");
-  if (!stockOn) blockedOnMore.add("/stock");
-  if (!(stockOn && can("stock"))) blockedOnMore.add("/purchases");
-  if (!khataOn) blockedOnMore.add("/khata");
-  if (!quotesOn) {
-    blockedOnMore.add("/quotes");
-    blockedOnMore.add("/challans");
-  }
-  if (!returnsOn) blockedOnMore.add("/returns");
-  if (!apptOn) blockedOnMore.add("/calendar");
-  if (!commissionOn) blockedOnMore.add("/commission");
-  if (!vatOn) blockedOnMore.add("/vat");
-  if (!remindersOn) blockedOnMore.add("/reminders");
-  if (!offersOn) blockedOnMore.add("/offers");
-  const pathAllowed =
-    !blockedOnMore.has("/" + pathname.split("/")[1]) &&
-    allowedPaths.some((p) => pathname === p || pathname.startsWith(p + "/"));
-  const firstPage = nav.find((n) => n.where !== "mobile")?.href ?? "/more";
+  const Logo = ({ size }: { size: number }) =>
+    state.restaurant.logo_url ? (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img src={state.restaurant.logo_url} alt="" style={{ width: size, height: size }} className="rounded-xl object-cover bg-white shrink-0 shadow-sm" />
+    ) : (
+      <span style={{ width: size, height: size }} className="rounded-xl bg-sidebar text-sidebar-accent font-display font-extrabold grid place-items-center shrink-0 text-sm shadow-sm">
+        {initials}
+      </span>
+    );
 
   return (
     <StaffContext.Provider value={ctx}>
-      <div className="min-h-screen flex flex-col md:flex-row">
-        {/* Tablet/desktop: side rail. Phones: tab bar fixed to the bottom of the screen. */}
-        <nav
-          aria-label="Main"
-          style={{ gridTemplateColumns: `repeat(${phoneTabs}, minmax(0, 1fr))` }}
-          className="no-print fixed z-30 grid gap-1 p-1.5 inset-x-3 bottom-[calc(10px+env(safe-area-inset-bottom))] rounded-[22px] bg-white text-ink shadow-[0_10px_30px_rgba(22,21,26,0.14)] md:static md:z-auto md:inset-x-auto md:bottom-auto md:rounded-none md:shadow-none md:bg-sidebar md:text-sidebar-fg md:w-56 md:min-h-screen md:flex md:flex-col md:gap-1 md:p-3 shrink-0"
-        >
-          <div className="hidden md:flex items-center gap-2 font-display font-bold text-lg text-sidebar-accent px-2 pt-1 pb-4 min-w-0">
-            {state.restaurant.logo_url && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={state.restaurant.logo_url} alt="" className="size-8 rounded-lg object-cover bg-white shrink-0" />
-            )}
-            <span className="truncate">{state.restaurant.name}</span>
-          </div>
-          {nav.map(({ href, label, short, icon: Icon, badge, where, also }) => {
-            const active =
-              pathname === href ||
-              (href !== "/pos" && pathname.startsWith(href)) ||
-              (also ?? []).some((p) => pathname.startsWith(p));
-            const visibility = where === "desktop" ? "hidden md:flex" : where === "mobile" ? "flex md:hidden" : "flex";
+      <div className="min-h-screen md:flex">
+        {/* ---------- Tablet: icon rail ---------- */}
+        <nav aria-label="Main" className="no-print hidden md:flex lg:hidden sticky top-0 h-screen w-[92px] shrink-0 flex-col items-center gap-1 bg-white border-r border-line py-3 overflow-y-auto no-scrollbar">
+          <Link href={firstPage} aria-label={state.restaurant.name} className="mb-2"><Logo size={44} /></Link>
+          {nav.map((n) => {
+            const on = isActive(n.href, pathname);
+            const Icon = n.icon;
             return (
-              <Link
-                key={href}
-                href={href}
-                aria-label={label}
-                className={`${visibility} relative flex-col md:flex-row items-center justify-center md:justify-start gap-0.5 md:gap-2.5 min-h-14 md:min-h-11 px-1 md:px-3 rounded-2xl md:rounded-xl text-[11px] md:text-sm transition-colors ${
-                  active
-                    ? "bg-brand-soft text-brand font-bold md:bg-brand md:text-white md:shadow-[0_6px_16px_rgba(0,0,0,0.18)]"
-                    : "text-muted md:text-sidebar-fg md:opacity-80 md:hover:opacity-100 md:hover:bg-sidebar-hover"
-                }`}
-              >
-                <Icon size={22} className="md:size-[18px]" aria-hidden />
-                <span className="md:hidden text-[10px] leading-none">{short}</span>
-                <span className="hidden md:inline">{label}</span>
-                {badge ? (
-                  <span className="absolute top-1 left-1/2 ml-2 md:static md:ml-auto bg-brand text-white md:bg-sidebar-accent md:text-ink rounded-full px-1.5 md:px-2 text-[10px] md:text-xs font-bold">
-                    {badge}
-                  </span>
-                ) : null}
+              <Link key={n.href} href={n.href} aria-label={n.label} aria-current={on ? "page" : undefined}
+                className="relative w-[80px] flex flex-col items-center gap-1 py-1.5 rounded-2xl text-[11px] font-semibold"
+                style={on ? { color: n.tone.fg } : undefined}>
+                <span className={`size-11 grid place-items-center rounded-2xl transition-colors ${on ? "" : "text-muted hover:bg-sand"}`} style={on ? { background: n.tone.soft } : undefined}>
+                  <Icon size={21} aria-hidden />
+                </span>
+                <span className={`truncate max-w-full ${on ? "" : "text-muted"}`}>{n.short}</span>
+                {n.badge ? <span className="absolute top-0.5 right-3 min-w-5 h-5 px-1 rounded-full bg-brand text-white text-[10px] font-bold grid place-items-center">{n.badge}</span> : null}
               </Link>
             );
           })}
-          <button
-            onClick={signOut}
-            className="hidden md:mt-auto md:flex items-center gap-2 px-3 min-h-11 rounded-xl text-sm whitespace-nowrap hover:bg-sidebar-hover"
-          >
-            <LogOut size={18} aria-hidden />
-            Sign out
+          <button onClick={signOut} aria-label="Sign out" className="mt-auto size-11 grid place-items-center rounded-2xl text-muted hover:bg-sand">
+            <LogOut size={20} aria-hidden />
           </button>
         </nav>
-        <div className="flex-1 min-w-0 pb-[calc(92px+env(safe-area-inset-bottom))] md:pb-0">
+
+        {/* ---------- Laptop: grouped sidebar ---------- */}
+        <nav aria-label="Main" className="no-print hidden lg:flex sticky top-0 h-screen w-64 shrink-0 flex-col bg-white border-r border-line">
+          <div className="p-4 pb-3">
+            <Link href={firstPage} className="flex items-center gap-3 p-2 rounded-2xl bg-sand">
+              <Logo size={40} />
+              <span className="min-w-0">
+                <span className="block font-display font-extrabold truncate leading-tight">{state.restaurant.name}</span>
+                <span className="block text-xs text-muted truncate">{state.title}</span>
+              </span>
+            </Link>
+          </div>
+          <div className="flex-1 overflow-y-auto no-scrollbar px-3 pb-3 flex flex-col gap-4">
+            {NAV_GROUPS.map((g) => {
+              const list = nav.filter((n) => n.group === g.key);
+              if (!list.length) return null;
+              return (
+                <div key={g.key} className="flex flex-col gap-0.5">
+                  <div className="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-muted">{g.key}</div>
+                  {list.map((n) => {
+                    const on = isActive(n.href, pathname);
+                    const Icon = n.icon;
+                    return (
+                      <Link key={n.href} href={n.href} aria-current={on ? "page" : undefined}
+                        className={`flex items-center gap-3 px-2 min-h-11 rounded-xl text-sm font-semibold transition-colors ${on ? "" : "text-ink-2 hover:bg-sand"}`}
+                        style={on ? { background: n.tone.soft, color: n.tone.fg } : undefined}>
+                        <span className="size-8 grid place-items-center rounded-lg shrink-0" style={{ background: on ? "#ffffff" : n.tone.soft, color: n.tone.fg }}>
+                          <Icon size={17} aria-hidden />
+                        </span>
+                        <span className="flex-1 truncate">{n.label}</span>
+                        {n.badge ? <span className="min-w-6 h-6 px-1.5 rounded-full bg-brand text-white text-xs font-bold grid place-items-center">{n.badge}</span> : null}
+                      </Link>
+                    );
+                  })}
+                </div>
+              );
+            })}
+          </div>
+          <div className="p-3 border-t border-line flex items-center gap-2">
+            <span className="size-9 rounded-full bg-brand-soft text-brand font-bold grid place-items-center uppercase shrink-0">{state.email.slice(0, 1)}</span>
+            <span className="flex-1 min-w-0 text-xs text-muted truncate">{state.email}</span>
+            <button onClick={signOut} aria-label="Sign out" className="size-9 grid place-items-center rounded-xl text-muted hover:bg-sand">
+              <LogOut size={18} aria-hidden />
+            </button>
+          </div>
+        </nav>
+
+        <div className="flex-1 min-w-0 pb-[calc(96px+env(safe-area-inset-bottom))] md:pb-0">
           <PlanBanner restaurant={state.restaurant} support={support} isOwner={isOwner} />
           {pathAllowed ? children : <NotAvailable to={firstPage} />}
         </div>
+
+        {/* ---------- Phone: floating tab bar ---------- */}
+        <nav aria-label="Main" style={{ gridTemplateColumns: `repeat(${tabs.length + 1}, minmax(0, 1fr))` }}
+          className="no-print md:hidden fixed z-30 inset-x-3 bottom-[calc(10px+env(safe-area-inset-bottom))] grid gap-1 p-1.5 rounded-[26px] bg-white shadow-[var(--shadow-float)]">
+          {[...tabs, { href: "/more", label: "More", short: "More", icon: MoreIcon, tone: toneByKey("sky"), badge: 0 } as const].map((n) => {
+            const on = n.href === "/more" ? onMore : isActive(n.href, pathname);
+            const Icon = n.icon;
+            return (
+              <Link key={n.href} href={n.href} aria-label={n.label} aria-current={on ? "page" : undefined}
+                className="relative flex flex-col items-center justify-center gap-1 min-h-[58px] rounded-[20px] text-[11px] font-semibold"
+                style={on ? { background: n.tone.soft, color: n.tone.fg } : undefined}>
+                <Icon size={22} aria-hidden className={on ? "" : "text-muted"} />
+                <span className={`leading-none ${on ? "font-bold" : "text-muted"}`}>{n.short}</span>
+                {n.badge ? <span className="absolute top-1 left-1/2 ml-2 min-w-5 h-5 px-1 rounded-full bg-brand text-white text-[10px] font-bold grid place-items-center">{n.badge}</span> : null}
+              </Link>
+            );
+          })}
+        </nav>
+
         {readyAlerts.length > 0 && (
           <div className="no-print fixed top-3 right-3 left-3 md:left-auto md:w-80 z-[60] flex flex-col gap-2" role="status">
             {readyAlerts.map((a) => (
