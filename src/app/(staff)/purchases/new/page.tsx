@@ -253,7 +253,7 @@ export default function NewPurchasePage() {
         </div>
       </div>
 
-      <div className="sticky bottom-[calc(92px+env(safe-area-inset-bottom))] md:bottom-0 bg-white rounded-t-[26px] shadow-[0_-8px_24px_rgba(22,21,26,0.06)] p-4 md:px-6 flex flex-col gap-2 max-w-3xl w-full">
+      <div className="sticky bottom-[calc(86px+env(safe-area-inset-bottom))] md:bottom-0 bg-white rounded-t-[26px] shadow-[0_-8px_24px_rgba(22,21,26,0.06)] p-4 md:px-6 flex flex-col gap-2 max-w-3xl w-full">
         <div className="flex justify-between text-sm text-muted">
           <span>Items {money(calc.sub)} + input {loc().taxName} {money(calc.tax)}</span>
         </div>

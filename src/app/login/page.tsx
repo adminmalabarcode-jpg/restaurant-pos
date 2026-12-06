@@ -8,7 +8,7 @@ import { ForgotPassword } from "@/components/auth/PasswordTools";
 
 /** Only go back to a page of this app after signing in (never to another site). */
 function safeNext(next: string | null) {
-  if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return "/pos";
+  if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return "/home";
   return next;
 }
 
@@ -42,7 +42,7 @@ function LoginForm() {
         const { data, error } = await supabase.auth.signUp({ email: email.trim(), password });
         if (error) throw error;
         if (data.session) {
-          router.replace("/pos");
+          router.replace("/home");
           router.refresh();
         } else {
           setInfo("Account created. Check your email to confirm it, then sign in.");

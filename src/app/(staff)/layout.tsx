@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ChefHat, LayoutGrid as MoreIcon, LogOut, X } from "lucide-react";
-import { NAV_GROUPS, isActive, navFor } from "@/lib/nav";
-import { toneByKey } from "@/lib/palette";
+import { ChefHat, X } from "lucide-react";
+import { navFor } from "@/lib/nav";
+import { TopBar, PhoneNav } from "@/components/shell/Shell";
+import { AlertsProvider } from "@/lib/useAlerts";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { StaffContext, type StaffContextValue } from "@/lib/staff-context";
 import type { Restaurant, Settings, StaffRole } from "@/lib/types";
@@ -14,7 +15,7 @@ import { BUSINESS_TYPES, modulesOf, termsOf } from "@/lib/business";
 import type { BusinessType } from "@/lib/types";
 import { ALL_PERMS, type Perm } from "@/lib/permissions";
 import { applyTheme } from "@/lib/theme";
-import { ThemeToggle, useSystemThemeFollow } from "@/components/ThemeToggle";
+import { useSystemThemeFollow } from "@/components/ThemeToggle";
 import { bookingOf } from "@/lib/salon";
 import { remindersOf } from "@/lib/reminders";
 import { setCountry } from "@/lib/locale";
@@ -178,6 +179,10 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
   useEffect(() => {
     if (state.kind !== "ready" || state.role === "owner") return;
     const has = (p: Perm) => state.perms.includes(p);
+    if (pathname === "/home" && !has("reports")) {
+      router.replace(has("billing") ? "/pos" : has("kitchen") ? "/kitchen" : has("settle") ? "/held" : "/more");
+      return;
+    }
     if (pathname.startsWith("/pos") && !has("billing")) {
       router.replace(has("kitchen") ? "/kitchen" : has("settle") ? "/held" : has("reports") ? "/reports" : "/more");
     }
@@ -245,117 +250,22 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
 
   const can = (p: Perm) => state.role === "owner" || state.perms.includes(p);
   const isOwner = state.role === "owner";
-  const { items: nav, phoneTabs, allowed, firstPage } = navFor({ restaurant: state.restaurant, settings: state.settings, can, isOwner, openBills });
+  const { items: nav, phoneTabs, primary, allowed, firstPage } = navFor({ restaurant: state.restaurant, settings: state.settings, can, isOwner, openBills });
   const pathAllowed = allowed(pathname);
-  const tabs = nav.filter((n) => phoneTabs.includes(n.href));
-  const onMore = pathname.startsWith("/more") || !tabs.some((t) => isActive(t.href, pathname));
-  const initials = state.restaurant.name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
-
-  const Logo = ({ size }: { size: number }) =>
-    state.restaurant.logo_url ? (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img src={state.restaurant.logo_url} alt="" style={{ width: size, height: size }} className="rounded-xl object-cover bg-white shrink-0 shadow-sm" />
-    ) : (
-      <span style={{ width: size, height: size }} className="rounded-xl bg-brand text-white font-display font-extrabold grid place-items-center shrink-0 text-sm shadow-sm">
-        {initials}
-      </span>
-    );
+  const tabs = phoneTabs.map((h) => nav.find((n) => n.href === h)!).filter(Boolean);
 
   return (
     <StaffContext.Provider value={ctx}>
-      <div className="min-h-screen md:flex">
-        {/* ---------- Tablet: icon rail ---------- */}
-        <nav aria-label="Main" className="no-print hidden md:flex lg:hidden sticky top-0 h-screen w-[92px] shrink-0 flex-col items-center gap-1 bg-sidebar text-sidebar-fg py-4 overflow-y-auto no-scrollbar">
-          <Link href={firstPage} aria-label={state.restaurant.name} className="mb-3"><Logo size={44} /></Link>
-          {nav.map((n) => {
-            const on = isActive(n.href, pathname);
-            const Icon = n.icon;
-            return (
-              <Link key={n.href} href={n.href} aria-label={n.label} aria-current={on ? "page" : undefined}
-                className={`relative w-[76px] min-h-[62px] flex flex-col items-center justify-center gap-1 rounded-2xl text-[11px] font-bold transition-colors ${on ? "bg-sidebar-hover" : "opacity-70 hover:opacity-100 hover:bg-sidebar-hover"}`}
-                style={on ? { color: "var(--color-sidebar-accent)" } : undefined}>
-                <Icon size={21} aria-hidden />
-                <span className="truncate max-w-full">{n.short}</span>
-                {n.badge ? <span className="absolute top-1 right-2 min-w-5 h-5 px-1 rounded-full bg-brand text-white text-[10px] font-bold grid place-items-center">{n.badge}</span> : null}
-              </Link>
-            );
-          })}
-          <div className="mt-auto flex flex-col items-center gap-1 pt-2">
-            <ThemeToggle compact className="opacity-80 hover:opacity-100 hover:bg-sidebar-hover" />
-            <button onClick={signOut} aria-label="Sign out" className="size-11 grid place-items-center rounded-2xl opacity-80 hover:opacity-100 hover:bg-sidebar-hover">
-              <LogOut size={20} aria-hidden />
-            </button>
-          </div>
-        </nav>
+      <AlertsProvider>
+      <div className="min-h-screen bg-sand">
+        <TopBar nav={nav} primary={primary} firstPage={firstPage} onSignOut={signOut} />
 
-        {/* ---------- Laptop: grouped sidebar ---------- */}
-        <nav aria-label="Main" className="no-print hidden lg:flex sticky top-0 h-screen w-64 shrink-0 flex-col bg-sidebar text-sidebar-fg">
-          <div className="p-4 pb-3">
-            <Link href={firstPage} className="flex items-center gap-3 p-2 rounded-2xl hover:bg-sidebar-hover">
-              <Logo size={40} />
-              <span className="min-w-0">
-                <span className="block font-display font-extrabold truncate leading-tight">{state.restaurant.name}</span>
-                <span className="block text-xs opacity-70 truncate">{state.title}</span>
-              </span>
-            </Link>
-          </div>
-          <div className="flex-1 overflow-y-auto no-scrollbar px-3 pb-3 flex flex-col gap-4">
-            {NAV_GROUPS.map((g) => {
-              const list = nav.filter((n) => n.group === g.key);
-              if (!list.length) return null;
-              return (
-                <div key={g.key} className="flex flex-col gap-0.5">
-                  <div className="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider opacity-55">{g.key}</div>
-                  {list.map((n) => {
-                    const on = isActive(n.href, pathname);
-                    const Icon = n.icon;
-                    return (
-                      <Link key={n.href} href={n.href} aria-current={on ? "page" : undefined}
-                        className={`flex items-center gap-3 px-3 min-h-11 rounded-xl text-sm font-semibold transition-colors ${on ? "bg-sidebar-hover" : "opacity-75 hover:opacity-100 hover:bg-sidebar-hover"}`}
-                        style={on ? { color: "var(--color-sidebar-accent)" } : undefined}>
-                        <Icon size={19} aria-hidden className="shrink-0" />
-                        <span className="flex-1 truncate">{n.label}</span>
-                        {n.badge ? <span className="min-w-6 h-6 px-1.5 rounded-full bg-brand text-white text-xs font-bold grid place-items-center">{n.badge}</span> : null}
-                      </Link>
-                    );
-                  })}
-                </div>
-              );
-            })}
-          </div>
-          <div className="p-3 border-t border-white/10 flex items-center gap-2">
-            <span className="size-9 rounded-full bg-sidebar-hover font-bold grid place-items-center uppercase shrink-0">{state.email.slice(0, 1)}</span>
-            <span className="flex-1 min-w-0 text-xs opacity-70 truncate">{state.email}</span>
-            <ThemeToggle compact className="!size-9 !rounded-xl opacity-80 hover:opacity-100 hover:bg-sidebar-hover" />
-            <button onClick={signOut} aria-label="Sign out" className="size-9 grid place-items-center rounded-xl opacity-80 hover:opacity-100 hover:bg-sidebar-hover">
-              <LogOut size={18} aria-hidden />
-            </button>
-          </div>
-        </nav>
-
-        <div className="flex-1 min-w-0 pb-[calc(72px+env(safe-area-inset-bottom))] md:pb-0">
+        <div className="min-w-0 pb-[var(--tabbar-space)] md:pt-3">
           <PlanBanner restaurant={state.restaurant} support={support} isOwner={isOwner} />
           {pathAllowed ? children : <NotAvailable to={firstPage} />}
         </div>
 
-        {/* ---------- Phone: tab bar docked at the bottom ---------- */}
-        <nav aria-label="Main" style={{ gridTemplateColumns: `repeat(${tabs.length + 1}, minmax(0, 1fr))` }}
-          className="no-print md:hidden fixed z-30 inset-x-0 bottom-0 grid px-2 pt-1.5 pb-[calc(6px+env(safe-area-inset-bottom))] bg-white border-t border-line">
-          {[...tabs, { href: "/more", label: "More", short: "More", icon: MoreIcon, tone: toneByKey("sky"), badge: 0 } as const].map((n) => {
-            const on = n.href === "/more" ? onMore : isActive(n.href, pathname);
-            const Icon = n.icon;
-            return (
-              <Link key={n.href} href={n.href} aria-label={n.label} aria-current={on ? "page" : undefined}
-                className={`relative flex flex-col items-center justify-center gap-1 min-h-[56px] text-[11px] ${on ? "text-brand font-extrabold" : "text-muted font-semibold"}`}>
-                <span className={`h-8 w-14 rounded-full grid place-items-center transition-colors ${on ? "bg-brand-soft" : ""}`}>
-                  <Icon size={22} aria-hidden />
-                </span>
-                <span className="leading-none">{n.short}</span>
-                {n.badge ? <span className="absolute top-0.5 left-1/2 ml-2.5 min-w-5 h-5 px-1 rounded-full bg-brand text-white text-[10px] font-bold grid place-items-center">{n.badge}</span> : null}
-              </Link>
-            );
-          })}
-        </nav>
+        <PhoneNav tabs={tabs} />
 
         {readyAlerts.length > 0 && (
           <div className="no-print fixed top-3 right-3 left-3 md:left-auto md:w-80 z-[60] flex flex-col gap-2" role="status">
@@ -378,6 +288,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
           </div>
         )}
       </div>
+      </AlertsProvider>
     </StaffContext.Provider>
   );
 }

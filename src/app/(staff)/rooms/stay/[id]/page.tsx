@@ -218,7 +218,7 @@ export default function StayPage() {
 
       {/* One clear next step, always in the same place (thumb reach on phones). */}
       {(stay.status === "booked" || stay.status === "in_house") && (
-        <div className="fixed left-0 right-0 bottom-[calc(72px+env(safe-area-inset-bottom))] z-20 bg-white/95 backdrop-blur border-t border-line p-3 md:static md:bg-transparent md:border-0 md:p-0 md:backdrop-blur-none">
+        <div className="fixed left-0 right-0 bottom-[calc(86px+env(safe-area-inset-bottom))] z-20 bg-white/95 backdrop-blur border-t border-line p-3 md:static md:bg-transparent md:border-0 md:p-0 md:backdrop-blur-none">
           <div className="max-w-3xl mx-auto">
             {stay.status === "booked" ? (
               <button onClick={() => setPanel("checkin")} className="w-full min-h-14 rounded-2xl bg-brand text-white font-extrabold text-[16px]">Check in</button>

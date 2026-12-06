@@ -1,6 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import {
-  BarChart3, BedDouble, BellRing, BookOpen, CalendarDays, CalendarRange, Globe, BedSingle, SearchCheck, ChefHat, ClipboardList, FileText, Gift, Landmark, LayoutGrid, Package,
+  BarChart3, BedDouble, House, BellRing, BookOpen, CalendarDays, CalendarRange, Globe, BedSingle, SearchCheck, ChefHat, ClipboardList, FileText, Gift, Landmark, LayoutGrid, Package,
   Percent, ReceiptText, RotateCcw, Settings as SettingsIcon, Truck, UserCog, Users, UtensilsCrossed, Wallet,
 } from "lucide-react";
 import type { Restaurant, Settings } from "@/lib/types";
@@ -62,7 +62,9 @@ export function navFor({ restaurant, settings, can, isOwner, openBills = 0 }: In
   const item = (on: boolean, href: string, label: string, short: string, help: string, icon: LucideIcon, group: NavGroup, badge?: number): NavItem[] =>
     on ? [{ href, label, short, help, icon, group, tone: g(group), badge }] : [];
 
+  const homeOn = reportsOn;
   const items: NavItem[] = [
+    ...item(homeOn, "/home", "Home", "Home", "Today at a glance: sales, money in, what needs you", House, "Sell"),
     ...item(roomsOn, "/rooms", "Front desk", "Rooms", "Arrivals, in house, leaving, rooms to clean", BedDouble, "Sell"),
     ...item(roomsOn, "/rooms/find", "Find a room", "Find", "Free rooms and prices for any dates", SearchCheck, "Sell"),
     ...item(roomsOn, "/rooms/calendar", "Bookings", "Bookings", "Room calendar, all sites in one place", CalendarRange, "Sell"),
@@ -91,19 +93,22 @@ export function navFor({ restaurant, settings, can, isOwner, openBills = 0 }: In
     ...item(true, "/settings", "Settings", "Settings", "Features, printing, tax, colours", SettingsIcon, "Setup"),
   ];
 
-  // Phones: Order and Bills, then the two or three most useful pages for this business, then More.
-  const core = roomsOn
-    ? ["/rooms", "/rooms/find", "/rooms/calendar", "/pos"].filter((h) => items.some((i) => i.href === h))
-    : items.filter((i) => i.href === "/pos" || i.href === "/held").map((i) => i.href);
-  const optional = [...(roomsOn ? ["/customers"] : []), "/calendar", "/tables", "/kitchen", "/khata", "/stock", "/customers"].filter((h) => items.some((i) => i.href === h));
-  const phoneTabs = [...new Set([...core, ...optional])].slice(0, 4);
+  // Phones: Home, then the pages used most in this kind of business, then More.
+  const has = (h: string) => items.some((i) => i.href === h);
+  const order = roomsOn
+    ? ["/home", "/rooms", "/rooms/find", "/rooms/calendar", "/pos"]
+    : ["/home", "/pos", "/tables", "/calendar", "/held", "/kitchen", "/khata", "/stock", "/customers"];
+  const phoneTabs = order.filter(has).slice(0, 4);
+  // Laptops: these show as pills in the top bar; everything is also in More.
+  const primary = [...order, "/held", "/kitchen", "/reports"].filter((h, i, all) => has(h) && all.indexOf(h) === i).slice(0, 7);
 
   const allowed = (pathname: string) => {
     const first = "/" + (pathname.split("/")[1] ?? "");
     return first === "/more" || items.some((i) => i.href === first || (first === "/rooms" && i.href.startsWith("/rooms")));
   };
 
-  return { items, phoneTabs, allowed, firstPage: items[0]?.href ?? "/more" };
+  const firstPage = items.find((i) => i.href !== "/home")?.href ?? "/more";
+  return { items, phoneTabs, primary, allowed, firstPage: homeOn ? "/home" : firstPage };
 }
 
 /** True when this nav entry is the page being shown. */

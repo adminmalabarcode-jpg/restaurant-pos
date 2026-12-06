@@ -151,7 +151,7 @@ export default function CalendarPage() {
   const height = (endMin - startMin) * PX_PER_MIN;
 
   return (
-    <div className="p-4 md:p-6 flex flex-col gap-4 h-[calc(100dvh-90px)] md:h-screen">
+    <div className="p-4 md:p-6 flex flex-col gap-4 h-[calc(100dvh-90px)] md:h-[calc(100vh-var(--topbar-h)-12px)]">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-bold">{day === today ? "Today" : niceDay(day, { weekday: "long", day: "numeric", month: "short" })}</h1>

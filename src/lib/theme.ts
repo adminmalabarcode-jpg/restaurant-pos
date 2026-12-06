@@ -35,6 +35,27 @@ function luminance(hex: string) {
   });
   return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 }
+/** A livelier version of the brand for fills that carry no small text (charts, the active menu pill). */
+export function brightOf(hex: string) {
+  const [r, g, b] = rgb(hex).map((v) => v / 255);
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  let h = 0;
+  const l = (max + min) / 2;
+  const d = max - min;
+  const s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+  if (d !== 0) {
+    if (max === r) h = ((g - b) / d) % 6;
+    else if (max === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+    h *= 60;
+    if (h < 0) h += 360;
+  }
+  const L = Math.min(Math.max(l + 0.12, 0.5), 0.6), S = Math.max(s, 0.8);
+  const c = (1 - Math.abs(2 * L - 1)) * S, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = L - c / 2;
+  const [r1, g1, b1] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+  return toHex([(r1 + m) * 255, (g1 + m) * 255, (b1 + m) * 255]);
+}
+
 export function contrast(a: string, b: string) {
   const [l1, l2] = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return (l1 + 0.05) / (l2 + 0.05);
@@ -82,8 +103,11 @@ export function themeVars(brandHex: string, sidebarHex: string, dark = false): R
   const card = "#17181d";
   const sidebar = HEX_RE.test(sidebarHex) ? sidebarHex : DEFAULT_SIDEBAR;
   const darkSidebar = luminance(sidebar) < 0.4;
+  const bright = brightOf(HEX_RE.test(brandHex) ? brandHex : DEFAULT_BRAND);
   return {
     "--color-brand": brand,
+    "--color-bright": bright,
+    "--color-on-bright": contrast(bright, "#161616") >= contrast(bright, "#ffffff") ? "#161616" : "#ffffff",
     "--color-brand-dark": mix(brand, "#000000", 0.2),
     "--color-brand-soft": dark ? mix(brand, card, 0.8) : mix(brand, "#ffffff", 0.93),
     "--color-brand-line": dark ? mix(brand, card, 0.5) : mix(brand, "#ffffff", 0.7),

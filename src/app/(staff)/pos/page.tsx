@@ -673,7 +673,7 @@ function PosScreen() {
   }
 
   return (
-    <div className="md:flex min-h-screen">
+    <div className="md:flex md:items-start min-h-[calc(100vh-var(--topbar-h))]">
       {/* ---------- Menu ---------- */}
       <main className="flex-1 min-w-0 px-3 pt-3 pb-40 md:px-6 md:pt-6 md:pb-8 flex flex-col gap-3 md:gap-4">
         {pinOffer && (
@@ -757,7 +757,7 @@ function PosScreen() {
           </div>
         </div>
 
-        <div role="tablist" aria-label="Categories" className="sticky top-0 z-10 -mx-3 px-3 py-2 bg-sand/95 backdrop-blur md:-mx-6 md:px-6 flex gap-2 overflow-x-auto no-scrollbar">
+        <div role="tablist" aria-label="Categories" className="sticky top-[var(--topbar-h)] z-10 -mx-3 px-3 py-2 bg-sand/95 backdrop-blur md:-mx-6 md:px-6 flex gap-2 overflow-x-auto no-scrollbar">
           {[{ id: "all", name: "All" }, ...categories].map((c) => {
             const on = cat === c.id;
             const n = catCount[c.id] ?? 0;
@@ -805,7 +805,7 @@ function PosScreen() {
       <aside
         id="bill"
         aria-label="Current bill"
-        className={`${sheetOpen ? "fixed inset-0 z-40 flex" : "hidden"} md:flex md:sticky md:top-0 md:h-screen md:w-[350px] lg:w-[390px] md:shrink-0 flex-col bg-white md:border-l md:border-line`}
+        className={`${sheetOpen ? "fixed inset-0 z-40 flex" : "hidden"} md:flex md:sticky md:top-[calc(var(--topbar-h)+12px)] md:h-[calc(100vh-var(--topbar-h)-24px)] md:w-[350px] lg:w-[390px] md:shrink-0 flex-col bg-white md:border-l md:border-line`}
       >
         <div className="shrink-0 flex items-center justify-between gap-3 px-4 pt-[calc(16px+env(safe-area-inset-top))] md:pt-5 pb-3 md:px-5 border-b border-line">
           <div className="flex items-center gap-3 min-w-0">
@@ -1085,7 +1085,7 @@ function PosScreen() {
       {itemCount > 0 && !sheetOpen && (
         <button
           onClick={() => setSheetOpen(true)}
-          className="md:hidden no-print fixed left-3 right-3 bottom-[calc(76px+env(safe-area-inset-bottom))] z-30 bg-brand text-white rounded-2xl pl-4 pr-2 min-h-[60px] flex items-center gap-3 shadow-[0_10px_30px_rgba(22,21,26,0.25)]"
+          className="md:hidden no-print fixed left-3 right-3 bottom-[calc(86px+env(safe-area-inset-bottom))] z-30 bg-brand text-white rounded-2xl pl-4 pr-2 min-h-[60px] flex items-center gap-3 shadow-[0_10px_30px_rgba(22,21,26,0.25)]"
         >
           <span className="min-w-8 h-8 px-1.5 rounded-full bg-white/20 grid place-items-center font-extrabold text-sm">{fmtQty(itemCount)}</span>
           <span className="flex-1 flex flex-col items-start leading-tight">
