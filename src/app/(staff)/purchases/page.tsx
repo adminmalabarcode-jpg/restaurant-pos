@@ -61,7 +61,7 @@ export default function PurchasesPage() {
   const owed = suppliers.reduce((s, x) => s + Math.max(0, x.balance), 0);
 
   return (
-    <div className="p-4 md:p-6 flex flex-col gap-4 max-w-4xl">
+    <div className="px-4 md:px-6 pt-4 md:pt-2 pb-8 flex flex-col gap-4 max-w-4xl w-full mx-auto">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-bold">Purchases</h1>
@@ -89,7 +89,7 @@ export default function PurchasesPage() {
         bills.length === 0 ? (
           <p className="text-muted text-center py-10">No purchases yet. Enter your first supplier bill to add stock.</p>
         ) : (
-          <ul className="bg-white border border-line rounded-2xl divide-y divide-line overflow-hidden">
+          <ul className="bg-white rounded-[24px] divide-y divide-sand overflow-hidden">
             {bills.map((b) => {
               const due = Math.round((b.total - b.paid) * 100) / 100;
               return (
@@ -121,7 +121,7 @@ export default function PurchasesPage() {
           {suppliers.length === 0 ? (
             <p className="text-muted text-center py-10">No suppliers yet.</p>
           ) : (
-            <ul className="bg-white border border-line rounded-2xl divide-y divide-line overflow-hidden">
+            <ul className="bg-white rounded-[24px] divide-y divide-sand overflow-hidden">
               {suppliers.map((s) => (
                 <li key={s.id} className="flex items-center gap-3 px-4 py-3">
                   <span className="size-10 rounded-full bg-brand-soft text-brand font-bold grid place-items-center shrink-0">{s.name.slice(0, 1).toUpperCase()}</span>

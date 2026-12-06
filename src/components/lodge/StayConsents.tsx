@@ -69,7 +69,7 @@ export function StayConsents({ stay, hotel, onPending }: { stay: Stay; hotel: st
   return (
     <section aria-label="Consent forms" className="bg-white rounded-2xl p-4 flex flex-col gap-3 shadow-[var(--shadow-card)]">
       <div className="flex items-baseline justify-between gap-2">
-        <h2 className="font-extrabold">Consent forms</h2>
+        <h2 className="text-lg font-bold">Consent forms</h2>
         <span className={`text-xs font-extrabold ${allDone ? "text-ok" : "text-warn-ink"}`}>{signed.length} of {forms.length} signed</span>
       </div>
       <ul className="flex flex-col gap-1">

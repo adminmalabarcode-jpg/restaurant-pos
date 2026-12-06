@@ -204,11 +204,11 @@ export default function CalendarPage() {
       )}
 
       {stylists.length === 0 ? (
-        <div className="bg-white border border-line rounded-2xl p-8 text-center text-muted">
+        <div className="bg-white rounded-[24px] p-8 text-center text-muted">
           Add your stylists in <Link href="/settings" className="text-brand font-bold underline">Settings</Link> to start booking.
         </div>
       ) : (
-        <div className="bg-white border border-line rounded-2xl flex-1 min-h-0 flex flex-col overflow-hidden">
+        <div className="bg-white rounded-[24px] flex-1 min-h-0 flex flex-col overflow-hidden">
           <div ref={scroller} className="flex-1 overflow-auto">
             <div style={{ minWidth: 48 + columns.length * 130 }}>
               <div className="sticky top-0 z-10 bg-white flex border-b border-line">
@@ -284,7 +284,7 @@ export default function CalendarPage() {
             </div>
             <div className="text-muted">with {stylists.find((s) => s.id === open.stylist_id)?.name ?? "no stylist set"}</div>
           </div>
-          <ul className="rounded-2xl bg-track divide-y divide-line">
+          <ul className="rounded-2xl bg-track divide-y divide-sand">
             {open.services.map((s, i) => (
               <li key={i} className="flex justify-between px-3 py-2 text-sm">
                 <span>{s.name}</span>

@@ -81,7 +81,7 @@ export default function RemindersPage() {
   const on = REMINDER_KINDS.filter((k) => r[k.kind]);
 
   return (
-    <div className="p-4 md:p-6 flex flex-col gap-4 max-w-3xl">
+    <div className="px-4 md:px-6 pt-4 md:pt-2 pb-8 flex flex-col gap-4 max-w-3xl w-full mx-auto">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-bold">Client alerts</h1>
@@ -90,7 +90,7 @@ export default function RemindersPage() {
           </p>
         </div>
         <div className="flex gap-2">
-          <button onClick={load} aria-label="Refresh" className="size-11 grid place-items-center rounded-2xl bg-white border border-line">
+          <button onClick={load} aria-label="Refresh" className="size-11 grid place-items-center rounded-full bg-white">
             <RefreshCw size={18} />
           </button>
           {can("settings") && (
@@ -117,12 +117,12 @@ export default function RemindersPage() {
       {queue === null ? (
         <p className="text-muted text-center py-6">Loading…</p>
       ) : queue.length === 0 ? (
-        <div className="bg-white border border-line rounded-2xl p-8 text-center text-muted flex flex-col items-center gap-2">
+        <div className="bg-white rounded-[24px] p-8 text-center text-muted flex flex-col items-center gap-2">
           <MessageCircle size={28} aria-hidden />
           {on.length === 0 ? "All alerts are off. Tap Set up to turn some on." : "All done for today. New ones appear as bookings come in."}
         </div>
       ) : (
-        <ul className="bg-white border border-line rounded-2xl divide-y divide-line overflow-hidden">
+        <ul className="bg-white rounded-[24px] divide-y divide-sand overflow-hidden">
           {queue.map((q) => {
             const Icon = ICON[q.kind];
             return (
@@ -182,7 +182,7 @@ function SetupSheet({ initial, onClose, onSaved }: { initial: ReminderSettings; 
 
   return (
     <Sheet title="Client alerts" onClose={onClose}>
-      <ul className="flex flex-col divide-y divide-line">
+      <ul className="flex flex-col divide-y divide-sand">
         {REMINDER_KINDS.map((k) => (
           <li key={k.kind} className="py-3 flex flex-col gap-2">
             <div className="flex items-center gap-3">

@@ -111,9 +111,9 @@ function NewReturn() {
   }
 
   return (
-    <div className="p-4 md:p-6 flex flex-col gap-4 max-w-3xl">
+    <div className="px-4 md:px-6 pt-4 md:pt-2 pb-8 flex flex-col gap-4 max-w-3xl w-full mx-auto">
       <div className="flex items-center gap-3">
-        <Link href="/returns" aria-label="Back" className="size-11 grid place-items-center rounded-2xl bg-white border border-line">
+        <Link href="/returns" aria-label="Back" className="size-11 grid place-items-center rounded-full bg-white">
           <ArrowLeft size={20} />
         </Link>
         <div>
@@ -122,7 +122,7 @@ function NewReturn() {
         </div>
       </div>
 
-      <label className="flex items-center gap-2 bg-white border border-line rounded-2xl px-4 min-h-12">
+      <label className="flex items-center gap-2 bg-white rounded-full px-4 min-h-12">
         <Search size={18} className="text-muted" aria-hidden />
         <span className="sr-only">Bill number</span>
         <input inputMode="numeric" value={billNo} onChange={(e) => setBillNo(e.target.value.replace(/\D/g, ""))} onKeyDown={(e) => e.key === "Enter" && find(billNo)} placeholder="Bill number" className="flex-1 min-w-0 bg-transparent outline-none" />
@@ -131,7 +131,7 @@ function NewReturn() {
 
       {bill && (
         <>
-          <ul className="bg-white border border-line rounded-2xl divide-y divide-line overflow-hidden">
+          <ul className="bg-white rounded-[24px] divide-y divide-sand overflow-hidden">
             {lines.map((l) => (
               <li key={l.id} className="flex items-center gap-3 px-4 py-3">
                 <span className="flex-1 min-w-0">
@@ -190,7 +190,7 @@ function NewReturn() {
             {refund === "exchange" && <p className="text-xs text-muted px-1">After saving, make a new bill for the items they take instead.</p>}
           </div>
 
-          <div className="bg-white border border-line rounded-2xl p-4 flex items-center justify-between gap-3">
+          <div className="bg-white rounded-[24px] p-4 flex items-center justify-between gap-3">
             <div>
               <div className="text-xs text-muted">Credit note incl. GST{bill.discount > 0 ? " (after bill discount)" : ""}</div>
               <div className="text-2xl font-extrabold">{money(amount)}</div>

@@ -686,7 +686,7 @@ function PosScreen() {
       {/* ---------- Menu ---------- */}
       <main className="flex-1 min-w-0 px-3 pt-3 pb-40 md:px-6 md:pt-6 md:pb-8 flex flex-col gap-3 md:gap-4">
         {pinOffer && (
-          <div role="status" className="bg-white border border-line rounded-2xl px-3 py-2.5 flex items-center gap-3 shadow-sm">
+          <div role="status" className="bg-white rounded-[24px] px-3 py-2.5 flex items-center gap-3 shadow-sm">
             <KeyRound size={18} className="text-brand shrink-0" aria-hidden />
             <span className="flex-1 min-w-0 text-sm">
               <strong>{pinOffer.name ?? pinOffer.phone}</strong> has no login yet. Send a PIN so they can see their points?

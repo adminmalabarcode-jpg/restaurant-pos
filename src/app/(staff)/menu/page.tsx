@@ -183,7 +183,7 @@ export default function MenuPage() {
   ];
 
   return (
-    <div className="p-4 md:p-6 flex flex-col gap-5 max-w-4xl">
+    <div className="px-4 md:px-6 pt-4 md:pt-2 pb-8 flex flex-col gap-5 max-w-4xl w-full mx-auto">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-2xl font-bold">{terms.catalog}</h1>
         {editable && (
@@ -221,14 +221,14 @@ export default function MenuPage() {
         return (
           <section key={g.id || "none"} className="flex flex-col gap-2">
             <div className="flex items-center justify-between">
-              <h2 className="font-semibold">{g.name} <span className="text-muted font-normal text-sm">({list.length})</span></h2>
+              <h2 className="text-lg font-bold">{g.name} <span className="text-muted font-normal text-sm">({list.length})</span></h2>
               {editable && g.cat && (
                 <button aria-label={`Delete category ${g.name}`} onClick={() => deleteCategory(g.cat!)} className="text-muted p-2">
                   <Trash2 size={16} />
                 </button>
               )}
             </div>
-            <ul className="bg-white border border-line rounded-2xl divide-y divide-line">
+            <ul className="bg-white rounded-[24px] divide-y divide-sand">
               {list.length === 0 && <li className="p-4 text-sm text-muted">{`No ${terms.items.toLowerCase()} yet.`}</li>}
               {list.map((i) => (
                 <li key={i.id} className="flex items-center gap-3 p-3">

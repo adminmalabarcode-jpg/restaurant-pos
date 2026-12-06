@@ -96,10 +96,10 @@ export function BookingSettingsCard({ editable }: { editable: boolean }) {
 
   return (
     <>
-      <section className="bg-white border border-line rounded-2xl p-4 flex flex-col gap-3">
+      <section className="bg-white rounded-[24px] p-4 flex flex-col gap-3">
         <h2 className="text-xs font-bold tracking-wider text-muted">STYLISTS</h2>
         <p className="text-sm text-muted -mt-2">Each stylist gets a column on the calendar. Tap the circle to add a photo; clients see it when they book. Stylists do not need a login.</p>
-        <ul className="flex flex-col divide-y divide-line">
+        <ul className="flex flex-col divide-y divide-sand">
           {stylists.map((s) => (
             <li key={s.id} className="flex flex-wrap items-center gap-3 py-2">
               <label className={`relative ${editable ? "cursor-pointer" : ""}`} title={editable ? "Change photo" : undefined}>
@@ -139,7 +139,7 @@ export function BookingSettingsCard({ editable }: { editable: boolean }) {
         )}
       </section>
 
-      <section className="bg-white border border-line rounded-2xl p-4 flex flex-col gap-3">
+      <section className="bg-white rounded-[24px] p-4 flex flex-col gap-3">
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-xs font-bold tracking-wider text-muted">ONLINE BOOKING</h2>
           <label className="flex items-center gap-2 text-sm font-semibold">

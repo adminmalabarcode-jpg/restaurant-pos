@@ -46,7 +46,7 @@ export default function RoomCalendarPage() {
   }
 
   return (
-    <div className="flex flex-col gap-3 pb-6">
+    <div className="px-4 md:px-6 pt-4 md:pt-2 pb-8 flex flex-col gap-4">
       <header className="flex items-center gap-2 flex-wrap">
         <h1 className="font-display text-2xl font-extrabold tracking-tight flex-1">Bookings</h1>
         <div className="flex items-center gap-1">

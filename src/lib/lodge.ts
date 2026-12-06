@@ -5,12 +5,12 @@ import { supabaseBrowser } from "./supabase/client";
 export type RoomState = "in_house" | "arriving" | "leaving" | "dirty" | "out_of_order" | "ready";
 
 export const ROOM_STATE: Record<RoomState, { label: string; card: string; dot: string }> = {
-  in_house: { label: "In house", card: "bg-brand text-white border-brand", dot: "var(--color-brand)" },
-  arriving: { label: "Arriving", card: "bg-[#2563eb]/10 text-ink border-[#2563eb]", dot: "#2563eb" },
-  leaving: { label: "Leaving", card: "bg-warn-soft text-warn-ink border-warn", dot: "var(--color-warn)" },
-  dirty: { label: "To clean", card: "bg-track text-ink-2 border-dashed border-muted/50", dot: "var(--color-muted)" },
-  out_of_order: { label: "Out of order", card: "bg-ink-2 text-sand border-ink-2", dot: "var(--color-ink-2)" },
-  ready: { label: "Ready", card: "bg-white text-ink border-line", dot: "var(--color-chair-edge)" },
+  in_house: { label: "In house", card: "bg-bright text-on-bright border-bright", dot: "var(--color-bright)" },
+  arriving: { label: "Arriving", card: "bg-[#eaf0fe] text-[#1e3a8a] border-[#c9d7fb]", dot: "#3b82f6" },
+  leaving: { label: "Leaving", card: "bg-warn-soft text-warn-ink border-[#f6d9a8]", dot: "var(--color-warn)" },
+  dirty: { label: "To clean", card: "bg-white text-warn-ink border-dashed border-warn", dot: "#a16207" },
+  out_of_order: { label: "Out of order", card: "bg-track text-muted border-line", dot: "#a3a39c" },
+  ready: { label: "Ready", card: "bg-[#e9f7ee] text-[#14532d] border-[#c6e6d0]", dot: "#22c55e" },
 };
 
 export const SOURCE: Record<StaySource, { label: string; short: string; color: string }> = {

@@ -45,7 +45,7 @@ export function ClientLoginCard({ customerId, name, phone }: { customerId: strin
 
   if (!restaurant.booking_slug) {
     return (
-      <section className="bg-white border border-line rounded-2xl p-4 flex flex-col gap-1">
+      <section className="bg-white rounded-[24px] p-4 flex flex-col gap-1">
         <h2 className="text-xs font-bold tracking-wider text-muted">CLIENT LOGIN</h2>
         <p className="text-sm text-muted">Set your booking link in Settings first. Clients sign in on that site.</p>
       </section>
@@ -68,7 +68,7 @@ export function ClientLoginCard({ customerId, name, phone }: { customerId: strin
   }
 
   return (
-    <section className="bg-white border border-line rounded-2xl p-4 flex items-center gap-3">
+    <section className="bg-white rounded-[24px] p-4 flex items-center gap-3">
       <span className="size-10 rounded-full bg-brand-soft text-brand grid place-items-center shrink-0">
         <KeyRound size={18} aria-hidden />
       </span>

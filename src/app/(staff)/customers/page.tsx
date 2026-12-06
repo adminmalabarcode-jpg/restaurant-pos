@@ -81,7 +81,7 @@ export default function CustomersPage() {
   }
 
   return (
-    <div className="p-4 md:p-6 flex flex-col gap-4 max-w-3xl">
+    <div className="px-4 md:px-6 pt-4 md:pt-2 pb-8 flex flex-col gap-4 max-w-3xl w-full mx-auto">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-2xl font-bold">Customers</h1>
         <button
@@ -98,7 +98,7 @@ export default function CustomersPage() {
         Customers are saved automatically when you type a phone number on a bill. Next time, their name and {loc().taxIdName} fill in by themselves.
       </p>
 
-      <label className="flex items-center gap-2 bg-white border border-line rounded-xl px-3 min-h-11">
+      <label className="flex items-center gap-2 bg-white rounded-full px-4 min-h-12">
         <Search size={18} className="text-muted" aria-hidden />
         <span className="sr-only">Search customers</span>
         <input
@@ -116,7 +116,7 @@ export default function CustomersPage() {
       ) : list.length === 0 ? (
         <p className="text-muted text-center py-10">{search ? "No customer matches." : "No customers yet."}</p>
       ) : (
-        <ul className="bg-white border border-line rounded-2xl divide-y divide-line">
+        <ul className="bg-white rounded-[24px] divide-y divide-sand">
           {list.map((c) => (
             <li key={c.id} className="flex items-center gap-3 p-3">
               <span className="size-11 rounded-full bg-brand-soft text-brand font-bold grid place-items-center shrink-0">

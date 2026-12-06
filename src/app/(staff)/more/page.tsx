@@ -1,7 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ChevronRight, LogOut } from "lucide-react";
+import { supabaseBrowser } from "@/lib/supabase/client";
+import { BusinessMark, PhoneTools } from "@/components/shell/Shell";
 import { ChangePasswordButton } from "@/components/auth/PasswordTools";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useStaff } from "@/lib/staff-context";
@@ -11,17 +14,22 @@ import { NAV_GROUPS, navFor } from "@/lib/nav";
 export default function MorePage() {
   const { restaurant, settings, can, isOwner, title, email } = useStaff();
   const { items } = navFor({ restaurant, settings, can, isOwner });
+  const router = useRouter();
+  async function signOut() {
+    await supabaseBrowser().auth.signOut();
+    router.replace("/login");
+    router.refresh();
+  }
 
   return (
-    <div className="p-4 md:p-6 lg:p-8 flex flex-col gap-5 max-w-4xl">
+    <div className="px-4 md:px-6 pt-4 md:pt-2 pb-8 flex flex-col gap-5 max-w-4xl w-full mx-auto">
       <header className="flex items-center gap-3">
-        <span className="size-12 rounded-2xl bg-brand text-white font-display font-extrabold grid place-items-center text-lg">
-          {restaurant.name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase()}
-        </span>
-        <div className="min-w-0">
-          <h1 className="font-display text-2xl font-bold truncate">{restaurant.name}</h1>
+        <BusinessMark size={48} />
+        <div className="min-w-0 flex-1">
+          <h1 className="font-display truncate">{restaurant.name}</h1>
           <p className="text-sm text-muted truncate">{title} · {email}</p>
         </div>
+        <div className="md:hidden"><PhoneTools nav={items} /></div>
       </header>
 
       {NAV_GROUPS.map((g) => {
@@ -31,11 +39,11 @@ export default function MorePage() {
           <section key={g.key} aria-labelledby={`grp-${g.key}`} className="flex flex-col gap-2">
             <h2 id={`grp-${g.key}`} className="px-1 text-xs font-bold uppercase tracking-wider text-muted">{g.key}</h2>
             <ul className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-              {list.map(({ href, label, help, icon: Icon, tone, badge }) => (
+              {list.map(({ href, label, help, icon: Icon, badge }) => (
                 <li key={href}>
-                  <Link href={href} className="h-full min-h-[104px] bg-white rounded-[20px] p-3.5 flex flex-col gap-2 shadow-[var(--shadow-card)] hover:-translate-y-0.5 transition-transform">
+                  <Link href={href} className="h-full min-h-[112px] bg-white rounded-[24px] p-4 flex flex-col gap-2 hover:shadow-[var(--shadow-float)] transition-shadow">
                     <span className="flex items-center justify-between">
-                      <span className="size-10 rounded-xl grid place-items-center" style={{ background: tone.soft, color: tone.fg }}>
+                      <span className="size-10 rounded-full grid place-items-center bg-sand text-ink-2">
                         <Icon size={20} aria-hidden />
                       </span>
                       {badge ? <span className="min-w-6 h-6 px-1.5 rounded-full bg-brand text-white text-xs font-bold grid place-items-center">{badge}</span> : <ChevronRight size={16} className="text-muted" aria-hidden />}
@@ -55,7 +63,10 @@ export default function MorePage() {
         <ThemeToggle />
       </section>
 
-      <ChangePasswordButton className="min-h-12 rounded-2xl bg-white shadow-[var(--shadow-card)] font-semibold flex items-center justify-center gap-2" />
+      <div className="grid sm:grid-cols-2 gap-2">
+        <ChangePasswordButton className="min-h-12 rounded-full bg-white font-bold flex items-center justify-center gap-2" />
+        <button onClick={signOut} className="min-h-12 rounded-full bg-white font-bold flex items-center justify-center gap-2 text-nonveg"><LogOut size={18} aria-hidden /> Sign out</button>
+      </div>
     </div>
   );
 }

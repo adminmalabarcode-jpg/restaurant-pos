@@ -105,7 +105,7 @@ export default function StayPage() {
   const ota = isOta(stay);
 
   return (
-    <div className="max-w-3xl mx-auto flex flex-col gap-4 pb-32 md:pb-6">
+    <div className="px-4 md:px-6 pt-4 md:pt-2 max-w-3xl w-full mx-auto flex flex-col gap-4 pb-32 md:pb-8">
       <header className="flex items-start gap-2">
         <button aria-label="Back" onClick={() => router.back()} className="size-11 grid place-items-center rounded-xl hover:bg-track"><ArrowLeft size={22} /></button>
         <div className="flex-1 min-w-0">
@@ -160,7 +160,7 @@ export default function StayPage() {
       {order && (
         <section aria-label="Guest bill" className="bg-white rounded-2xl shadow-[var(--shadow-card)]">
           <div className="flex items-center justify-between px-4 pt-4">
-            <h2 className="font-extrabold">Bill #{order.bill_no}</h2>
+            <h2 className="text-lg font-bold">Bill #{order.bill_no}</h2>
             <a href={`/print/bill/${order.id}`} target="_blank" rel="noreferrer" className="min-h-10 px-3 rounded-xl text-sm font-bold text-brand flex items-center gap-1.5"><Printer size={16} aria-hidden /> Print</a>
           </div>
           <ul className="px-4">
@@ -201,7 +201,7 @@ export default function StayPage() {
 
       {stay.foreign_guest && (stay.status === "in_house" || stay.status === "checked_out") && !uae && (
         <section id="form-c" aria-label="Form C" className="bg-white rounded-2xl p-4 flex flex-col gap-3 shadow-[var(--shadow-card)]">
-          <h2 className="font-extrabold">Form C (foreign guest)</h2>
+          <h2 className="text-lg font-bold">Form C (foreign guest)</h2>
           <p className="text-sm text-muted">Submit on the FRRO site within 24 hours of check-in{stay.status === "checked_out" ? ", and again for check-out" : ""}.</p>
           <div className="flex flex-wrap gap-2">
             <button onClick={() => { navigator.clipboard?.writeText(formCText(stay, room?.number ?? "", restaurant.name)); toast("Details copied", "ok"); }} className="min-h-11 px-4 rounded-xl border border-line font-bold text-sm flex items-center gap-2"><Copy size={16} aria-hidden /> Copy details</button>

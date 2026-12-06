@@ -154,12 +154,12 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="p-4 md:p-6 flex flex-col gap-6 max-w-2xl">
+    <div className="px-4 md:px-6 pt-4 md:pt-2 pb-8 flex flex-col gap-6 max-w-2xl w-full mx-auto">
       <h1 className="font-display text-2xl font-bold">Settings</h1>
       {!editable && <p className="text-sm text-muted -mt-4">You can see these settings, but you do not have permission to change them.</p>}
       {error && <p role="alert" className="text-sm text-nonveg">{error}</p>}
 
-      <section className="bg-white border border-line rounded-2xl p-4 flex flex-col gap-1">
+      <section className="bg-white rounded-[24px] p-4 flex flex-col gap-1">
         <h2 className="text-xs font-bold tracking-wider text-muted mb-1">BUSINESS AND FEATURES</h2>
         <div className="pb-3 border-b border-line text-sm flex flex-col gap-1">
           <div className="flex justify-between gap-3"><span className="text-muted">Type</span><span className="font-semibold">{BUSINESS_TYPES.find((b) => b.value === restaurant.business_type)?.label}</span></div>
@@ -184,7 +184,7 @@ export default function SettingsPage() {
         ))}
       </section>
 
-      <section className="bg-white border border-line rounded-2xl p-4 flex flex-col gap-1">
+      <section className="bg-white rounded-[24px] p-4 flex flex-col gap-1">
         <h2 className="text-xs font-bold tracking-wider text-muted mb-1">{terms.catalog.toUpperCase()} AND PRINTING</h2>
         {TOGGLES.filter((t) => (!t.needs || mods[t.needs]) && (!t.restaurantOnly || restaurant.business_type === "restaurant")).map((t) => {
           const on = Boolean(settings[t.key]);
@@ -209,7 +209,7 @@ export default function SettingsPage() {
         })}
       </section>
 
-      <form onSubmit={saveDetails} className="bg-white border border-line rounded-2xl p-4 flex flex-col gap-3">
+      <form onSubmit={saveDetails} className="bg-white rounded-[24px] p-4 flex flex-col gap-3">
         <h2 className="text-xs font-bold tracking-wider text-muted">{terms.business.toUpperCase()} AND BILL</h2>
         <Field label={`${terms.business} name`} value={info.name} onChange={(v) => setInfo({ ...info, name: v })} disabled={!editable} />
         <Field label="Address (printed on bill)" value={info.address} onChange={(v) => setInfo({ ...info, address: v })} disabled={!editable} />
@@ -388,7 +388,7 @@ function TablesEditor({ editable, onError }: { editable: boolean; onError: (m: s
   }
 
   return (
-    <section className="bg-white border border-line rounded-2xl p-4 flex flex-col gap-3">
+    <section className="bg-white rounded-[24px] p-4 flex flex-col gap-3">
       <h2 className="text-xs font-bold tracking-wider text-muted">TABLES</h2>
       {[...areas, { id: "", name: "No area", sort: 999 }].map((a) => {
         const list = tables.filter((t) => (t.area_id ?? "") === a.id);
@@ -452,7 +452,7 @@ function SignOutButton() {
   const router = useRouter();
   const { email } = useStaff();
   return (
-    <section className="bg-white border border-line rounded-2xl p-4 flex items-center justify-between gap-3">
+    <section className="bg-white rounded-[24px] p-4 flex items-center justify-between gap-3">
       <div className="text-sm min-w-0">
         <div className="font-semibold">Signed in</div>
         <div className="text-muted truncate">{email}</div>
@@ -530,7 +530,7 @@ function BrandEditor({ editable }: { editable: boolean }) {
   }
 
   return (
-    <section className="bg-white border border-line rounded-2xl p-4 flex flex-col gap-3">
+    <section className="bg-white rounded-[24px] p-4 flex flex-col gap-3">
       <h2 className="text-xs font-bold tracking-wider text-muted">COLOURS AND LOGO</h2>
       <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
         {BRAND_PRESETS.map((p) => {

@@ -114,7 +114,7 @@ export default function VatPage() {
   ].filter(Boolean) as string[];
 
   return (
-    <div className="p-4 md:p-6 flex flex-col gap-4 max-w-3xl">
+    <div className="px-4 md:px-6 pt-4 md:pt-2 pb-8 flex flex-col gap-4 max-w-3xl w-full mx-auto">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-bold">VAT return</h1>
@@ -126,7 +126,7 @@ export default function VatPage() {
           <button onClick={csv} className="flex items-center gap-2 min-h-11 px-4 rounded-2xl bg-white border border-line font-bold">
             <Download size={16} aria-hidden /> For accountant
           </button>
-          <button onClick={() => window.print()} aria-label="Print" className="size-11 grid place-items-center rounded-2xl bg-white border border-line">
+          <button onClick={() => window.print()} aria-label="Print" className="size-11 grid place-items-center rounded-full bg-white">
             <Printer size={18} />
           </button>
         </div>
@@ -168,7 +168,7 @@ export default function VatPage() {
         <p className="text-center text-muted py-6">Working out…</p>
       ) : (
         <>
-          <section className="bg-white border border-line rounded-2xl overflow-hidden">
+          <section className="bg-white rounded-[24px] overflow-hidden">
             <h2 className="text-xs font-bold tracking-wider text-muted px-4 pt-4 pb-2">VAT ON SALES AND ALL OTHER OUTPUTS</h2>
             <table className="w-full text-sm">
               <thead>
@@ -179,7 +179,7 @@ export default function VatPage() {
                   <th className="font-semibold px-4 py-2 text-right">VAT</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-line">
+              <tbody className="divide-y divide-sand">
                 <BoxRow box={`1${emirate ? String.fromCharCode(97 + EMIRATES.indexOf(emirate)) : ""}`} label={`Standard rated supplies in ${emirate?.label ?? "your emirate"}`} amount={box1.amount} vat={box1.vat} strong />
                 <BoxRow box="2" label="Tax refunds to tourists" note="Not used by this app" />
                 <BoxRow box="3" label="Supplies subject to reverse charge" note="Enter from your records if any" />
@@ -196,10 +196,10 @@ export default function VatPage() {
             )}
           </section>
 
-          <section className="bg-white border border-line rounded-2xl overflow-hidden">
+          <section className="bg-white rounded-[24px] overflow-hidden">
             <h2 className="text-xs font-bold tracking-wider text-muted px-4 pt-4 pb-2">VAT ON EXPENSES AND ALL OTHER INPUTS</h2>
             <table className="w-full text-sm">
-              <tbody className="divide-y divide-line">
+              <tbody className="divide-y divide-sand">
                 <BoxRow box="9" label="Standard rated expenses (your purchases with VAT)" amount={box11.amount} vat={box11.vat} />
                 <BoxRow box="10" label="Supplies subject to reverse charge" note="Enter from your records if any" />
                 <BoxRow box="11" label="Totals" amount={box11.amount} vat={box11.vat} strong />
@@ -210,7 +210,7 @@ export default function VatPage() {
             </p>
           </section>
 
-          <section className="rounded-3xl bg-sidebar text-white p-5 flex flex-col gap-2">
+          <section className="rounded-[24px] bg-sidebar text-white p-5 flex flex-col gap-2">
             <div className="flex justify-between text-sm opacity-80"><span>Box 12 · Total VAT due</span><span>{money(box8.vat)}</span></div>
             <div className="flex justify-between text-sm opacity-80"><span>Box 13 · Recoverable VAT</span><span>{money(box11.vat)}</span></div>
             <div className="flex justify-between items-end pt-2 border-t border-white/20">
@@ -219,7 +219,7 @@ export default function VatPage() {
             </div>
           </section>
 
-          <section className="bg-white border border-line rounded-2xl p-4 text-sm flex flex-col gap-1">
+          <section className="bg-white rounded-[24px] p-4 text-sm flex flex-col gap-1">
             <div className="flex justify-between"><span className="text-muted">Bills in this period</span><span className="font-semibold">{d.bills}</span></div>
             {d.service_charge > 0 && <div className="flex justify-between"><span className="text-muted">Service charge (included in box 1)</span><span className="font-semibold">{money(d.service_charge)}</span></div>}
             {d.municipality_fee > 0 && <div className="flex justify-between"><span className="text-muted">Municipality fee collected (pay to the municipality separately)</span><span className="font-semibold">{money(d.municipality_fee)}</span></div>}
@@ -227,7 +227,7 @@ export default function VatPage() {
           </section>
 
           {!restaurant.vat_registered && (
-            <section className="bg-white border border-line rounded-2xl p-4 flex flex-col gap-2">
+            <section className="bg-white rounded-[24px] p-4 flex flex-col gap-2">
               <h2 className="text-xs font-bold tracking-wider text-muted">VAT REGISTRATION WATCH</h2>
               <div className="flex justify-between text-sm"><span>Taxable sales, last 12 months</span><strong>{money(d.rolling_12m)}</strong></div>
               <div className="h-2.5 rounded-full bg-track overflow-hidden">

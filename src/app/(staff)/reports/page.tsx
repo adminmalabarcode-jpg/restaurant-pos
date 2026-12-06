@@ -81,11 +81,11 @@ export default function ReportsPage() {
   const maxHour = report ? Math.max(1, ...report.hours.map((h) => Number(h.total))) : 1;
 
   return (
-    <div className="p-4 md:p-6 flex flex-col gap-4 max-w-5xl">
+    <div className="px-4 md:px-6 pt-4 md:pt-2 pb-8 flex flex-col gap-4 max-w-5xl w-full mx-auto">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-2xl font-bold">Day-end report</h1>
+        <h1 className="font-display">Day-end report</h1>
         <div className="flex items-center gap-2">
-          <button aria-label="Previous day" onClick={() => setDay(shiftDate(day, -1))} className="size-11 grid place-items-center rounded-xl border border-line bg-white">
+          <button aria-label="Previous day" onClick={() => setDay(shiftDate(day, -1))} className="size-11 grid place-items-center rounded-full bg-white">
             <ChevronLeft size={18} />
           </button>
           <input
@@ -94,13 +94,13 @@ export default function ReportsPage() {
             value={day}
             max={today}
             onChange={(e) => e.target.value && setDay(e.target.value)}
-            className="min-h-11 rounded-xl border border-line bg-white px-3"
+            className="min-h-11 rounded-full bg-white px-4 font-semibold"
           />
           <button
             aria-label="Next day"
             disabled={day >= today}
             onClick={() => setDay(shiftDate(day, 1))}
-            className="size-11 grid place-items-center rounded-xl border border-line bg-white disabled:opacity-40"
+            className="size-11 grid place-items-center rounded-full bg-white disabled:opacity-40"
           >
             <ChevronRight size={18} />
           </button>
@@ -114,9 +114,9 @@ export default function ReportsPage() {
       {report && t && !loading && (
         <>
           {report.open_now.bills > 0 && (
-            <div className="bg-brand-soft border border-brand-line rounded-2xl p-3 text-sm">
+            <div className="bg-white rounded-[20px] p-4 text-sm flex items-center gap-3"><span className="size-2.5 rounded-full bg-bright shrink-0" /><span>
               <strong>{report.open_now.bills} bill{report.open_now.bills === 1 ? " is" : "s are"} still open</strong> ({money(report.open_now.total)}).
-              Settle or cancel them before closing the day.
+              Settle or cancel them before closing the day.</span>
             </div>
           )}
 
@@ -156,19 +156,23 @@ export default function ReportsPage() {
             {report.hours.length === 0 ? (
               <Empty />
             ) : (
-              <div className="flex items-end gap-1.5 h-40 overflow-x-auto pt-2">
+              <>
+              <div className="flex items-end gap-2 h-48 overflow-x-auto pt-2 border-b border-line">
                 {report.hours.map((h) => (
-                  <div key={h.hour} className="flex flex-col items-center gap-1 min-w-9 h-full justify-end">
-                    <span className="text-[10px] text-muted">{h.bills}</span>
+                  <div key={h.hour} className="flex flex-col items-center gap-1.5 min-w-10 flex-1 h-full justify-end">
+                    <span className="text-[11px] font-semibold text-muted">{h.bills}</span>
                     <div
-                      className="w-7 rounded-t-md bg-brand"
-                      style={{ height: `${Math.max(4, (Number(h.total) / maxHour) * 100)}%` }}
+                      className="w-full max-w-10 rounded-t-[8px] rounded-b-[3px]"
+                      style={{ height: `${Math.max(4, (Number(h.total) / maxHour) * 100)}%`, background: Number(h.total) === maxHour ? "var(--color-bright)" : "var(--color-ink-2)" }}
                       title={`${hourLabel(h.hour)}: ${money(h.total)}`}
                     />
-                    <span className="text-[11px] text-muted">{hourLabel(h.hour)}</span>
                   </div>
                 ))}
               </div>
+              <div className="flex gap-2 overflow-x-auto">
+                {report.hours.map((h) => <span key={h.hour} className="min-w-10 flex-1 text-center text-[11px] font-semibold text-muted">{hourLabel(h.hour)}</span>)}
+              </div>
+              </>
             )}
           </Card>
 
@@ -186,10 +190,10 @@ export default function ReportsPage() {
                 </thead>
                 <tbody>
                   {report.top_items.map((i) => (
-                    <tr key={i.name} className="border-t border-line">
-                      <td className="py-1.5">{i.name}</td>
-                      <td className="py-1.5 text-right font-semibold">{i.qty}</td>
-                      <td className="py-1.5 text-right">{money(i.amount)}</td>
+                    <tr key={i.name} className="border-t border-sand">
+                      <td className="py-2.5 font-semibold">{i.name}</td>
+                      <td className="py-2.5 text-right font-bold">{i.qty}</td>
+                      <td className="py-2.5 text-right">{money(i.amount)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -219,10 +223,10 @@ export default function ReportsPage() {
           </Card>
 
           <div className="flex flex-wrap gap-2">
-            <button onClick={() => enqueue(`/print/day/${day}?auto=1`)} className="flex items-center gap-2 min-h-11 px-4 rounded-xl bg-ink text-white font-semibold">
+            <button onClick={() => enqueue(`/print/day/${day}?auto=1`)} className="flex items-center gap-2 min-h-12 px-5 rounded-full bg-ink text-white font-bold">
               <Printer size={18} /> Print day report
             </button>
-            <button onClick={downloadCsv} className="flex items-center gap-2 min-h-11 px-4 rounded-xl border border-ink font-semibold">
+            <button onClick={downloadCsv} className="flex items-center gap-2 min-h-12 px-5 rounded-full bg-white font-bold">
               <Download size={18} /> Download bills (CSV)
             </button>
           </div>
@@ -235,17 +239,17 @@ export default function ReportsPage() {
 
 function Stat({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
-    <div className={`rounded-2xl p-3 ${strong ? "bg-ink text-white" : "bg-white border border-line"}`}>
-      <div className={`text-xs ${strong ? "text-orange-200" : "text-muted"}`}>{label}</div>
-      <div className="font-display text-xl font-bold mt-0.5">{value}</div>
+    <div className={`rounded-[24px] p-4 md:p-5 flex flex-col gap-2 min-w-0 ${strong ? "bg-sidebar text-sidebar-fg" : "bg-white"}`}>
+      <div className={`text-[13px] font-semibold ${strong ? "opacity-75" : "text-muted"}`}>{label}</div>
+      <div className="text-[22px] md:text-[28px] leading-tight font-bold tracking-[-0.02em] truncate">{value}</div>
     </div>
   );
 }
 
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="bg-white border border-line rounded-2xl p-4 flex flex-col gap-2">
-      <h2 className="font-semibold">{title}</h2>
+    <section className="bg-white rounded-[24px] p-5 flex flex-col gap-3">
+      <h2 className="text-lg font-bold">{title}</h2>
       {children}
     </section>
   );
@@ -255,11 +259,11 @@ function Bar({ label, value, pct }: { label: string; value: string; pct: number 
   return (
     <div className="flex flex-col gap-1">
       <div className="flex justify-between text-sm">
-        <span>{label}</span>
+        <span className="font-semibold text-ink-2">{label}</span>
         <strong>{value}</strong>
       </div>
-      <div className="h-2 rounded-full bg-sand overflow-hidden">
-        <div className="h-full bg-brand rounded-full" style={{ width: `${Math.min(100, Math.max(0, pct))}%` }} />
+      <div className="h-2.5 rounded-full bg-sand overflow-hidden">
+        <div className="h-full bg-bright rounded-full" style={{ width: `${Math.min(100, Math.max(0, pct))}%` }} />
       </div>
     </div>
   );

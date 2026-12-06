@@ -79,7 +79,7 @@ export default function ChannelsPage() {
   const step = !ch?.zs_property_id ? 1 : !mapped ? 2 : 3;
 
   return (
-    <div className="max-w-2xl mx-auto flex flex-col gap-4 pb-10">
+    <div className="px-4 md:px-6 pt-4 md:pt-2 pb-8 max-w-2xl w-full mx-auto flex flex-col gap-4">
       <header>
         <h1 className="font-display text-2xl font-extrabold tracking-tight">Online bookings</h1>
         <p className="text-sm text-muted">Booking.com, Agoda and other sites get your free rooms and prices from here, and their bookings come straight to the front desk. A room sold on one site closes on all of them.</p>

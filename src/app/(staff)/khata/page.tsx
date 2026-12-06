@@ -50,13 +50,13 @@ export default function KhataPage() {
   }, [rows, filter, search]);
 
   return (
-    <div className="p-4 md:p-6 flex flex-col gap-4 max-w-4xl">
+    <div className="px-4 md:px-6 pt-4 md:pt-2 pb-8 flex flex-col gap-4 max-w-4xl w-full mx-auto">
       <div>
         <h1 className="font-display text-2xl font-bold">Khata</h1>
         <p className="text-sm text-muted">Money customers owe you</p>
       </div>
 
-      <div className="rounded-3xl bg-sidebar text-sidebar-fg p-5 relative overflow-hidden">
+      <div className="rounded-[24px] bg-sidebar text-sidebar-fg p-5 relative overflow-hidden">
         <div className="absolute -right-12 -top-16 size-48 rounded-full bg-brand opacity-50" aria-hidden />
         <div className="relative">
           <div className="text-xs font-semibold opacity-70">To collect</div>
@@ -69,7 +69,7 @@ export default function KhataPage() {
         </div>
       </div>
 
-      <label className="flex items-center gap-2 bg-white border border-line rounded-2xl px-4 min-h-12">
+      <label className="flex items-center gap-2 bg-white rounded-full px-4 min-h-12">
         <Search size={18} className="text-muted" aria-hidden />
         <span className="sr-only">Search</span>
         <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name or phone" className="flex-1 min-w-0 bg-transparent outline-none text-sm" />
@@ -92,12 +92,12 @@ export default function KhataPage() {
       {loading ? (
         <p className="text-muted">Loading…</p>
       ) : shown.length === 0 ? (
-        <div className="bg-white border border-line rounded-2xl p-8 text-center text-muted flex flex-col items-center gap-2">
+        <div className="bg-white rounded-[24px] p-8 text-center text-muted flex flex-col items-center gap-2">
           <BookOpen size={28} aria-hidden />
           {rows.length === 0 ? "Nobody owes you money. Give credit from the Settle screen (Credit)." : "Nothing here."}
         </div>
       ) : (
-        <ul className="bg-white border border-line rounded-2xl divide-y divide-line overflow-hidden">
+        <ul className="bg-white rounded-[24px] divide-y divide-sand overflow-hidden">
           {shown.map((r) => {
             const pct = r.credit_limit ? Math.min(100, (r.balance / r.credit_limit) * 100) : null;
             return (

@@ -140,15 +140,15 @@ export default function ShiftPage() {
   }
 
   return (
-    <div className="p-4 md:p-6 flex flex-col gap-4 max-w-2xl">
+    <div className="px-4 md:px-6 pt-4 md:pt-2 pb-8 flex flex-col gap-4 max-w-2xl w-full mx-auto">
       <h1 className="font-display text-2xl font-bold">Cash shift</h1>
       {error && <p role="alert" className="text-sm text-nonveg">{error}</p>}
 
       {!summary && (
         <>
-          <form onSubmit={openShift} className="bg-white border border-line rounded-2xl p-4 flex flex-col gap-3">
+          <form onSubmit={openShift} className="bg-white rounded-[24px] p-4 flex flex-col gap-3">
             <div>
-              <h2 className="font-semibold text-lg">Open a shift</h2>
+              <h2 className="text-lg font-bold">Open a shift</h2>
               <p className="text-sm text-muted">Count the cash in the drawer before you start billing.</p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -173,9 +173,9 @@ export default function ShiftPage() {
           </form>
 
           {lastClosed && (
-            <section className="bg-white border border-line rounded-2xl p-4 flex flex-col gap-2">
+            <section className="bg-white rounded-[24px] p-4 flex flex-col gap-2">
               <div className="flex items-center justify-between">
-                <h2 className="font-semibold">Last shift</h2>
+                <h2 className="text-lg font-bold">Last shift</h2>
                 <button onClick={() => enqueue(`/print/shift/${lastClosed.shift_id}?auto=1`)} className="flex items-center gap-1.5 text-sm font-semibold min-h-10 px-3 rounded-lg border border-line">
                   <Printer size={16} /> Print
                 </button>
@@ -200,7 +200,7 @@ export default function ShiftPage() {
             <div className="font-display text-4xl font-bold">{money(summary.expected_cash)}</div>
           </section>
 
-          <section className="bg-white border border-line rounded-2xl p-4 flex flex-col gap-1.5">
+          <section className="bg-white rounded-[24px] p-4 flex flex-col gap-1.5">
             <Row label="Opening cash" value={money(summary.opening_cash)} />
             <Row label="+ Cash sales" value={money(summary.cash_sales)} />
             {Number(summary.khata_cash) > 0 && <Row label="+ Khata collected (cash)" value={money(Number(summary.khata_cash))} />}
@@ -221,8 +221,8 @@ export default function ShiftPage() {
           </section>
 
           {summary.movements.length > 0 && (
-            <section className="bg-white border border-line rounded-2xl p-4 flex flex-col gap-1.5">
-              <h2 className="font-semibold">Cash in / out</h2>
+            <section className="bg-white rounded-[24px] p-4 flex flex-col gap-1.5">
+              <h2 className="text-lg font-bold">Cash in / out</h2>
               {summary.movements.map((m, i) => (
                 <Row key={i} label={`${timeOf(m.at)} · ${m.reason}`} value={`${m.kind === "out" ? "−" : "+"}${money(m.amount)}`} />
               ))}
@@ -244,8 +244,8 @@ export default function ShiftPage() {
           )}
 
           {move && (
-            <form onSubmit={saveMove} className="bg-white border border-line rounded-2xl p-4 flex flex-col gap-3">
-              <h2 className="font-semibold">{move.kind === "out" ? "Cash paid out of the drawer" : "Cash added to the drawer"}</h2>
+            <form onSubmit={saveMove} className="bg-white rounded-[24px] p-4 flex flex-col gap-3">
+              <h2 className="text-lg font-bold">{move.kind === "out" ? "Cash paid out of the drawer" : "Cash added to the drawer"}</h2>
               <input
                 aria-label="Amount"
                 inputMode="decimal"
@@ -269,9 +269,9 @@ export default function ShiftPage() {
           )}
 
           {closing && (
-            <section className="bg-white border border-line rounded-2xl p-4 flex flex-col gap-3">
+            <section className="bg-white rounded-[24px] p-4 flex flex-col gap-3">
               <div>
-                <h2 className="font-semibold text-lg">Close shift</h2>
+                <h2 className="text-lg font-bold">Close shift</h2>
                 <p className="text-sm text-muted">Count the cash in the drawer. Enter the number of notes, or type the total.</p>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">

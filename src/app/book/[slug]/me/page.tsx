@@ -222,7 +222,7 @@ export default function ClientHome() {
         {me.visits.length > 0 && (
           <section className="flex flex-col gap-2">
             <h2 className="text-xs font-bold tracking-wider text-muted uppercase px-1">Past visits</h2>
-            <ul className="bg-white rounded-2xl shadow-sm divide-y divide-line">
+            <ul className="bg-white rounded-2xl shadow-sm divide-y divide-sand">
               {me.visits.map((v) => (
                 <li key={v.bill_no} className="flex items-center gap-3 px-4 py-3 text-sm">
                   <span className="flex-1 min-w-0">
@@ -239,7 +239,7 @@ export default function ClientHome() {
         {me.loyalty && me.points_history.length > 0 && (
           <section className="flex flex-col gap-2">
             <h2 className="text-xs font-bold tracking-wider text-muted uppercase px-1">Points history</h2>
-            <ul className="bg-white rounded-2xl shadow-sm divide-y divide-line">
+            <ul className="bg-white rounded-2xl shadow-sm divide-y divide-sand">
               {me.points_history.map((m, i) => (
                 <li key={i} className="flex items-center gap-3 px-4 py-2.5 text-sm">
                   <span className="flex-1 min-w-0">

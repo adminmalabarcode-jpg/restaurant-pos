@@ -44,7 +44,7 @@ export default function RoomSetupPage() {
   }
 
   return (
-    <div className="max-w-3xl mx-auto flex flex-col gap-5 pb-10">
+    <div className="px-4 md:px-6 pt-4 md:pt-2 pb-8 max-w-3xl w-full mx-auto flex flex-col gap-5">
       <header>
         <h1 className="font-display text-2xl font-extrabold tracking-tight">Rooms and prices</h1>
         <p className="text-sm text-muted">Room types, room numbers, prices by date and front desk rules.</p>
@@ -52,7 +52,7 @@ export default function RoomSetupPage() {
 
       <section className="flex flex-col gap-3">
         <div className="flex items-center justify-between">
-          <h2 className="font-extrabold">Room types</h2>
+          <h2 className="text-lg font-bold">Room types</h2>
           <button onClick={() => setEditType({ name: "", base_rate: 0, max_adults: 2, max_children: 1 })} className="min-h-10 px-3 rounded-xl border border-line bg-white text-sm font-bold flex items-center gap-1"><Plus size={16} aria-hidden /> Room type</button>
         </div>
         {types.map((t) => {
@@ -82,7 +82,7 @@ export default function RoomSetupPage() {
       </section>
 
       <section className="bg-white rounded-2xl p-4 shadow-[var(--shadow-card)] flex flex-col gap-3">
-        <h2 className="font-extrabold">Front desk rules</h2>
+        <h2 className="text-lg font-bold">Front desk rules</h2>
         <div className="grid grid-cols-2 gap-3">
           <label className="flex flex-col gap-1 text-xs font-bold text-muted">Check-in from<input type="time" defaultValue={lodge.check_in_time ?? "12:00"} onBlur={(e) => saveLodge({ check_in_time: e.target.value })} className={field} /></label>
           <label className="flex flex-col gap-1 text-xs font-bold text-muted">Check-out by<input type="time" defaultValue={lodge.check_out_time ?? "11:00"} onBlur={(e) => saveLodge({ check_out_time: e.target.value })} className={field} /></label>

@@ -44,7 +44,7 @@ export default function QuotesPage() {
   const openValue = rows.filter((r) => ["draft", "sent", "accepted"].includes(r.status)).reduce((s, r) => s + r.total, 0);
 
   return (
-    <div className="p-4 md:p-6 flex flex-col gap-4 max-w-4xl">
+    <div className="px-4 md:px-6 pt-4 md:pt-2 pb-8 flex flex-col gap-4 max-w-4xl w-full mx-auto">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-bold">Quotations</h1>
@@ -56,7 +56,7 @@ export default function QuotesPage() {
       </div>
       <p className="text-sm text-muted -mt-2">To make a quote, add items on the billing screen and tap “Save as quote”.</p>
 
-      <label className="flex items-center gap-2 bg-white border border-line rounded-2xl px-4 min-h-12">
+      <label className="flex items-center gap-2 bg-white rounded-full px-4 min-h-12">
         <Search size={18} className="text-muted" aria-hidden />
         <span className="sr-only">Search quotations</span>
         <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search Q-no, name or phone" className="flex-1 min-w-0 bg-transparent outline-none text-sm" />
@@ -78,11 +78,11 @@ export default function QuotesPage() {
       {loading ? (
         <p className="text-muted">Loading…</p>
       ) : shown.length === 0 ? (
-        <div className="bg-white border border-line rounded-2xl p-8 text-center text-muted flex flex-col items-center gap-2">
+        <div className="bg-white rounded-[24px] p-8 text-center text-muted flex flex-col items-center gap-2">
           <FileText size={28} aria-hidden /> No quotations here.
         </div>
       ) : (
-        <ul className="bg-white border border-line rounded-2xl divide-y divide-line overflow-hidden">
+        <ul className="bg-white rounded-[24px] divide-y divide-sand overflow-hidden">
           {shown.map((r) => {
             const expired = r.valid_until && r.valid_until < today && ["draft", "sent"].includes(r.status);
             return (

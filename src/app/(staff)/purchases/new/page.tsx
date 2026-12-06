@@ -111,9 +111,9 @@ export default function NewPurchasePage() {
 
   return (
     <div className="flex flex-col min-h-[calc(100vh-92px)] md:min-h-screen">
-      <div className="p-4 md:p-6 flex flex-col gap-4 max-w-3xl w-full flex-1">
+      <div className="px-4 md:px-6 pt-4 md:pt-2 pb-8 flex flex-col gap-4 max-w-3xl w-full mx-auto flex-1">
         <div className="flex items-center gap-3">
-          <Link href="/purchases" aria-label="Back" className="size-11 grid place-items-center rounded-2xl bg-white border border-line">
+          <Link href="/purchases" aria-label="Back" className="size-11 grid place-items-center rounded-full bg-white">
             <ArrowLeft size={20} />
           </Link>
           <div>
@@ -122,7 +122,7 @@ export default function NewPurchasePage() {
           </div>
         </div>
 
-        <div className="bg-white border border-line rounded-2xl p-4 flex flex-col gap-3">
+        <div className="bg-white rounded-[24px] p-4 flex flex-col gap-3">
           <div className="flex gap-2 items-end">
             <label className="flex-1 flex flex-col gap-1 text-sm font-semibold">
               Supplier
@@ -153,7 +153,7 @@ export default function NewPurchasePage() {
         </div>
 
         <div className="relative">
-          <label className="flex items-center gap-2 bg-white border border-line rounded-2xl px-4 min-h-12">
+          <label className="flex items-center gap-2 bg-white rounded-full px-4 min-h-12">
             <Search size={18} className="text-muted" aria-hidden />
             <span className="sr-only">Add item</span>
             <input
@@ -186,12 +186,12 @@ export default function NewPurchasePage() {
         </div>
 
         {lines.length === 0 ? (
-          <div className="bg-white border border-line rounded-2xl p-8 text-center text-muted flex flex-col items-center gap-2">
+          <div className="bg-white rounded-[24px] p-8 text-center text-muted flex flex-col items-center gap-2">
             <Package size={28} aria-hidden />
             Add the items on the supplier&apos;s bill.
           </div>
         ) : (
-          <ul className="bg-white border border-line rounded-2xl divide-y divide-line">
+          <ul className="bg-white rounded-[24px] divide-y divide-sand">
             {lines.map((l, idx) => {
               const amt = (Number(l.qty) || 0) * (Number(l.cost) || 0);
               return (
@@ -220,7 +220,7 @@ export default function NewPurchasePage() {
           </ul>
         )}
 
-        <div className="bg-white border border-line rounded-2xl p-4 flex flex-col gap-3">
+        <div className="bg-white rounded-[24px] p-4 flex flex-col gap-3">
           <div className="flex gap-1 p-1 rounded-2xl bg-track">
             {(
               [

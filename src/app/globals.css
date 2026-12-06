@@ -90,6 +90,46 @@ body {
 .rounded-2xl.bg-white {
   border-radius: 1.5rem;
 }
+
+/* ---------- One look on every screen (unlayered, so it wins over utility classes) ---------- */
+/* Page titles: large, light weight, tight. */
+h1.font-display {
+  font-size: 28px;
+  line-height: 1.2;
+  font-weight: 600 !important;
+  letter-spacing: -0.03em;
+}
+@media (min-width: 768px) {
+  h1.font-display {
+    font-size: 32px;
+  }
+}
+h2.font-display {
+  font-weight: 700;
+}
+/* Buttons that sit on white keep a visible edge. */
+:is(button, a, label).bg-white.border.border-line {
+  border-color: var(--color-line);
+  box-shadow: none;
+}
+/* Small buttons are pills: filled (brand, ink) and outlined. Large card-like buttons keep their corners. */
+:is(button, a):is(.bg-brand, .bg-ink, .border).rounded-xl,
+:is(button, a):is(.bg-brand, .bg-ink, .border).rounded-lg {
+  border-radius: 9999px;
+}
+/* Segmented controls: white pill track, the chosen option dark. */
+:is([role="tablist"], [role="radiogroup"]):is(.bg-track, .bg-sand) {
+  background: var(--color-card);
+  border-radius: 9999px;
+}
+:is([role="tablist"], [role="radiogroup"]):is(.bg-track, .bg-sand) > :is(button, a) {
+  border-radius: 9999px;
+}
+:is([role="tablist"], [role="radiogroup"]):is(.bg-track, .bg-sand) > :is([aria-selected="true"], [aria-checked="true"]) {
+  background: var(--color-ink);
+  color: var(--color-sand);
+  box-shadow: none;
+}
 /* Phone: space kept free at the bottom for the floating menu. */
 :root {
   --tabbar-space: calc(88px + env(safe-area-inset-bottom));
@@ -100,10 +140,6 @@ body {
     --tabbar-space: 0px;
     --topbar-h: 76px;
   }
-}
-h1.font-display {
-  letter-spacing: -0.02em;
-  font-weight: 800;
 }
 h2.font-display {
   letter-spacing: -0.01em;
@@ -191,4 +227,19 @@ button:disabled {
   justify-content: center;
   gap: 1px;
   transition: background-color 0.3s, border-color 0.3s, box-shadow 0.3s;
+}
+
+/* Older segmented rows (a grey track with p-1) get the same pill look. */
+.p-1.bg-track:not([role="progressbar"]) {
+  background: var(--color-card);
+  border-radius: 9999px;
+}
+.p-1.bg-track > button,
+.p-1.bg-track > a {
+  border-radius: 9999px;
+}
+.p-1.bg-track > :is(button, a).bg-white {
+  background: var(--color-ink);
+  color: var(--color-sand);
+  box-shadow: none;
 }

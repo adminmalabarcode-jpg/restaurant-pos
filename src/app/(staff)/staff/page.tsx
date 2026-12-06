@@ -143,7 +143,7 @@ export default function StaffPage() {
   const permLabel = (p: Perm) => PERMS.find((x) => x.key === p)?.label ?? p;
 
   return (
-    <div className="p-4 md:p-6 flex flex-col gap-5 max-w-3xl">
+    <div className="px-4 md:px-6 pt-4 md:pt-2 pb-8 flex flex-col gap-5 max-w-3xl w-full mx-auto">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-2xl font-bold">Staff</h1>
         <button
@@ -168,7 +168,7 @@ export default function StaffPage() {
 
       <section className="flex flex-col gap-2">
         <h2 className="text-xs font-bold tracking-wider text-muted">TEAM</h2>
-        <ul className="bg-white border border-line rounded-2xl divide-y divide-line">
+        <ul className="bg-white rounded-[24px] divide-y divide-sand">
           {members.map((m) => {
             const owner = m.role === "owner";
             return (
@@ -238,7 +238,7 @@ export default function StaffPage() {
       {invites.length > 0 && (
         <section className="flex flex-col gap-2">
           <h2 className="text-xs font-bold tracking-wider text-muted">WAITING TO JOIN</h2>
-          <ul className="bg-white border border-line rounded-2xl divide-y divide-line">
+          <ul className="bg-white rounded-[24px] divide-y divide-sand">
             {invites.map((i) => (
               <li key={i.id} className="p-3 flex items-center gap-3">
                 <Mail size={20} className="text-muted shrink-0" aria-hidden />

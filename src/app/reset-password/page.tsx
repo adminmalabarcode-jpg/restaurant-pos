@@ -61,7 +61,7 @@ function Reset() {
 
   return (
     <main className="min-h-screen grid place-items-center p-6">
-      <form onSubmit={save} className="w-full max-w-sm bg-white border border-line rounded-2xl p-6 flex flex-col gap-4">
+      <form onSubmit={save} className="w-full max-w-sm bg-white rounded-[24px] p-6 flex flex-col gap-4">
         <h1 className="font-display text-2xl font-bold">Set a new password</h1>
         {ready === "wait" && <p className="text-muted">Checking your link…</p>}
         {ready === "bad" && (

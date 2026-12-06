@@ -40,13 +40,13 @@ export function ExtrasSetup() {
     <section className="flex flex-col gap-3">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="font-extrabold">Extras</h2>
+          <h2 className="text-lg font-bold">Extras</h2>
           <p className="text-sm text-muted">Extra bed, fan, pickup… added to a booking and charged on the room bill.</p>
         </div>
         <button onClick={() => setEdit({ name: "", price: 0, per_night: true })} className="min-h-10 px-3 rounded-xl border border-line bg-white text-sm font-bold flex items-center gap-1 shrink-0"><Plus size={16} aria-hidden /> Extra</button>
       </div>
       {list.length > 0 && (
-        <ul className="bg-white rounded-2xl shadow-[var(--shadow-card)] divide-y divide-line">
+        <ul className="bg-white rounded-2xl shadow-[var(--shadow-card)] divide-y divide-sand">
           {list.map((x) => (
             <li key={x.id} className={`flex items-center gap-3 px-4 py-3 ${x.active ? "" : "opacity-50"}`}>
               <span className="flex-1 min-w-0">
@@ -138,13 +138,13 @@ export function ConsentSetup() {
     <section className="flex flex-col gap-3">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="font-extrabold">Consent forms</h2>
+          <h2 className="text-lg font-bold">Consent forms</h2>
           <p className="text-sm text-muted">Sent to the guest by WhatsApp; they read, tick and sign on their phone. Check-in waits for the required ones.</p>
         </div>
         <button onClick={() => setEdit({ title: "", body: "", needs_signature: true, required: true })} className="min-h-10 px-3 rounded-xl border border-line bg-white text-sm font-bold flex items-center gap-1 shrink-0"><Plus size={16} aria-hidden /> Form</button>
       </div>
       {list.length > 0 && (
-        <ul className="bg-white rounded-2xl shadow-[var(--shadow-card)] divide-y divide-line">
+        <ul className="bg-white rounded-2xl shadow-[var(--shadow-card)] divide-y divide-sand">
           {list.map((f) => (
             <li key={f.id} className={`flex items-center gap-3 px-4 py-3 ${f.active ? "" : "opacity-50"}`}>
               <span className="flex-1 min-w-0">

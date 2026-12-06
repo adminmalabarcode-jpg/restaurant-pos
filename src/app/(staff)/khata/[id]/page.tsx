@@ -68,9 +68,9 @@ export default function CustomerKhata() {
   const wa = whatsappLink(cust.phone, reminderText({ name: cust.name, business: restaurant.name, balance, upi: restaurant.upi_id, overdueDays: overdue }));
 
   return (
-    <div className="p-4 md:p-6 flex flex-col gap-4 max-w-3xl">
+    <div className="px-4 md:px-6 pt-4 md:pt-2 pb-8 flex flex-col gap-4 max-w-3xl w-full mx-auto">
       <div className="flex items-center gap-3">
-        <Link href="/khata" aria-label="Back" className="size-11 grid place-items-center rounded-2xl bg-white border border-line">
+        <Link href="/khata" aria-label="Back" className="size-11 grid place-items-center rounded-full bg-white">
           <ArrowLeft size={20} />
         </Link>
         <div className="flex-1 min-w-0">
@@ -80,12 +80,12 @@ export default function CustomerKhata() {
             {cust.gstin ? ` · ${cust.gstin}` : ""}
           </p>
         </div>
-        <a href={`tel:${cust.phone}`} aria-label="Call" className="size-11 grid place-items-center rounded-2xl bg-white border border-line">
+        <a href={`tel:${cust.phone}`} aria-label="Call" className="size-11 grid place-items-center rounded-full bg-white">
           <Phone size={18} />
         </a>
       </div>
 
-      <div className="rounded-3xl bg-sidebar text-sidebar-fg p-5 relative overflow-hidden">
+      <div className="rounded-[24px] bg-sidebar text-sidebar-fg p-5 relative overflow-hidden">
         <div className="absolute -right-12 -top-16 size-48 rounded-full bg-brand opacity-50" aria-hidden />
         <div className="relative flex flex-col gap-3">
           <div className="flex justify-between items-start gap-3">
@@ -133,7 +133,7 @@ export default function CustomerKhata() {
       {entries.length === 0 ? (
         <p className="text-muted text-sm px-1">No credit yet.</p>
       ) : (
-        <ul className="bg-white border border-line rounded-2xl divide-y divide-line overflow-hidden">
+        <ul className="bg-white rounded-[24px] divide-y divide-sand overflow-hidden">
           {[...entries].reverse().map((e, i) => {
             const Icon = e.kind === "bill" ? Receipt : e.kind === "return" ? RotateCcw : e.kind === "payment" ? Wallet : FileText;
             const up = e.debit > 0;

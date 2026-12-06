@@ -95,7 +95,7 @@ export default function OffersPage() {
   const example = Math.floor((1000 / 100) * loy.earn_per_100);
 
   return (
-    <div className="p-4 md:p-6 flex flex-col gap-5 max-w-3xl">
+    <div className="px-4 md:px-6 pt-4 md:pt-2 pb-8 flex flex-col gap-5 max-w-3xl w-full mx-auto">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-bold">Offers and loyalty</h1>
@@ -114,12 +114,12 @@ export default function OffersPage() {
       </div>
 
       {offers.length === 0 ? (
-        <div className="bg-white border border-line rounded-2xl p-6 text-center text-muted flex flex-col items-center gap-2">
+        <div className="bg-white rounded-[24px] p-6 text-center text-muted flex flex-col items-center gap-2">
           <Gift size={28} aria-hidden />
           <p>No offers yet. Try a pack like <strong>5 haircuts for {loc().symbol}1,800</strong>, or a <strong>Gold membership</strong> with 10% off for a year.</p>
         </div>
       ) : (
-        <ul className="bg-white border border-line rounded-2xl divide-y divide-line overflow-hidden">
+        <ul className="bg-white rounded-[24px] divide-y divide-sand overflow-hidden">
           {offers.map((o) => (
             <li key={o.id} className={`flex items-center gap-3 px-4 py-3 ${o.active ? "" : "opacity-50"}`}>
               <span className={`size-11 rounded-xl grid place-items-center shrink-0 ${o.kind === "pack" ? "bg-brand-soft text-brand" : "bg-[#FFF4DC] text-[#8A5A00]"}`}>
@@ -165,7 +165,7 @@ export default function OffersPage() {
         To sell one, add it to a bill like any item (under <strong>Packages and memberships</strong>) with the client&apos;s phone number. When the bill is paid, it is added to the client.
       </p>
 
-      <section className="rounded-3xl bg-sidebar text-white p-5 flex flex-col gap-4">
+      <section className="rounded-[24px] bg-sidebar text-white p-5 flex flex-col gap-4">
         <div className="flex items-center justify-between gap-3">
           <h2 className="flex items-center gap-2 font-bold text-lg">
             <Star size={18} className="text-sidebar-accent" aria-hidden /> Loyalty points

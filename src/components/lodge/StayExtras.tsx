@@ -44,7 +44,7 @@ export function StayExtras({ stay, nights, editable, onChanged }: { stay: Stay; 
   return (
     <section aria-label="Extras" className="bg-white rounded-2xl p-4 flex flex-col gap-3 shadow-[var(--shadow-card)]">
       <div className="flex items-baseline justify-between">
-        <h2 className="font-extrabold">Extras</h2>
+        <h2 className="text-lg font-bold">Extras</h2>
         {sum > 0 && <span className="text-sm text-muted">{money(sum)} before tax</span>}
       </div>
       {mine.map((m) => (

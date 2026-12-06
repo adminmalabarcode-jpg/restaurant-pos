@@ -316,7 +316,7 @@ function Onboarding({ email, onDone, onSignOut }: { email: string; onDone: () =>
 
   return (
     <main className="min-h-screen grid place-items-center p-6">
-      <form onSubmit={create} className="w-full max-w-md bg-white border border-line rounded-2xl p-6 flex flex-col gap-4">
+      <form onSubmit={create} className="w-full max-w-md bg-white rounded-[24px] p-6 flex flex-col gap-4">
         <div>
           <h1 className="font-display text-2xl font-bold">Start your 14-day free trial</h1>
           <p className="text-sm text-muted">

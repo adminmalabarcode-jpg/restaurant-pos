@@ -112,9 +112,9 @@ export default function ClientPage() {
   }
 
   return (
-    <div className="p-4 md:p-6 flex flex-col gap-4 max-w-3xl">
+    <div className="px-4 md:px-6 pt-4 md:pt-2 pb-8 flex flex-col gap-4 max-w-3xl w-full mx-auto">
       <div className="flex items-center gap-3">
-        <Link href="/customers" aria-label="Back" className="size-11 grid place-items-center rounded-2xl bg-white border border-line">
+        <Link href="/customers" aria-label="Back" className="size-11 grid place-items-center rounded-full bg-white">
           <ArrowLeft size={20} />
         </Link>
         <div className="flex-1 min-w-0">
@@ -126,7 +126,7 @@ export default function ClientPage() {
         </button>
       </div>
 
-      <section className="bg-white border border-line rounded-2xl p-4 flex flex-col gap-3">
+      <section className="bg-white rounded-[24px] p-4 flex flex-col gap-3">
         <div className="flex items-center gap-3">
           <span className="size-14 rounded-full bg-brand-soft text-brand font-extrabold text-lg grid place-items-center shrink-0">{(c.name || "?").slice(0, 2).toUpperCase()}</span>
           <div className="flex-1 min-w-0">
@@ -218,7 +218,7 @@ export default function ClientPage() {
       )}
 
       {liveOffers.filter((o) => o.kind === "pack").map((o) => (
-        <section key={o.id} className="bg-white border border-line rounded-2xl p-4 flex flex-col gap-2">
+        <section key={o.id} className="bg-white rounded-[24px] p-4 flex flex-col gap-2">
           <div className="flex items-center justify-between gap-3">
             <span className="font-bold flex items-center gap-2">
               <Gift size={16} className="text-brand" aria-hidden /> {o.name}
@@ -238,7 +238,7 @@ export default function ClientPage() {
       ))}
 
       {upcoming.length > 0 && (
-        <section className="bg-white border border-line rounded-2xl p-4 flex flex-col gap-2">
+        <section className="bg-white rounded-[24px] p-4 flex flex-col gap-2">
           <h2 className="text-xs font-bold tracking-wider text-muted">COMING UP</h2>
           {upcoming.map((a) => (
             <div key={a.id} className="flex justify-between text-sm">
@@ -251,12 +251,12 @@ export default function ClientPage() {
 
       {(can("customers") || can("billing")) && <ClientLoginCard customerId={c.id} name={c.name} phone={c.phone} />}
 
-      <section className="bg-white border border-line rounded-2xl overflow-hidden">
+      <section className="bg-white rounded-[24px] overflow-hidden">
         <h2 className="text-xs font-bold tracking-wider text-muted px-4 pt-4 pb-2">VISITS AND BILLS</h2>
         {bills.length === 0 && appts.length === 0 ? (
           <p className="px-4 pb-4 text-sm text-muted">No visits yet.</p>
         ) : (
-          <ul className="divide-y divide-line">
+          <ul className="divide-y divide-sand">
             {bills.slice(0, 20).map((b) => {
               const a = appts.find((x) => x.order_id === b.id);
               return (
@@ -284,9 +284,9 @@ export default function ClientPage() {
       </section>
 
       {mods.loyalty && moves.length > 0 && (
-        <section className="bg-white border border-line rounded-2xl overflow-hidden">
+        <section className="bg-white rounded-[24px] overflow-hidden">
           <h2 className="text-xs font-bold tracking-wider text-muted px-4 pt-4 pb-2">POINTS HISTORY</h2>
-          <ul className="divide-y divide-line">
+          <ul className="divide-y divide-sand">
             {moves.map((m) => (
               <li key={m.id} className="flex justify-between px-4 py-2 text-sm">
                 <span>

@@ -90,7 +90,7 @@ export default function CommissionPage() {
   }
 
   return (
-    <div className="p-4 md:p-6 flex flex-col gap-4 max-w-3xl">
+    <div className="px-4 md:px-6 pt-4 md:pt-2 pb-8 flex flex-col gap-4 max-w-3xl w-full mx-auto">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-bold">Commission</h1>
@@ -102,10 +102,10 @@ export default function CommissionPage() {
               <Percent size={16} aria-hidden /> Rates
             </button>
           )}
-          <button onClick={csv} aria-label="Download CSV" className="size-11 grid place-items-center rounded-2xl bg-white border border-line">
+          <button onClick={csv} aria-label="Download CSV" className="size-11 grid place-items-center rounded-full bg-white">
             <Download size={18} />
           </button>
-          <button onClick={() => window.print()} aria-label="Print" className="size-11 grid place-items-center rounded-2xl bg-white border border-line">
+          <button onClick={() => window.print()} aria-label="Print" className="size-11 grid place-items-center rounded-full bg-white">
             <Printer size={18} />
           </button>
         </div>
@@ -121,7 +121,7 @@ export default function CommissionPage() {
         </button>
       </div>
 
-      <div className="rounded-3xl bg-sidebar text-white p-5 grid grid-cols-2 gap-4">
+      <div className="rounded-[24px] bg-sidebar text-white p-5 grid grid-cols-2 gap-4">
         <div>
           <div className="text-xs font-semibold opacity-70">Sales by stylists</div>
           <div className="text-2xl font-extrabold">{money(total)}</div>
@@ -135,11 +135,11 @@ export default function CommissionPage() {
       {!report ? (
         <p className="text-muted text-center py-6">Loading…</p>
       ) : report.stylists.length === 0 ? (
-        <p className="bg-white border border-line rounded-2xl p-6 text-center text-muted">No stylists yet. Add them in Settings.</p>
+        <p className="bg-white rounded-[24px] p-6 text-center text-muted">No stylists yet. Add them in Settings.</p>
       ) : (
         <ul className="flex flex-col gap-3">
           {report.stylists.map((s, i) => (
-            <li key={s.id} className="bg-white border border-line rounded-2xl p-4 flex flex-col gap-3">
+            <li key={s.id} className="bg-white rounded-[24px] p-4 flex flex-col gap-3">
               <button onClick={() => setOpen(open === s.id ? null : s.id)} aria-expanded={open === s.id} className="flex items-center gap-3 text-left">
                 <StylistAvatar name={s.name} photo={photos[s.id]} size={44} />
                 <span className="flex-1 min-w-0">

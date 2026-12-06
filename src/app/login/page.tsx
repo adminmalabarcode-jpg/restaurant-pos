@@ -58,7 +58,7 @@ function LoginForm() {
 
   return (
     <main className="min-h-screen grid place-items-center p-6">
-      <form onSubmit={submit} className="w-full max-w-sm bg-white border border-line rounded-2xl p-6 flex flex-col gap-4">
+      <form onSubmit={submit} className="w-full max-w-sm bg-white rounded-[24px] p-6 flex flex-col gap-4">
         <div>
           <h1 className="font-display text-2xl font-bold">POS</h1>
           <p className="text-sm text-muted">{mode === "signin" ? "Sign in to start billing" : "Create an account (owner or invited staff)"}</p>

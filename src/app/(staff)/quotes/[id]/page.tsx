@@ -88,9 +88,9 @@ export default function QuoteDetail() {
     .join("\n")}`;
 
   return (
-    <div className="p-4 md:p-6 flex flex-col gap-4 max-w-3xl">
+    <div className="px-4 md:px-6 pt-4 md:pt-2 pb-8 flex flex-col gap-4 max-w-3xl w-full mx-auto">
       <div className="flex items-center gap-3">
-        <Link href="/quotes" aria-label="Back" className="size-11 grid place-items-center rounded-2xl bg-white border border-line">
+        <Link href="/quotes" aria-label="Back" className="size-11 grid place-items-center rounded-full bg-white">
           <ArrowLeft size={20} />
         </Link>
         <div className="flex-1 min-w-0">
@@ -103,7 +103,7 @@ export default function QuoteDetail() {
         <span className={`text-xs font-bold rounded-full px-3 py-1 ${QUOTE_STATUS[quote.status][1]}`}>{QUOTE_STATUS[quote.status][0]}</span>
       </div>
 
-      <div className="bg-white border border-line rounded-2xl p-4 flex items-start">
+      <div className="bg-white rounded-[24px] p-4 flex items-start">
         {STEPS.map((s, i) => (
           <div key={s.key} className="flex-1 flex items-start">
             <div className="flex flex-col items-center gap-1 flex-1">
@@ -117,14 +117,14 @@ export default function QuoteDetail() {
       </div>
 
       {(quote.site_address || quote.customer_gstin) && (
-        <div className="bg-white border border-line rounded-2xl p-4 text-sm">
+        <div className="bg-white rounded-[24px] p-4 text-sm">
           {quote.site_address && <div>Site: {quote.site_address}</div>}
           {quote.customer_gstin && <div className="text-muted">{loc().taxIdName} {quote.customer_gstin}</div>}
           {quote.price_level !== "retail" && <div className="text-muted capitalize">{quote.price_level} prices</div>}
         </div>
       )}
 
-      <ul className="bg-white border border-line rounded-2xl divide-y divide-line overflow-hidden">
+      <ul className="bg-white rounded-[24px] divide-y divide-sand overflow-hidden">
         {items.map((i) => (
           <li key={i.id} className="flex items-center gap-3 px-4 py-3">
             <span className="flex-1 min-w-0">

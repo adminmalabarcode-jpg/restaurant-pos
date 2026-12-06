@@ -94,7 +94,7 @@ export default function StockPage() {
   }, [items, filter, search]);
 
   return (
-    <div className="p-4 md:p-6 flex flex-col gap-4 max-w-4xl">
+    <div className="px-4 md:px-6 pt-4 md:pt-2 pb-8 flex flex-col gap-4 max-w-4xl w-full mx-auto">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-bold">Stock</h1>
@@ -108,14 +108,14 @@ export default function StockPage() {
       </div>
 
       <div className="grid grid-cols-2 gap-3">
-        <div className="rounded-3xl bg-sidebar text-sidebar-fg p-4 relative overflow-hidden">
+        <div className="rounded-[24px] bg-sidebar text-sidebar-fg p-4 relative overflow-hidden">
           <div className="text-xs font-semibold opacity-70">Stock value at cost</div>
           <div className="text-2xl md:text-3xl font-extrabold tracking-tight">{money(value)}</div>
           <div className="text-xs opacity-70 mt-1">Items without a cost price count as 0</div>
         </div>
         <button
           onClick={() => setFilter("low")}
-          className={`rounded-3xl p-4 text-left ${lowCount ? "bg-[#FFF4DE] text-[#5C3D06]" : "bg-white border border-line"}`}
+          className={`rounded-3xl p-4 text-left ${lowCount ? "bg-[#FFF4DE] text-[#5C3D06]" : "bg-white"}`}
         >
           <div className="text-xs font-semibold flex items-center gap-1.5">
             <AlertTriangle size={14} aria-hidden /> Low or out
@@ -125,7 +125,7 @@ export default function StockPage() {
         </button>
       </div>
 
-      <label className="flex items-center gap-2 bg-white border border-line rounded-2xl px-4 min-h-12">
+      <label className="flex items-center gap-2 bg-white rounded-full px-4 min-h-12">
         <Search size={18} className="text-muted" aria-hidden />
         <span className="sr-only">Search stock</span>
         <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name or barcode" className="flex-1 min-w-0 bg-transparent outline-none text-sm" />
@@ -141,7 +141,7 @@ export default function StockPage() {
           <button
             key={c.id}
             onClick={() => setFilter(c.id)}
-            className={`whitespace-nowrap px-4 min-h-10 rounded-full text-sm font-bold ${filter === c.id ? "bg-ink text-white" : "bg-white border border-line text-ink"}`}
+            className={`whitespace-nowrap px-4 min-h-10 rounded-full text-sm font-bold ${filter === c.id ? "bg-brand text-white" : "bg-white border border-line text-ink"}`}
           >
             {c.name}
           </button>
@@ -153,7 +153,7 @@ export default function StockPage() {
       ) : shown.length === 0 ? (
         <p className="text-muted text-center py-10">Nothing here.</p>
       ) : (
-        <ul className="bg-white border border-line rounded-2xl divide-y divide-line overflow-hidden">
+        <ul className="bg-white rounded-[24px] divide-y divide-sand overflow-hidden">
           {shown.map((i) => {
             const lv = stockLevel(i);
             return (
@@ -308,7 +308,7 @@ function ItemSheet({ item, editable, onClose, onChanged }: { item: MenuItem; edi
           {moves.length === 0 ? (
             <p className="text-sm text-muted">No changes yet.</p>
           ) : (
-            <ul className="divide-y divide-line">
+            <ul className="divide-y divide-sand">
               {moves.map((m) => (
                 <li key={m.id} className="flex items-center gap-3 py-2 text-sm">
                   <span className={`size-8 rounded-xl grid place-items-center ${m.qty_change > 0 ? "bg-[#E7F6EC] text-[#16743A]" : "bg-[#FDECEC] text-[#B42318]"}`}>

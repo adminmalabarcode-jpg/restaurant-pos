@@ -39,7 +39,7 @@ export default function ReturnsPage() {
   }, [supabase, restaurant.id, toast]);
 
   return (
-    <div className="p-4 md:p-6 flex flex-col gap-4 max-w-4xl">
+    <div className="px-4 md:px-6 pt-4 md:pt-2 pb-8 flex flex-col gap-4 max-w-4xl w-full mx-auto">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-bold">Returns</h1>
@@ -52,11 +52,11 @@ export default function ReturnsPage() {
         )}
       </div>
       {rows.length === 0 ? (
-        <div className="bg-white border border-line rounded-2xl p-8 text-center text-muted flex flex-col items-center gap-2">
+        <div className="bg-white rounded-[24px] p-8 text-center text-muted flex flex-col items-center gap-2">
           <RotateCcw size={28} aria-hidden /> No returns yet.
         </div>
       ) : (
-        <ul className="bg-white border border-line rounded-2xl divide-y divide-line overflow-hidden">
+        <ul className="bg-white rounded-[24px] divide-y divide-sand overflow-hidden">
           {rows.map((r) => (
             <li key={r.id} className="flex items-center gap-3 px-4 py-3">
               <span className="size-10 rounded-xl bg-[#FDECEC] text-[#B42318] grid place-items-center shrink-0">

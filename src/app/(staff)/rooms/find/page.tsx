@@ -51,7 +51,7 @@ export default function FindRoomPage() {
   const order = [...shown].sort((a, b) => Number(b.fits && b.free > 0) - Number(a.fits && a.free > 0));
 
   return (
-    <div className="max-w-3xl mx-auto flex flex-col gap-4 pb-10">
+    <div className="px-4 md:px-6 pt-4 md:pt-2 pb-8 max-w-3xl w-full mx-auto flex flex-col gap-4">
       <header>
         <h1 className="font-display text-2xl font-extrabold tracking-tight">Find a room</h1>
         <p className="text-sm text-muted">For a walk-in or a phone call. Shows only rooms free for every night.</p>
@@ -87,7 +87,7 @@ export default function FindRoomPage() {
           <section key={r.id} className={`bg-white rounded-2xl p-4 shadow-[var(--shadow-card)] flex flex-col gap-3 ${ok ? "" : "opacity-60"}`}>
             <div className="flex items-start gap-3">
               <div className="flex-1 min-w-0">
-                <h2 className="font-extrabold text-lg">{r.name}</h2>
+                <h2 className="text-lg font-bold">{r.name}</h2>
                 <p className="text-sm text-muted flex items-center gap-1"><Users size={14} aria-hidden /> Up to {r.max_adults} adults{r.max_children ? `, ${r.max_children} child` : ""}</p>
               </div>
               <div className="text-right">

@@ -61,7 +61,7 @@ export default function ChallansPage() {
   }
 
   return (
-    <div className="p-4 md:p-6 flex flex-col gap-4 max-w-4xl">
+    <div className="px-4 md:px-6 pt-4 md:pt-2 pb-8 flex flex-col gap-4 max-w-4xl w-full mx-auto">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-bold">Delivery challans</h1>
@@ -73,13 +73,13 @@ export default function ChallansPage() {
       </div>
 
       {rows.length === 0 ? (
-        <div className="bg-white border border-line rounded-2xl p-8 text-center text-muted flex flex-col items-center gap-2">
+        <div className="bg-white rounded-[24px] p-8 text-center text-muted flex flex-col items-center gap-2">
           <Truck size={28} aria-hidden /> No challans yet. Make one from a bill or a quotation.
         </div>
       ) : (
         <ul className="flex flex-col gap-3">
           {rows.map((c) => (
-            <li key={c.id} className="bg-white border border-line rounded-2xl p-4 flex flex-col gap-2">
+            <li key={c.id} className="bg-white rounded-[24px] p-4 flex flex-col gap-2">
               <div className="flex items-center gap-3">
                 <span className="size-10 rounded-xl bg-brand-soft text-brand grid place-items-center shrink-0">
                   <Truck size={18} aria-hidden />
