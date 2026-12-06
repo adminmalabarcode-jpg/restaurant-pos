@@ -67,21 +67,21 @@ function Reset() {
         {ready === "bad" && (
           <>
             <p className="text-sm text-nonveg">{error || "This link has expired or was already used."} Ask for a new one from the sign-in page.</p>
-            <a href="/login" className="min-h-12 rounded-xl bg-brand text-white font-bold grid place-items-center">Back to sign in</a>
+            <a href="/login" className="min-h-12 rounded-full bg-brand text-white font-bold grid place-items-center">Back to sign in</a>
           </>
         )}
         {ready === "ok" && (
           <>
             <label className="flex flex-col gap-1 text-sm font-semibold">
               New password
-              <input type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} className="min-h-12 rounded-xl border border-line px-3 font-normal" />
+              <input type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} className="min-h-12 rounded-2xl border border-line px-4 font-normal" />
             </label>
             <label className="flex flex-col gap-1 text-sm font-semibold">
               New password again
-              <input type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} className="min-h-12 rounded-xl border border-line px-3 font-normal" />
+              <input type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} className="min-h-12 rounded-2xl border border-line px-4 font-normal" />
             </label>
             {error && <p role="alert" className="text-sm text-nonveg">{error}</p>}
-            <button disabled={busy} className="min-h-12 rounded-xl bg-brand text-white font-bold disabled:opacity-60">
+            <button disabled={busy} className="min-h-12 rounded-full bg-brand text-white font-bold disabled:opacity-60">
               {busy ? "Saving…" : "Save and sign in"}
             </button>
           </>

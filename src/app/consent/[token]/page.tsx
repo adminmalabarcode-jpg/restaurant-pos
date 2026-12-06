@@ -100,7 +100,7 @@ export default function ConsentPage() {
             </label>
             <label className="flex flex-col gap-1 text-xs font-bold text-muted">
               Full name
-              <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" className="min-h-12 rounded-xl border border-line px-3 text-[16px] text-ink bg-white" />
+              <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" className="min-h-12 rounded-2xl border border-line px-4 text-[16px] text-ink bg-white" />
             </label>
             {current.needs_signature && <SignaturePad key={current.id} onChange={setSig} />}
             {error && <p role="alert" className="text-sm font-semibold text-nonveg">{error}</p>}

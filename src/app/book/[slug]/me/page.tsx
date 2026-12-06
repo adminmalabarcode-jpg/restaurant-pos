@@ -108,7 +108,7 @@ export default function ClientHome() {
   if (!token || !me) {
     return (
       <div className="min-h-screen bg-sand grid place-items-center p-5">
-        <form onSubmit={signIn} className="w-full max-w-sm bg-white rounded-3xl p-6 shadow-sm flex flex-col gap-4">
+        <form onSubmit={signIn} className="w-full max-w-sm bg-white rounded-[28px] p-6 shadow-[var(--shadow-float)] flex flex-col gap-4">
           <div className="flex flex-col items-center gap-2 text-center">
             <span className="size-12 rounded-2xl bg-brand-soft text-brand grid place-items-center">
               <KeyRound size={22} aria-hidden />
@@ -118,14 +118,14 @@ export default function ClientHome() {
           </div>
           <label className="flex flex-col gap-1 text-sm font-semibold">
             Mobile number
-            <input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" autoComplete="tel" className="min-h-12 rounded-xl border border-line px-3 font-normal" />
+            <input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" autoComplete="tel" className="min-h-12 rounded-2xl border border-line px-4 font-normal" />
           </label>
           <label className="flex flex-col gap-1 text-sm font-semibold">
             PIN
-            <input value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" type="password" className="min-h-12 rounded-xl border border-line px-3 font-normal tracking-[0.5em] text-lg" />
+            <input value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" type="password" className="min-h-12 rounded-2xl border border-line px-4 font-normal tracking-[0.5em] text-lg" />
           </label>
           {error && <p role="alert" className="text-sm text-nonveg">{error}</p>}
-          <button disabled={busy || (pin.length !== 4 && pin.length !== 6)} className="min-h-12 rounded-2xl bg-brand text-white font-bold disabled:opacity-50">
+          <button disabled={busy || (pin.length !== 4 && pin.length !== 6)} className="min-h-12 rounded-full bg-brand text-white font-bold disabled:opacity-50">
             {busy ? "Signing in…" : "Sign in"}
           </button>
           <Link href={`/book/${slug}`} className="text-center text-sm font-bold text-brand">Book an appointment</Link>
@@ -141,13 +141,13 @@ export default function ClientHome() {
   return (
     <div className="min-h-screen bg-sand pb-10">
       <header className="relative overflow-hidden bg-sidebar text-white px-5 pt-6 pb-16">
-        <div aria-hidden className="absolute -right-14 -top-20 size-52 rounded-full bg-brand opacity-50" />
+        <div aria-hidden className="absolute -right-14 -top-20 size-52 rounded-full bg-bright opacity-40" />
         <div className="relative max-w-xl mx-auto flex items-center gap-3">
           <div className="flex-1 min-w-0">
             <p className="text-sm opacity-75 truncate">{me.business.name}</p>
             <h1 className="text-2xl font-extrabold tracking-tight truncate">Hi {(me.name ?? "").split(" ")[0] || "there"}</h1>
           </div>
-          <button onClick={signOut} aria-label="Sign out" className="size-11 rounded-2xl bg-white/15 grid place-items-center">
+          <button onClick={signOut} aria-label="Sign out" className="size-11 rounded-full bg-white/15 grid place-items-center">
             <LogOut size={18} />
           </button>
         </div>
@@ -171,7 +171,7 @@ export default function ClientHome() {
           <section className="flex flex-col gap-2">
             <h2 className="text-xs font-bold tracking-wider text-muted uppercase px-1">Packages and membership</h2>
             {active.map((o) => (
-              <div key={o.id} className="bg-white rounded-2xl p-4 shadow-sm flex flex-col gap-2">
+              <div key={o.id} className="bg-white rounded-[24px] p-4 shadow-sm flex flex-col gap-2">
                 <div className="flex items-center justify-between gap-3">
                   <span className="flex items-center gap-2 font-bold">
                     {o.kind === "pack" ? <Gift size={16} className="text-brand" aria-hidden /> : <ShieldCheck size={16} className="text-brand" aria-hidden />}
@@ -196,10 +196,10 @@ export default function ClientHome() {
             <Link href={`/book/${slug}`} className="text-sm font-bold text-brand">Book now</Link>
           </div>
           {me.upcoming.length === 0 ? (
-            <p className="bg-white rounded-2xl p-4 shadow-sm text-sm text-muted">No bookings coming up.</p>
+            <p className="bg-white rounded-[24px] p-4 shadow-sm text-sm text-muted">No bookings coming up.</p>
           ) : (
             me.upcoming.map((a) => (
-              <div key={a.id} className="bg-white rounded-2xl p-4 shadow-sm flex items-center gap-3">
+              <div key={a.id} className="bg-white rounded-[24px] p-4 shadow-sm flex items-center gap-3">
                 <span className="size-10 rounded-xl bg-brand-soft text-brand grid place-items-center shrink-0">
                   <CalendarDays size={18} aria-hidden />
                 </span>
@@ -222,7 +222,7 @@ export default function ClientHome() {
         {me.visits.length > 0 && (
           <section className="flex flex-col gap-2">
             <h2 className="text-xs font-bold tracking-wider text-muted uppercase px-1">Past visits</h2>
-            <ul className="bg-white rounded-2xl shadow-sm divide-y divide-sand">
+            <ul className="bg-white rounded-[24px] overflow-hidden divide-y divide-sand">
               {me.visits.map((v) => (
                 <li key={v.bill_no} className="flex items-center gap-3 px-4 py-3 text-sm">
                   <span className="flex-1 min-w-0">
@@ -239,7 +239,7 @@ export default function ClientHome() {
         {me.loyalty && me.points_history.length > 0 && (
           <section className="flex flex-col gap-2">
             <h2 className="text-xs font-bold tracking-wider text-muted uppercase px-1">Points history</h2>
-            <ul className="bg-white rounded-2xl shadow-sm divide-y divide-sand">
+            <ul className="bg-white rounded-[24px] overflow-hidden divide-y divide-sand">
               {me.points_history.map((m, i) => (
                 <li key={i} className="flex items-center gap-3 px-4 py-2.5 text-sm">
                   <span className="flex-1 min-w-0">

@@ -119,7 +119,7 @@ export default function BookPage() {
 
   const header = (
     <header className="relative overflow-hidden bg-sidebar text-white px-5 pt-6 pb-5">
-      <div aria-hidden className="absolute -right-14 -top-20 size-52 rounded-full bg-brand opacity-50" />
+      <div aria-hidden className="absolute -right-14 -top-20 size-52 rounded-full bg-bright opacity-40" />
       <div className="relative max-w-xl mx-auto flex items-center gap-3">
         {info.logo_url ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -137,7 +137,7 @@ export default function BookPage() {
           <UserRound size={17} aria-hidden /> My points
         </a>
         {info.phone && (
-          <a href={`tel:${info.phone}`} aria-label="Call" className="size-11 rounded-2xl bg-white/15 grid place-items-center">
+          <a href={`tel:${info.phone}`} aria-label="Call" className="size-11 rounded-full bg-white/15 grid place-items-center">
             <Phone size={18} />
           </a>
         )}
@@ -188,7 +188,7 @@ export default function BookPage() {
         {info.booking.note && <p className="rounded-2xl bg-brand-soft text-brand text-sm font-semibold px-4 py-3">{info.booking.note}</p>}
 
         {info.services.length === 0 ? (
-          <p className="bg-white rounded-2xl p-6 text-center text-muted">No services are open for online booking yet.</p>
+          <p className="bg-white rounded-[24px] p-6 text-center text-muted">No services are open for online booking yet.</p>
         ) : (
           groups.map(([cat, list]) => (
             <section key={cat} className="flex flex-col gap-2">
@@ -200,9 +200,9 @@ export default function BookPage() {
                     key={s.id}
                     aria-pressed={on}
                     onClick={() => setPicked(on ? picked.filter((x) => x !== s.id) : [...picked, s.id])}
-                    className={`flex items-center gap-3 px-4 py-3 rounded-2xl bg-white text-left shadow-sm ${on ? "ring-2 ring-brand" : ""}`}
+                    className={`flex items-center gap-3 px-4 py-3 rounded-[20px] bg-white text-left ${on ? "ring-2 ring-brand" : ""}`}
                   >
-                    <span className={`size-6 rounded-lg grid place-items-center shrink-0 ${on ? "bg-brand text-white" : "border-2 border-line"}`}>{on && <Check size={15} />}</span>
+                    <span className={`size-6 rounded-full grid place-items-center shrink-0 ${on ? "bg-brand text-white" : "border-2 border-line"}`}>{on && <Check size={15} />}</span>
                     <span className="flex-1 min-w-0">
                       <span className="block font-bold">{s.name}</span>
                       <span className="block text-sm text-muted">
@@ -223,7 +223,7 @@ export default function BookPage() {
             <h2 className={label}>Stylist</h2>
             <div className="flex gap-2 overflow-x-auto pb-1">
               {[{ id: "", name: "Anyone", photo_url: null }, ...info.stylists].map((s) => (
-                <button key={s.id || "any"} aria-pressed={stylist === s.id} onClick={() => setStylist(s.id)} className={`shrink-0 w-24 flex flex-col items-center gap-1.5 px-2 py-3 rounded-2xl bg-white shadow-sm text-sm font-bold ${stylist === s.id ? "ring-2 ring-brand" : ""}`}>
+                <button key={s.id || "any"} aria-pressed={stylist === s.id} onClick={() => setStylist(s.id)} className={`shrink-0 w-24 flex flex-col items-center gap-1.5 px-2 py-3 rounded-[20px] bg-white text-sm font-bold ${stylist === s.id ? "ring-2 ring-brand" : ""}`}>
                   {s.id ? (
                     <StylistAvatar name={s.name} photo={s.photo_url} size={56} />
                   ) : (
@@ -242,7 +242,7 @@ export default function BookPage() {
             {days.map((d) => {
               const off = info.booking.days_off.includes(new Date(`${d}T12:00:00Z`).getUTCDay());
               return (
-                <button key={d} disabled={off} aria-pressed={d === day} onClick={() => setDay(d)} className={`shrink-0 w-14 py-2 rounded-2xl flex flex-col items-center disabled:opacity-35 ${d === day ? "bg-brand text-white shadow-md" : "bg-white shadow-sm"}`}>
+                <button key={d} disabled={off} aria-pressed={d === day} onClick={() => setDay(d)} className={`shrink-0 w-14 py-2 rounded-full flex flex-col items-center disabled:opacity-35 ${d === day ? "bg-brand text-white" : "bg-white"}`}>
                   <span className="text-[11px] font-semibold opacity-80">{d === info.today ? "Today" : niceDay(d, { weekday: "short" })}</span>
                   <span className="font-extrabold text-lg">{Number(d.slice(8))}</span>
                   <span className="text-[10px] opacity-70">{niceDay(d, { month: "short" })}</span>
@@ -263,7 +263,7 @@ export default function BookPage() {
           ) : (
             <div className="grid grid-cols-4 gap-2">
               {slots.map((t) => (
-                <button key={t} aria-pressed={t === time} onClick={() => setTime(t)} className={`min-h-11 rounded-xl text-sm font-bold ${t === time ? "bg-brand text-white" : "bg-white shadow-sm"}`}>
+                <button key={t} aria-pressed={t === time} onClick={() => setTime(t)} className={`min-h-11 rounded-full text-sm font-bold ${t === time ? "bg-brand text-white" : "bg-white"}`}>
                   {clock(toMin(t))}
                 </button>
               ))}
@@ -283,12 +283,12 @@ export default function BookPage() {
             </div>
             <div className="grid grid-cols-2 gap-2">
               <label className="sr-only" htmlFor="bk-name">Your name</label>
-              <input id="bk-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" autoComplete="name" className="min-h-12 rounded-xl border border-line px-3" />
+              <input id="bk-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" autoComplete="name" className="min-h-12 rounded-2xl border border-line px-4" />
               <label className="sr-only" htmlFor="bk-phone">Mobile number</label>
-              <input id="bk-phone" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder={info.country === "AE" ? "Mobile (05X XXX XXXX)" : "Mobile number"} inputMode="tel" autoComplete="tel" className="min-h-12 rounded-xl border border-line px-3" />
+              <input id="bk-phone" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder={info.country === "AE" ? "Mobile (05X XXX XXXX)" : "Mobile number"} inputMode="tel" autoComplete="tel" className="min-h-12 rounded-2xl border border-line px-4" />
             </div>
             {error && <p role="alert" className="text-sm text-nonveg">{error}</p>}
-            <button disabled={busy} onClick={book} className="min-h-12 rounded-2xl bg-brand text-white font-bold disabled:opacity-50">
+            <button disabled={busy} onClick={book} className="min-h-12 rounded-full bg-brand text-white font-bold disabled:opacity-50">
               {busy ? "Booking…" : `Book ${niceDay(day, { weekday: "short", day: "numeric", month: "short" })}, ${clock(toMin(time))}`}
             </button>
             <p className="text-xs text-muted text-center">No advance payment. Pay at the salon.</p>
