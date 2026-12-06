@@ -8,8 +8,8 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
     <div className="fixed inset-0 z-40 bg-ink/50 flex items-end sm:items-center justify-center" role="dialog" aria-modal aria-label={title}>
       <div className="bg-white w-full sm:max-w-md rounded-t-[28px] sm:rounded-[28px] p-5 pb-[calc(20px+env(safe-area-inset-bottom))] flex flex-col gap-3 max-h-[92vh] overflow-auto">
         <div className="flex items-center justify-between">
-          <h2 className="font-display text-xl font-bold">{title}</h2>
-          <button aria-label="Close" onClick={onClose} className="size-11 grid place-items-center rounded-2xl bg-track">
+          <h2 className="text-xl font-bold tracking-[-0.02em]">{title}</h2>
+          <button aria-label="Close" onClick={onClose} className="size-11 grid place-items-center rounded-full bg-sand">
             <X size={20} />
           </button>
         </div>

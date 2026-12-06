@@ -249,7 +249,7 @@ function ItemSheet({ item, editable, onClose, onChanged }: { item: MenuItem; edi
               {item.track_stock ? `${fmtQty(item.stock_qty)} ${item.unit} in stock` : "Stock not tracked yet"} · <span className={`text-xs font-bold rounded-full px-2 py-0.5 ${PILL[lv][1]}`}>{PILL[lv][0]}</span>
             </div>
           </div>
-          <button aria-label="Close" onClick={onClose} className="size-11 grid place-items-center rounded-2xl bg-track">
+          <button aria-label="Close" onClick={onClose} className="size-11 grid place-items-center rounded-full bg-sand">
             <X size={20} />
           </button>
         </div>

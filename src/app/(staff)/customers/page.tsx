@@ -133,7 +133,7 @@ export default function CustomersPage() {
                   {c.last_visit ? ` · last ${timeAgo(c.last_visit)}` : ""}
                 </span>
               </Link>
-              <a href={`tel:${c.phone}`} aria-label={`Call ${c.name || c.phone}`} className="size-10 grid place-items-center rounded-lg border border-line">
+              <a href={`tel:${c.phone}`} aria-label={`Call ${c.name || c.phone}`} className="size-10 grid place-items-center rounded-full border border-line">
                 <Phone size={16} />
               </a>
               <button
@@ -166,7 +166,7 @@ export default function CustomersPage() {
                         );
                     });
                 }}
-                className="size-10 grid place-items-center rounded-lg border border-line"
+                className="size-10 grid place-items-center rounded-full border border-line"
               >
                 <Pencil size={16} />
               </button>
@@ -180,7 +180,7 @@ export default function CustomersPage() {
           <form onSubmit={save} className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 pb-[calc(20px+env(safe-area-inset-bottom))] flex flex-col gap-3 max-h-[95vh] overflow-auto">
             <div className="flex items-center justify-between">
               <h2 className="font-display text-xl font-bold">{draft.id ? "Edit customer" : "Add customer"}</h2>
-              <button type="button" aria-label="Close" onClick={() => setDraft(null)} className="size-11 grid place-items-center rounded-xl border border-line">
+              <button type="button" aria-label="Close" onClick={() => setDraft(null)} className="size-11 grid place-items-center rounded-full border border-line">
                 <X size={20} />
               </button>
             </div>

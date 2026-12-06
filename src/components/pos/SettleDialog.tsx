@@ -184,12 +184,12 @@ export function SettleDialog({
       <div className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 pb-[calc(20px+env(safe-area-inset-bottom))] flex flex-col gap-4 max-h-[95vh] overflow-auto">
         <div className="flex items-center justify-between">
           <h2 className="font-display text-xl font-bold">Settle {title}</h2>
-          <button aria-label="Close" onClick={onClose} className="size-11 grid place-items-center rounded-xl border border-line">
+          <button aria-label="Close" onClick={onClose} className="size-11 grid place-items-center rounded-full border border-line">
             <X size={20} />
           </button>
         </div>
 
-        <div className="bg-sand rounded-2xl p-3 text-sm flex flex-col gap-1">
+        <div className="bg-sand rounded-[20px] p-4 text-sm flex flex-col gap-1">
           <Row label="Subtotal" value={money(subtotal)} />
           {allowDiscount && (
           <label className="flex items-center justify-between gap-2">
@@ -254,8 +254,8 @@ export function SettleDialog({
               role="radio"
               aria-checked={mode === m.id}
               onClick={() => setMode(m.id)}
-              className={`min-h-12 rounded-2xl text-sm font-bold ${
-                mode === m.id ? "bg-ink text-white" : "bg-track text-ink"
+              className={`min-h-12 rounded-full text-sm font-bold ${
+                mode === m.id ? "bg-brand text-white" : "bg-sand text-ink"
               }`}
             >
               {m.label}
@@ -364,7 +364,7 @@ export function SettleDialog({
         <button
           onClick={confirm}
           disabled={busy || waiting || (mode === "credit" && (!credit || overLimit))}
-          className="min-h-14 rounded-2xl bg-ok text-white font-bold text-base disabled:opacity-60"
+          className="min-h-14 rounded-full bg-ok text-white font-bold text-base disabled:opacity-60"
         >
           {busy ? "Settling…" : mode === "credit" ? `Settle · ${money(creditAmt)} on credit` : `Settle and close ${money(total)}`}
         </button>

@@ -57,10 +57,11 @@ function LoginForm() {
   }
 
   return (
-    <main className="min-h-screen grid place-items-center p-6">
-      <form onSubmit={submit} className="w-full max-w-sm bg-white rounded-[24px] p-6 flex flex-col gap-4">
+    <main className="min-h-screen grid place-items-center p-4 bg-sidebar">
+      <form onSubmit={submit} className="w-full max-w-sm bg-white rounded-[28px] p-6 md:p-7 flex flex-col gap-4 shadow-[var(--shadow-float)]">
         <div>
-          <h1 className="font-display text-2xl font-bold">POS</h1>
+          <span className="size-12 rounded-full bg-bright text-on-bright grid place-items-center font-extrabold text-lg mb-3" aria-hidden>P</span>
+          <h1 className="font-display">POS</h1>
           <p className="text-sm text-muted">{mode === "signin" ? "Sign in to start billing" : "Create an account (owner or invited staff)"}</p>
         </div>
         <label className="flex flex-col gap-1 text-sm font-semibold">
@@ -70,7 +71,7 @@ function LoginForm() {
             autoComplete="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="min-h-11 border border-line rounded-xl px-3 font-normal text-base"
+            className="min-h-12 border border-line rounded-2xl px-4 font-normal text-base"
             placeholder="owner@yourhotel.com"
           />
         </label>
@@ -81,7 +82,7 @@ function LoginForm() {
             autoComplete={mode === "signin" ? "current-password" : "new-password"}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="min-h-11 border border-line rounded-xl px-3 font-normal text-base"
+            className="min-h-12 border border-line rounded-2xl px-4 font-normal text-base"
           />
         </label>
         {mode === "signin" && (
@@ -94,7 +95,7 @@ function LoginForm() {
         <button
           type="submit"
           disabled={busy}
-          className="min-h-12 rounded-xl bg-brand text-white font-bold disabled:opacity-60"
+          className="min-h-12 rounded-full bg-brand text-white font-bold disabled:opacity-60"
         >
           {busy ? "Please wait…" : mode === "signin" ? "Sign in" : "Create account"}
         </button>

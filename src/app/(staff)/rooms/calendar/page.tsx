@@ -50,9 +50,9 @@ export default function RoomCalendarPage() {
       <header className="flex items-center gap-2 flex-wrap">
         <h1 className="font-display text-2xl font-extrabold tracking-tight flex-1">Bookings</h1>
         <div className="flex items-center gap-1">
-          <button aria-label="Earlier" onClick={() => setStart(addDay(start, -7))} className="size-11 grid place-items-center rounded-xl border border-line bg-white"><ChevronLeft size={20} /></button>
+          <button aria-label="Earlier" onClick={() => setStart(addDay(start, -7))} className="size-11 grid place-items-center rounded-full border border-line bg-white"><ChevronLeft size={20} /></button>
           <button onClick={() => setStart(addDay(todayLocal(), -1))} className="min-h-11 px-3 rounded-xl border border-line bg-white font-bold text-sm">Today</button>
-          <button aria-label="Later" onClick={() => setStart(addDay(start, 7))} className="size-11 grid place-items-center rounded-xl border border-line bg-white"><ChevronRight size={20} /></button>
+          <button aria-label="Later" onClick={() => setStart(addDay(start, 7))} className="size-11 grid place-items-center rounded-full border border-line bg-white"><ChevronRight size={20} /></button>
         </div>
         <button onClick={() => setBooking({})} className="min-h-11 px-4 rounded-xl bg-brand text-white font-bold text-sm flex items-center gap-1.5"><Plus size={17} aria-hidden /> Booking</button>
       </header>

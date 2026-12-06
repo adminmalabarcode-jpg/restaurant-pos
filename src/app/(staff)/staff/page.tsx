@@ -204,14 +204,14 @@ export default function StaffPage() {
                           setError("");
                           setDraft({ kind: "member", userId: m.user_id, email: m.email ?? "", name: m.display_name ?? "", title: m.title ?? "", perms: m.perms });
                         }}
-                        className="size-10 grid place-items-center rounded-lg border border-line"
+                        className="size-10 grid place-items-center rounded-full border border-line"
                       >
                         <Pencil size={16} />
                       </button>
                       <button
                         aria-label={`Remove ${m.display_name || m.email}`}
                         onClick={() => removeMember(m)}
-                        className="size-10 grid place-items-center rounded-lg border border-line text-nonveg"
+                        className="size-10 grid place-items-center rounded-full border border-line text-nonveg"
                       >
                         <Trash2 size={16} />
                       </button>
@@ -251,14 +251,14 @@ export default function StaffPage() {
                 <button
                   aria-label={`Copy invite message for ${i.email}`}
                   onClick={() => copyInvite(i.email)}
-                  className="size-10 grid place-items-center rounded-lg border border-line"
+                  className="size-10 grid place-items-center rounded-full border border-line"
                 >
                   <Copy size={16} />
                 </button>
                 <button
                   aria-label={`Cancel invite for ${i.email}`}
                   onClick={() => cancelInvite(i)}
-                  className="size-10 grid place-items-center rounded-lg border border-line text-nonveg"
+                  className="size-10 grid place-items-center rounded-full border border-line text-nonveg"
                 >
                   <X size={16} />
                 </button>
@@ -280,7 +280,7 @@ export default function StaffPage() {
           >
             <div className="flex items-center justify-between">
               <h2 className="font-display text-xl font-bold">{draft.kind === "invite" ? "Invite staff" : "Edit staff"}</h2>
-              <button type="button" aria-label="Close" onClick={() => setDraft(null)} className="size-11 grid place-items-center rounded-xl border border-line">
+              <button type="button" aria-label="Close" onClick={() => setDraft(null)} className="size-11 grid place-items-center rounded-full border border-line">
                 <X size={20} />
               </button>
             </div>

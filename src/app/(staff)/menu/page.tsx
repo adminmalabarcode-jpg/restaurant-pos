@@ -292,11 +292,11 @@ export default function MenuPage() {
                           });
                           setFile(null);
                         }}
-                        className="size-10 grid place-items-center rounded-lg border border-line"
+                        className="size-10 grid place-items-center rounded-full border border-line"
                       >
                         <Pencil size={16} />
                       </button>
-                      <button aria-label={`Delete ${i.name}`} onClick={() => deleteItem(i)} className="size-10 grid place-items-center rounded-lg border border-line text-nonveg">
+                      <button aria-label={`Delete ${i.name}`} onClick={() => deleteItem(i)} className="size-10 grid place-items-center rounded-full border border-line text-nonveg">
                         <Trash2 size={16} />
                       </button>
                     </>
@@ -313,7 +313,7 @@ export default function MenuPage() {
           <form onSubmit={saveItem} className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 flex flex-col gap-3 max-h-[95vh] overflow-auto">
             <div className="flex items-center justify-between">
               <h2 className="font-display text-xl font-bold">{draft.id ? `Edit ${item}` : `Add ${item}`}</h2>
-              <button type="button" aria-label="Close" onClick={() => setDraft(null)} className="size-11 grid place-items-center rounded-xl border border-line">
+              <button type="button" aria-label="Close" onClick={() => setDraft(null)} className="size-11 grid place-items-center rounded-full border border-line">
                 <X size={20} />
               </button>
             </div>
