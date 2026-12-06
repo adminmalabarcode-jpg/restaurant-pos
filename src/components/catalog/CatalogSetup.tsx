@@ -43,7 +43,7 @@ export function CatalogSetup({
   const countIn = (catId: string) => items.filter((i) => i.category_id === catId).length;
   const countUnit = (code: string) => items.filter((i) => (i.unit ?? "nos") === code).length;
 
-  async function run(fn: () => Promise<{ error: unknown }>, done?: string) {
+  async function run(fn: () => PromiseLike<{ error: unknown }>, done?: string) {
     setBusy(true);
     const { error } = await fn();
     setBusy(false);

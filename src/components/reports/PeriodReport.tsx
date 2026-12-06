@@ -99,11 +99,30 @@ function allKeys(g: Group, from: string, to: string, have: string[]): string[] {
     return out;
   }
   if (g === "month") {
-    for (let y = fy, m = fm; y < ty || (y === ty && m <= tm); m === 12 ? ((m = 1), y++) : m++) out.push(`${y}-${pad(m)}`);
+    let y = fy;
+    let m = fm;
+    while (y < ty || (y === ty && m <= tm)) {
+      out.push(`${y}-${pad(m)}`);
+      m += 1;
+      if (m > 12) {
+        m = 1;
+        y += 1;
+      }
+    }
     return out;
   }
   if (g === "quarter") {
-    for (let y = fy, q = Math.ceil(fm / 3); y < ty || (y === ty && q <= Math.ceil(tm / 3)); q === 4 ? ((q = 1), y++) : q++) out.push(`${y}-Q${q}`);
+    let y = fy;
+    let q = Math.ceil(fm / 3);
+    const tq = Math.ceil(tm / 3);
+    while (y < ty || (y === ty && q <= tq)) {
+      out.push(`${y}-Q${q}`);
+      q += 1;
+      if (q > 4) {
+        q = 1;
+        y += 1;
+      }
+    }
     return out;
   }
   for (let y = fy; y <= ty; y++) out.push(String(y));
