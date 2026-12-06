@@ -27,6 +27,7 @@ const TOGGLES: { key: keyof Settings; label: string; help: string; needs?: keyof
   { key: "show_images_qr", label: "Show item images (guest QR menu)", help: "Guests see dish photos when they scan the table QR.", restaurantOnly: true },
   { key: "auto_print_bill", label: "Auto-print bill after settling", help: "The bill prints as soon as payment is taken." },
   { key: "auto_send_kot", label: "Send KOT when settling", help: "Settling a bill also sends any new items to the kitchen.", needs: "kot" },
+  { key: "table_cleaning", label: "Tables need cleaning after payment", help: "A paid table shows as Cleaning until someone taps Mark clean on the Tables screen.", needs: "tables" },
   { key: "print_kot", label: "Print KOT slips", help: "Print a paper slip for every KOT. Turn off if the kitchen works only from the Kitchen screen.", needs: "kot" },
 ];
 

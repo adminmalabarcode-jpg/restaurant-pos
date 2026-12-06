@@ -44,7 +44,7 @@ export function MenuCard({
       type="button"
       onClick={onAdd}
       aria-label={`Add ${item.name}, ${money(item.price)}${qty > 0 ? `, ${fmtQty(qty)} in bill` : ""}${out ? ", out of stock" : ""}`}
-      className={`group relative text-left bg-white rounded-2xl p-3 flex flex-col gap-2.5 min-h-[112px] border-2 transition-[border-color,box-shadow,transform] ${qty > 0 ? "border-brand" : "border-transparent shadow-[var(--shadow-card)] hover:border-line"}`}
+      className={`group relative text-left bg-white rounded-[20px] p-3 flex flex-col gap-2.5 min-h-[112px] border-2 transition-[border-color,box-shadow,transform] ${qty > 0 ? "border-brand" : "border-transparent shadow-[var(--shadow-card)] hover:border-line"}`}
     >
       {showImage && (
         <span className="relative block h-24 sm:h-28 -mx-1 -mt-1 rounded-xl overflow-hidden" style={{ background: tone.soft }}>
@@ -84,7 +84,7 @@ export function MenuCard({
           {money(item.price)}
           {item.unit && !["nos", "plate", "service"].includes(item.unit) && <span className="text-xs font-sans font-medium text-muted"> /{item.unit}</span>}
         </span>
-        <span className="size-9 rounded-xl bg-track text-brand grid place-items-center group-hover:bg-brand group-hover:text-white transition-colors" aria-hidden>
+        <span className="size-9 rounded-full bg-sand text-brand grid place-items-center group-hover:bg-brand group-hover:text-white transition-colors" aria-hidden>
           <Plus size={17} strokeWidth={2.8} />
         </span>
       </span>

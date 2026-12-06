@@ -70,6 +70,13 @@ function useAlertsLoader() {
         if (leaving) out.push({ key: "leave", title: `${leaving} guest${leaving > 1 ? "s" : ""} leaving today`, sub: "Take payment and check out", href: "/rooms", tone: "warn", count: leaving });
       })());
     }
+    if (mods.tables && can("billing")) {
+      jobs.push((async () => {
+        const { count } = await supabase.from("table_reservations").select("id", { count: "exact", head: true }).eq("restaurant_id", restaurant.id).eq("status", "booked")
+          .gte("at", new Date(Date.now() - 30 * 60_000).toISOString()).lt("at", new Date(Date.now() + 3 * 3600_000).toISOString());
+        if (count) out.push({ key: "booking", title: `${count} table booking${count > 1 ? "s" : ""} in the next 3 hours`, sub: "See them on the Tables screen", href: "/tables", tone: "info", count });
+      })());
+    }
     if (mods.appointments && allowed("appointments") && can("billing")) {
       jobs.push((async () => {
         const { count } = await supabase.from("appointments").select("id", { count: "exact", head: true }).eq("restaurant_id", restaurant.id).eq("status", "booked").gte("starts_at", new Date().toISOString()).lt("starts_at", endOfDay());
@@ -81,7 +88,7 @@ function useAlertsLoader() {
     setAlerts(out.sort((a, b) => rank[a.tone] - rank[b.tone]));
     setLoaded(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [supabase, restaurant.id, mods.stock, mods.khata, mods.rooms, mods.appointments]);
+  }, [supabase, restaurant.id, mods.stock, mods.khata, mods.rooms, mods.appointments, mods.tables]);
 
   useEffect(() => {
     load();

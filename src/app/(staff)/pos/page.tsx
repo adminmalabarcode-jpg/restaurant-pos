@@ -260,6 +260,7 @@ function PosScreen() {
             .filter((i) => i.menu_item_id)
             .map((i) => ({ key: newKey(), menuItemId: i.menu_item_id!, name: i.name, price: Number(i.unit_price), qty: Number(i.qty), note: i.note, unit: i.unit ?? "nos", stylistId: (i as OrderItem & { stylist_id?: string | null }).stylist_id ?? null })),
         );
+        if (params.get("pay") === "1") setAutoPay(true);
       })();
     } else if (paramTable) {
       resetBill();
@@ -328,6 +329,14 @@ function PosScreen() {
 
   // Phones: the bill opens as a full-screen sheet with its buttons pinned to the bottom.
   const [sheetOpen, setSheetOpen] = useState(false);
+  // Opened from Tables with "Take payment": go straight to the payment screen once the bill has loaded.
+  const [autoPay, setAutoPay] = useState(false);
+  useEffect(() => {
+    if (!autoPay || !orderId || lines.length === 0) return;
+    setAutoPay(false);
+    run("settle");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoPay, orderId, lines.length]);
   // Lodge: guests staying now, so a restaurant or room-service bill can go on their room bill.
   const [roomGuests, setRoomGuests] = useState<{ id: string; guest_name: string; room: string }[]>([]);
   const [roomPick, setRoomPick] = useState(false);
@@ -696,15 +705,15 @@ function PosScreen() {
         )}
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
           <div className="flex items-center gap-3 lg:mr-auto">
-            <h1 className="font-display text-2xl font-bold hidden md:block">New order</h1>
-            <div role="tablist" aria-label="Order type" className="flex-1 md:flex-none flex bg-track rounded-2xl p-1 gap-1">
+            <h1 className="text-[28px] font-semibold tracking-[-0.03em] hidden md:block">New order</h1>
+            <div role="tablist" aria-label="Order type" className="flex-1 md:flex-none flex bg-white rounded-full p-1 gap-1">
               {typeTabs.map((t) => (
                 <button
                   key={t}
                   role="tab"
                   aria-selected={orderType === t}
                   onClick={() => setOrderType(t)}
-                  className={`flex-1 md:flex-none px-4 min-h-10 rounded-xl text-sm font-bold ${orderType === t ? "bg-white text-ink shadow-sm" : "text-muted hover:text-ink"}`}
+                  className={`flex-1 md:flex-none px-4 min-h-10 rounded-full text-sm font-bold transition-colors ${orderType === t ? "bg-ink text-white" : "text-ink-2 hover:bg-sand"}`}
                 >
                   {orderTypeLabel(t, terms)}
                 </button>
@@ -713,21 +722,21 @@ function PosScreen() {
           </div>
           <div className="flex flex-col sm:flex-row gap-3">
             {hasLevels && (
-              <div role="tablist" aria-label="Price level" className="flex bg-track rounded-2xl p-1 gap-1">
+              <div role="tablist" aria-label="Price level" className="flex bg-white rounded-full p-1 gap-1">
                 {PRICE_LEVELS.map((pl) => (
                   <button
                     key={pl.value}
                     role="tab"
                     aria-selected={priceLevel === pl.value}
                     onClick={() => changeLevel(pl.value)}
-                    className={`flex-1 sm:flex-none px-3 min-h-10 rounded-xl text-sm font-bold ${priceLevel === pl.value ? "bg-white text-ink shadow-sm" : "text-muted hover:text-ink"}`}
+                    className={`flex-1 sm:flex-none px-3 min-h-10 rounded-full text-sm font-bold transition-colors ${priceLevel === pl.value ? "bg-ink text-white" : "text-ink-2 hover:bg-sand"}`}
                   >
                     {pl.label}
                   </button>
                 ))}
               </div>
             )}
-            <label className="flex-1 sm:min-w-[260px] flex items-center gap-2 bg-white border border-line rounded-2xl px-4 min-h-12 focus-within:ring-2 focus-within:ring-brand">
+            <label className="flex-1 sm:min-w-[260px] flex items-center gap-2 bg-white rounded-full px-4 min-h-12 focus-within:ring-2 focus-within:ring-brand">
               <Search size={18} className="text-muted" aria-hidden />
               <span className="sr-only">Search menu</span>
               <input
@@ -768,7 +777,7 @@ function PosScreen() {
                 role="tab"
                 aria-selected={on}
                 onClick={() => setCat(c.id)}
-                className={`shrink-0 whitespace-nowrap px-4 min-h-10 rounded-full text-sm font-bold flex items-center gap-1.5 border ${on ? "bg-ink text-white border-ink" : "bg-white text-ink-2 border-line hover:border-muted"}`}
+                className={`shrink-0 whitespace-nowrap px-4 min-h-10 rounded-full text-sm font-bold flex items-center gap-1.5 border transition-colors ${on ? "bg-brand text-white border-brand" : "bg-white text-ink-2 border-line hover:border-[#d6d6d1]"}`}
               >
                 {c.name}
                 <span className="opacity-60 font-semibold">{n}</span>
@@ -805,7 +814,7 @@ function PosScreen() {
       <aside
         id="bill"
         aria-label="Current bill"
-        className={`${sheetOpen ? "fixed inset-0 z-40 flex" : "hidden"} md:flex md:sticky md:top-[calc(var(--topbar-h)+12px)] md:h-[calc(100vh-var(--topbar-h)-24px)] md:w-[350px] lg:w-[390px] md:shrink-0 flex-col bg-white md:border-l md:border-line`}
+        className={`${sheetOpen ? "fixed inset-0 z-40 flex" : "hidden"} md:flex md:sticky md:top-[calc(var(--topbar-h)+12px)] md:h-[calc(100vh-var(--topbar-h)-24px)] md:w-[350px] lg:w-[390px] md:shrink-0 flex-col bg-white md:rounded-[24px] md:mr-3 md:overflow-hidden`}
       >
         <div className="shrink-0 flex items-center justify-between gap-3 px-4 pt-[calc(16px+env(safe-area-inset-top))] md:pt-5 pb-3 md:px-5 border-b border-line">
           <div className="flex items-center gap-3 min-w-0">

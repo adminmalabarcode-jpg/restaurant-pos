@@ -76,6 +76,7 @@ export interface Settings {
   show_images_qr: boolean;
   auto_print_bill: boolean;
   auto_send_kot: boolean;
+  table_cleaning?: boolean;
   gst_rate: number;
   delivery_fee: number;
   bill_footer: string | null;
@@ -244,6 +245,19 @@ export interface DiningTable {
   seats: number;
   sort: number;
   shape?: TableShape;
+  cleaning_since?: string | null;
+}
+
+export interface TableReservation {
+  id: string;
+  restaurant_id: string;
+  table_id: string | null;
+  guest_name: string;
+  phone: string | null;
+  guests: number;
+  at: string;
+  note: string;
+  status: "booked" | "seated" | "cancelled" | "no_show";
 }
 
 export interface Order {

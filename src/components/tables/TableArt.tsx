@@ -2,7 +2,7 @@
 
 import type { TableShape } from "@/lib/types";
 
-export type TableStatus = "free" | "seated" | "billed";
+export type TableStatus = "free" | "seated" | "billed" | "reserved" | "cleaning";
 
 /** Drawing box; everything is placed in % of it, so the art scales to any tile. */
 const W = 200;
@@ -91,14 +91,21 @@ export function TableArt({
 }) {
   const g = geometry(drawShape(shape, seats), seats);
   const n = Math.max(1, Math.min(seats, 16));
-  const col = status === "billed" ? "var(--color-warn)" : "var(--color-brand)";
-  const face = status === "free" ? "var(--color-card)" : status === "billed" ? "var(--color-warn-soft)" : "var(--color-brand-soft)";
-  const edge = status === "free" ? "var(--color-chair)" : col;
-  const ink = status === "free" ? "var(--color-ink)" : status === "billed" ? "var(--color-warn-ink)" : "var(--color-brand-text)";
+  const busy = status === "seated" || status === "billed";
+  const col = status === "billed" ? "var(--color-ink)" : "var(--color-bright)";
+  const face =
+    status === "seated" ? "linear-gradient(160deg, var(--color-bright), var(--color-brand))"
+    : status === "billed" ? "var(--color-ink)"
+    : status === "reserved" ? "#eff5ff"
+    : status === "cleaning" ? "var(--color-track)"
+    : "var(--color-card)";
+  const edge = status === "free" ? "#22c55e" : status === "reserved" ? "#3b82f6" : status === "cleaning" ? "#a3a39c" : status === "billed" ? "var(--color-ink)" : "var(--color-brand)";
+  const ink = status === "seated" ? "#ffffff" : status === "billed" ? "var(--color-sand)" : status === "reserved" ? "#1e3a8a" : "var(--color-ink)";
+  const chairIdle = status === "free" ? "#bbf7d0" : status === "reserved" ? "#bfdbfe" : "var(--color-chair)";
   return (
     <div className="relative w-full" style={{ aspectRatio: `${W} / ${H}` }} aria-hidden>
       {Array.from({ length: n }, (_, i) => {
-        const out = status !== "free" && i < guests;
+        const out = busy && i < guests;
         const [x, y, r] = g.chair(i, out ? 16 : 3);
         return (
           <span
@@ -110,8 +117,8 @@ export function TableArt({
               width: pctX(CW),
               height: pctY(CH),
               transform: `rotate(${r}deg)`,
-              background: out ? col : "var(--color-chair)",
-              boxShadow: out ? "0 3px 0 rgba(0,0,0,.18), 0 6px 10px rgba(22,21,26,.18)" : "0 3px 0 var(--color-chair-edge)",
+              background: out ? col : chairIdle,
+              boxShadow: out ? "0 3px 0 rgba(0,0,0,.18), 0 6px 10px rgba(22,21,26,.18)" : "0 2px 0 rgba(0,0,0,.08)",
             }}
           />
         );
@@ -126,7 +133,7 @@ export function TableArt({
           borderRadius: g.radius,
           background: face,
           border: `2px solid ${edge}`,
-          boxShadow: `0 6px 0 ${status === "free" ? "var(--color-chair-edge)" : "rgba(0,0,0,.16)"}, 0 14px 20px rgba(22,21,26,.14)`,
+          boxShadow: busy ? "0 6px 0 rgba(0,0,0,.16), 0 14px 20px rgba(22,21,26,.14)" : "0 4px 0 rgba(0,0,0,.06)",
         }}
       >
         <span className="font-display font-extrabold text-[15px] leading-none" style={{ color: ink }}>{label}</span>
