@@ -11,6 +11,8 @@ import { loc } from "@/lib/locale";
 import { useNotify } from "@/components/Notify";
 import { Sheet } from "@/components/Sheet";
 import { Stepper } from "@/components/lodge/BookingSheet";
+import { StayExtras } from "@/components/lodge/StayExtras";
+import { StayConsents } from "@/components/lodge/StayConsents";
 import { SOURCE, addDay, dayLabel, formCText, isOta, nights, pushChannel } from "@/lib/lodge";
 import type { Order, OrderItem, Room, RoomType, Stay, StayPayment } from "@/lib/types";
 
@@ -21,7 +23,9 @@ export default function StayPage() {
   const { id } = useParams<{ id: string }>();
   const supabase = supabaseBrowser();
   const router = useRouter();
-  const { restaurant, can } = useStaff();
+  const { restaurant, settings, can } = useStaff();
+  const consentOn = Boolean(settings.modules.consent) && restaurant.allowed_modules?.consent === true;
+  const [pending, setPending] = useState<string[]>([]);
   const { toast, confirm } = useNotify();
   const [stay, setStay] = useState<Stay | null>(null);
   const [types, setTypes] = useState<RoomType[]>([]);
@@ -134,6 +138,10 @@ export default function StayPage() {
         {stay.notes && <div className="col-span-full text-ink-2">Note: {stay.notes}</div>}
       </section>
 
+      {consentOn && <StayConsents stay={stay} hotel={restaurant.name} onPending={setPending} />}
+
+      <StayExtras stay={stay} nights={n} editable={(stay.status === "booked" || stay.status === "in_house") && (!order || order.status === "open")} onChanged={load} />
+
       {(stay.status === "booked" || stay.status === "in_house") && (
         <div className="flex flex-wrap gap-2">
           <button onClick={() => setPanel("move")} className="min-h-11 px-4 rounded-xl border border-line bg-white font-bold text-sm">{room ? "Change room" : "Choose room"}</button>
@@ -223,7 +231,7 @@ export default function StayPage() {
         </div>
       )}
 
-      {panel === "checkin" && <CheckIn stay={stay} rooms={rooms} busyRooms={busyRooms} busy={busy} error={error} onClose={() => { setPanel(null); setError(""); }}
+      {panel === "checkin" && <CheckIn stay={stay} rooms={rooms} busyRooms={busyRooms} busy={busy} error={error} pending={consentOn ? pending : []} canSkip={can("settings")} onClose={() => { setPanel(null); setError(""); }}
         onSubmit={(info) => act("check_in", info, "Checked in")} />}
       {panel === "move" && (
         <Sheet title="Choose a room" onClose={() => { setPanel(null); setError(""); }}>
@@ -295,9 +303,10 @@ function Row({ label, value, muted }: { label: string; value: string; muted?: bo
 }
 const field = "min-h-12 rounded-xl border border-line px-3 text-[15px] text-ink bg-white";
 
-function CheckIn({ stay, rooms, busyRooms, busy, error, onClose, onSubmit }: {
-  stay: Stay; rooms: Room[]; busyRooms: { room_id: string }[]; busy: boolean; error: string; onClose: () => void; onSubmit: (info: Record<string, unknown>) => void;
+function CheckIn({ stay, rooms, busyRooms, busy, error, pending, canSkip, onClose, onSubmit }: {
+  stay: Stay; rooms: Room[]; busyRooms: { room_id: string }[]; busy: boolean; error: string; pending: string[]; canSkip: boolean; onClose: () => void; onSubmit: (info: Record<string, unknown>) => void;
 }) {
+  const [skip, setSkip] = useState(false);
   const [foreign, setForeign] = useState(stay.foreign_guest || (stay.guest_country ? stay.guest_country !== "IN" && stay.guest_country !== "AE" : false));
   const [name, setName] = useState(stay.guest_name);
   const [phone, setPhone] = useState(stay.guest_phone ?? "");
@@ -348,11 +357,22 @@ function CheckIn({ stay, rooms, busyRooms, busy, error, onClose, onSubmit }: {
           {free.filter((r) => r.id !== stay.room_id).map((r) => <option key={r.id} value={r.id}>Room {r.number}{r.status === "dirty" ? " (to clean)" : ""}</option>)}
         </select>
       </label>
+      {pending.length > 0 && (
+        <div role="alert" className="rounded-xl bg-warn-soft text-warn-ink p-3 text-sm flex flex-col gap-2">
+          <span><strong>Not signed yet:</strong> {pending.join(", ")}. Close this and use WhatsApp or Sign here in Consent forms.</span>
+          {canSkip && (
+            <label className="flex items-center gap-2 font-bold">
+              <input type="checkbox" checked={skip} onChange={(e) => setSkip(e.target.checked)} className="size-5 accent-[var(--color-brand)]" />
+              Check in without them (manager)
+            </label>
+          )}
+        </div>
+      )}
       {chosen?.status === "dirty" && <p className="text-xs font-bold text-warn-ink">Room {chosen.number} is not cleaned yet. Checking in anyway marks it as the guest&apos;s.</p>}
       {error && <p role="alert" className="text-sm font-semibold text-nonveg">{error}</p>}
-      <button disabled={busy || !roomId} onClick={() => onSubmit({
+      <button disabled={busy || !roomId || (pending.length > 0 && !skip)} onClick={() => onSubmit({
         room_id: roomId, guest_name: name, guest_phone: phone, foreign_guest: foreign, id_type: foreign ? "Passport" : idType, id_number: foreign ? passport : idNo,
-        nationality, passport_no: passport, visa_no: visa, adults, children, allow_dirty: chosen?.status === "dirty",
+        nationality, passport_no: passport, visa_no: visa, adults, children, allow_dirty: chosen?.status === "dirty", skip_consent: skip,
       })} className="min-h-14 rounded-2xl bg-brand text-white font-extrabold text-[16px] disabled:opacity-50">{busy ? "Checking in…" : `Check in to room ${chosen?.number ?? ""}`}</button>
     </Sheet>
   );

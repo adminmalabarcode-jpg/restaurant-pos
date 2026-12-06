@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, BedDouble, CalendarDays, FileWarning, LogIn, LogOut, Plus, Sparkles, Wrench } from "lucide-react";
+import { AlertTriangle, BedDouble, CalendarDays, FileWarning, LogIn, LogOut, Plus, Search, Sparkles, Wrench } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useStaff } from "@/lib/staff-context";
 import { errorText } from "@/lib/format";
@@ -85,7 +85,7 @@ export default function FrontDeskPage() {
         <Link href="/rooms/calendar" className="hidden sm:flex min-h-11 px-4 rounded-xl border border-line bg-white font-bold text-sm items-center gap-2">
           <CalendarDays size={17} aria-hidden /> Calendar
         </Link>
-        <button onClick={() => setBooking({ walkIn: true })} className="min-h-11 px-4 rounded-xl border border-line bg-white font-bold text-sm">Walk-in</button>
+        <Link href="/rooms/find" className="min-h-11 px-4 rounded-xl border border-line bg-white font-bold text-sm flex items-center gap-1.5"><Search size={17} aria-hidden /> Find room</Link>
         <button onClick={() => setBooking({})} className="min-h-11 px-4 rounded-xl bg-brand text-white font-bold text-sm flex items-center gap-1.5">
           <Plus size={17} aria-hidden /> Booking
         </button>

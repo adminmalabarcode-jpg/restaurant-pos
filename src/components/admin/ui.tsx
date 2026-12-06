@@ -1,6 +1,6 @@
 "use client";
 
-import { Bike, BookOpen, CalendarDays, Gift, ChefHat, FileText, Package, RotateCcw, ClipboardList, LayoutGrid, Scissors, Store, Users, UtensilsCrossed, BarChart3, ReceiptText, BedDouble } from "lucide-react";
+import { Bike, BookOpen, CalendarDays, Gift, ChefHat, FileText, Package, RotateCcw, ClipboardList, LayoutGrid, Scissors, Store, Users, UtensilsCrossed, BarChart3, ReceiptText, BedDouble, FileSignature } from "lucide-react";
 import type { AllowedModules, BusinessType } from "@/lib/types";
 import { FEATURES, HEALTH, daysLeft, healthOf, type Biz } from "@/lib/admin";
 import { toneByKey } from "@/lib/palette";
@@ -103,6 +103,7 @@ export function BizAvatar({ b, size = "md" }: { b: Pick<Biz, "name" | "brand_col
 
 const FEATURE_ICON: Record<keyof AllowedModules, typeof Store> = {
   rooms: BedDouble,
+  consent: FileSignature,
   dine_in: UtensilsCrossed,
   tables: LayoutGrid,
   kot: ReceiptText,

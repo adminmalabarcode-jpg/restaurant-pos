@@ -1,6 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import {
-  BarChart3, BedDouble, BellRing, BookOpen, CalendarDays, CalendarRange, Globe, BedSingle, ChefHat, ClipboardList, FileText, Gift, Landmark, LayoutGrid, Package,
+  BarChart3, BedDouble, BellRing, BookOpen, CalendarDays, CalendarRange, Globe, BedSingle, SearchCheck, ChefHat, ClipboardList, FileText, Gift, Landmark, LayoutGrid, Package,
   Percent, ReceiptText, RotateCcw, Settings as SettingsIcon, Truck, UserCog, Users, UtensilsCrossed, Wallet,
 } from "lucide-react";
 import type { Restaurant, Settings } from "@/lib/types";
@@ -64,6 +64,7 @@ export function navFor({ restaurant, settings, can, isOwner, openBills = 0 }: In
 
   const items: NavItem[] = [
     ...item(roomsOn, "/rooms", "Front desk", "Rooms", "Arrivals, in house, leaving, rooms to clean", BedDouble, "Sell"),
+    ...item(roomsOn, "/rooms/find", "Find a room", "Find", "Free rooms and prices for any dates", SearchCheck, "Sell"),
     ...item(roomsOn, "/rooms/calendar", "Bookings", "Bookings", "Room calendar, all sites in one place", CalendarRange, "Sell"),
     ...item(can("billing"), "/pos", "New order", "Order", "Make a bill", ReceiptText, "Sell"),
     ...item(tablesOn, "/tables", "Tables", "Tables", "Who is sitting where", LayoutGrid, "Sell"),
@@ -92,7 +93,7 @@ export function navFor({ restaurant, settings, can, isOwner, openBills = 0 }: In
 
   // Phones: Order and Bills, then the two or three most useful pages for this business, then More.
   const core = roomsOn
-    ? ["/rooms", "/rooms/calendar", "/pos"].filter((h) => items.some((i) => i.href === h))
+    ? ["/rooms", "/rooms/find", "/rooms/calendar", "/pos"].filter((h) => items.some((i) => i.href === h))
     : items.filter((i) => i.href === "/pos" || i.href === "/held").map((i) => i.href);
   const optional = [...(roomsOn ? ["/customers"] : []), "/calendar", "/tables", "/kitchen", "/khata", "/stock", "/customers"].filter((h) => items.some((i) => i.href === h));
   const phoneTabs = [...new Set([...core, ...optional])].slice(0, 4);

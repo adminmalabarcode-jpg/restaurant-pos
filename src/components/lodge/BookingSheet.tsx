@@ -1,20 +1,20 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Minus, Plus } from "lucide-react";
 import { Sheet } from "@/components/Sheet";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useStaff } from "@/lib/staff-context";
 import { errorText, money } from "@/lib/format";
 import { addDay, dayLabel, pushChannel } from "@/lib/lodge";
-import type { Room, RoomType, Stay } from "@/lib/types";
+import type { Room, RoomExtra, RoomType, Stay } from "@/lib/types";
 
 type Props = {
   types: RoomType[];
   rooms: Room[];
   stays: Stay[];
   today: string;
-  start?: { day?: string; roomId?: string; walkIn?: boolean };
+  start?: { day?: string; roomId?: string; typeId?: string; walkIn?: boolean; nights?: number; adults?: number; children?: number; roomTotal?: number };
   onClose: () => void;
   onSaved: (id: string, walkIn: boolean) => void;
 };
@@ -30,16 +30,23 @@ export function BookingSheet({ types, rooms, stays, today, start, onClose, onSav
   const supabase = supabaseBrowser();
   const { restaurant } = useStaff();
   const startRoom = rooms.find((r) => r.id === start?.roomId);
-  const [typeId, setTypeId] = useState(startRoom?.room_type_id ?? types[0]?.id ?? "");
+  const [typeId, setTypeId] = useState(startRoom?.room_type_id ?? start?.typeId ?? types[0]?.id ?? "");
   const [roomId, setRoomId] = useState(start?.roomId ?? "");
   const [checkIn, setCheckIn] = useState(start?.day ?? today);
-  const [n, setN] = useState(1);
+  const [n, setN] = useState(start?.nights ?? 1);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
-  const [adults, setAdults] = useState(2);
-  const [children, setChildren] = useState(0);
+  const [adults, setAdults] = useState(start?.adults ?? 2);
+  const [children, setChildren] = useState(start?.children ?? 0);
+  const [extras, setExtras] = useState<RoomExtra[]>([]);
+  const [picked, setPicked] = useState<Record<string, number>>({});
+  useEffect(() => {
+    supabase.from("room_extras").select("*").eq("restaurant_id", restaurant.id).eq("active", true).order("sort")
+      .then(({ data }) => setExtras((data ?? []) as RoomExtra[]));
+  }, [supabase, restaurant.id]);
   const type = types.find((t) => t.id === typeId);
-  const [rate, setRate] = useState(String(type?.base_rate ?? ""));
+  // Empty price = the price list for each night (seasonal prices apply). A number = that price every night.
+  const [rate, setRate] = useState("");
   const [source, setSource] = useState<string>(start?.walkIn ? "walk_in" : "direct");
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
@@ -56,7 +63,6 @@ export function BookingSheet({ types, rooms, stays, today, start, onClose, onSav
   function pickType(id: string) {
     setTypeId(id);
     setRoomId("");
-    setRate(String(types.find((t) => t.id === id)?.base_rate ?? ""));
   }
 
   async function save() {
@@ -73,11 +79,21 @@ export function BookingSheet({ types, rooms, stays, today, start, onClose, onSav
     });
     setBusy(false);
     if (error) return setError(errorText(error));
+    const id = (data as { id: string }).id;
+    for (const [extraId, qty] of Object.entries(picked)) {
+      if (qty <= 0) continue;
+      const { error: e } = await supabase.rpc("set_stay_extra", { p_stay: id, p_extra: extraId, p_qty: qty });
+      if (e) setError(`Booking saved, but ${extras.find((x) => x.id === extraId)?.name ?? "an extra"} was not added: ${errorText(e)}`);
+    }
     pushChannel(restaurant.id, { from: checkIn, to: checkOut });
-    onSaved((data as { id: string }).id, source === "walk_in" && checkIn === today);
+    onSaved(id, source === "walk_in" && checkIn === today);
   }
 
-  const total = (Number(rate) || 0) * n;
+  const extrasTotal = extras.reduce((a, x) => a + (picked[x.id] ?? 0) * Number(x.price) * (x.per_night ? n : 1), 0);
+  const roomTotal = rate !== ""
+    ? (Number(rate) || 0) * n
+    : start?.roomTotal != null && typeId === start.typeId && n === start.nights && checkIn === start.day ? start.roomTotal : (type?.base_rate ?? 0) * n;
+  const total = roomTotal + extrasTotal;
   return (
     <Sheet title={source === "walk_in" ? "Walk-in" : "New booking"} onClose={onClose}>
       <div className="flex flex-col gap-4">
@@ -139,8 +155,19 @@ export function BookingSheet({ types, rooms, stays, today, start, onClose, onSav
         </div>
         <label className="flex flex-col gap-1 text-xs font-bold text-muted">
           Price a night
-          <input value={rate} onChange={(e) => setRate(e.target.value.replace(/[^0-9.]/g, ""))} inputMode="decimal" className="min-h-12 rounded-xl border border-line px-3 text-[15px] font-semibold text-ink bg-white" />
+          <input value={rate} placeholder={`From price list (${money(type?.base_rate ?? 0)} usual)`} onChange={(e) => setRate(e.target.value.replace(/[^0-9.]/g, ""))} inputMode="decimal" className="min-h-12 rounded-xl border border-line px-3 text-[15px] font-semibold text-ink bg-white" />
         </label>
+        {extras.length > 0 && (
+          <div className="flex flex-col gap-2">
+            <span className="text-xs font-bold text-muted">Extras</span>
+            {extras.map((x) => (
+              <div key={x.id} className="flex items-center gap-3">
+                <span className="flex-1 text-sm"><span className="font-semibold">{x.name}</span> <span className="text-muted">{money(x.price)}{x.per_night ? "/night" : ""}</span></span>
+                <Stepper value={picked[x.id] ?? 0} min={0} max={x.stock ?? 20} onChange={(q) => setPicked({ ...picked, [x.id]: q })} label={x.name} />
+              </div>
+            ))}
+          </div>
+        )}
         <label className="flex flex-col gap-1 text-xs font-bold text-muted">
           Note (optional)
           <input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Early arrival, extra bed…" className="min-h-12 rounded-xl border border-line px-3 text-[15px] text-ink bg-white" />

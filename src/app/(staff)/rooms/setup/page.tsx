@@ -10,6 +10,7 @@ import { Sheet } from "@/components/Sheet";
 import { useLodge } from "@/lib/useLodge";
 import { addDay, pushChannel } from "@/lib/lodge";
 import type { LodgeSettings, Room, RoomType } from "@/lib/types";
+import { ExtrasSetup, ConsentSetup } from "@/components/lodge/LodgeSetupParts";
 
 const field = "min-h-12 rounded-xl border border-line px-3 text-[15px] text-ink bg-white";
 
@@ -98,6 +99,9 @@ export default function RoomSetupPage() {
           </label>
         )}
       </section>
+
+      <ExtrasSetup />
+      {restaurant.allowed_modules?.consent === true && settings.modules.consent && <ConsentSetup />}
 
       {editType && <TypeSheet t={editType} onClose={() => setEditType(null)} onSaved={() => { setEditType(null); reload(); pushChannel(restaurant.id, { rates: true }); }} />}
       {addRooms && <AddRoomsSheet typeId={addRooms} typeName={types.find((t) => t.id === addRooms)?.name ?? ""} existing={rooms} onClose={() => setAddRooms(null)} onSaved={() => { setAddRooms(null); reload(); pushChannel(restaurant.id); }} />}

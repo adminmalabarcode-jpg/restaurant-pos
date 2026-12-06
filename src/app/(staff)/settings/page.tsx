@@ -178,7 +178,7 @@ export default function SettingsPage() {
           <div className="flex justify-between gap-3"><span className="text-muted">Staff logins</span><span className="font-semibold">up to {restaurant.max_staff}</span></div>
           <span className="text-muted">Your software provider sets the country, type, plan and which features you get.</span>
         </div>
-        {MODULE_LABELS.filter((m) => allowed?.[m.key] !== false && (m.key !== "rooms" || restaurant.business_type === "lodge")).map((m) => (
+        {MODULE_LABELS.filter((m) => (m.key === "consent" ? allowed?.consent === true : allowed?.[m.key] !== false) && (!["rooms", "consent"].includes(m.key) || restaurant.business_type === "lodge")).map((m) => (
           <Switch key={m.key} label={m.label} help={m.hint} on={mods[m.key]} disabled={!editable} onFlip={() => flipModule(m.key)} />
         ))}
       </section>

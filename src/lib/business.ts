@@ -37,9 +37,10 @@ export const MODULE_LABELS: { key: keyof Modules; label: string; hint: string }[
   { key: "appointments", label: "Appointments and online booking", hint: "Calendar per stylist, booking link for clients" },
   { key: "loyalty", label: "Loyalty, packages and memberships", hint: "Points on every bill, prepaid packs, member discounts" },
   { key: "rooms", label: "Rooms and front desk", hint: "Bookings, check-in, room bills, Booking.com and Agoda" },
+  { key: "consent", label: "Guest consent forms", hint: "Guests read and sign your forms online before check-in" },
 ];
 
-export const DEFAULT_MODULES: Modules = { dine_in: true, tables: true, kot: true, kitchen: true, delivery: true, stock: false, khata: false, quotes: false, returns: false, appointments: false, loyalty: false, rooms: false };
+export const DEFAULT_MODULES: Modules = { dine_in: true, tables: true, kot: true, kitchen: true, delivery: true, stock: false, khata: false, quotes: false, returns: false, appointments: false, loyalty: false, rooms: false, consent: true };
 
 export function modulesOf(m: Partial<Modules> | null | undefined): Modules {
   return { ...DEFAULT_MODULES, ...(m ?? {}) };

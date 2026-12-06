@@ -49,6 +49,7 @@ export interface Modules {
   appointments: boolean;
   loyalty: boolean;
   rooms: boolean;
+  consent: boolean;
 }
 
 export interface Customer {
@@ -398,7 +399,53 @@ export interface Stay {
   order_id: string | null;
   conflict: string | null;
   notes: string;
+  consent_token: string | null;
+  consent_sent_at: string | null;
   created_at: string;
+}
+
+export interface RoomExtra {
+  id: string;
+  restaurant_id: string;
+  name: string;
+  price: number;
+  per_night: boolean;
+  tax_rate: number | null;
+  stock: number | null;
+  active: boolean;
+  sort: number;
+}
+
+export interface StayExtra {
+  id: string;
+  stay_id: string;
+  extra_id: string;
+  name: string;
+  price: number;
+  per_night: boolean;
+  qty: number;
+}
+
+export interface ConsentForm {
+  id: string;
+  restaurant_id: string;
+  title: string;
+  body: string;
+  needs_signature: boolean;
+  required: boolean;
+  active: boolean;
+  sort: number;
+}
+
+export interface StayConsent {
+  id: string;
+  stay_id: string;
+  form_id: string;
+  title: string;
+  body: string;
+  signed_name: string;
+  signature: string | null;
+  signed_at: string;
 }
 
 export interface StayPayment {
