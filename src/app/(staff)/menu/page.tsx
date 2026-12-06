@@ -2,12 +2,15 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { loc, TAX_CATEGORIES } from "@/lib/locale";
-import { ImagePlus, Pencil, Plus, Trash2, X } from "lucide-react";
+import { FileUp, ImagePlus, Layers, Pencil, Plus, Search, Store, Trash2, X } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useStaff } from "@/lib/staff-context";
 import { useNotify } from "@/components/Notify";
 import { errorText, money } from "@/lib/format";
-import type { Category, MenuItem, TaxCategory } from "@/lib/types";
+import type { Category, MenuItem, TaxCategory, Unit } from "@/lib/types";
+import { CatalogSetup } from "@/components/catalog/CatalogSetup";
+import { ImportSheet } from "@/components/catalog/ImportSheet";
+import { DECIMAL_UNITS } from "@/lib/shopKinds";
 import { VegMark } from "@/components/pos/MenuCard";
 import { UNITS, termsOf } from "@/lib/business";
 import { IMAGE_ACCEPT, imageExt, imageProblem } from "@/lib/upload";
@@ -56,16 +59,26 @@ export default function MenuPage() {
   const [items, setItems] = useState<MenuItem[]>([]);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [file, setFile] = useState<File | null>(null);
-  const [newCat, setNewCat] = useState("");
+  const [units, setUnits] = useState<Unit[]>([]);
+  const [setup, setSetup] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [search, setSearch] = useState("");
+  const [catFilter, setCatFilter] = useState<string>("all");
+  const [shopKind, setShopKind] = useState<string | null | undefined>(settings.shop_kind);
+  const isShop = restaurant.business_type === "retail";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
-    const [c, m] = await Promise.all([
+    const [c, m, u, k] = await Promise.all([
       supabase.from("categories").select("*").eq("restaurant_id", restaurant.id).order("sort"),
       supabase.from("menu_items").select("*").eq("restaurant_id", restaurant.id).order("sort"),
+      supabase.from("units").select("*").eq("restaurant_id", restaurant.id).order("sort").order("code"),
+      supabase.from("restaurant_settings").select("shop_kind").eq("restaurant_id", restaurant.id).single(),
     ]);
     if (c.error || m.error) setError(errorText(c.error || m.error));
+    setUnits((u.data ?? []) as Unit[]);
+    if (!k.error) setShopKind((k.data as { shop_kind: string | null }).shop_kind);
     setCategories((c.data ?? []) as Category[]);
     setItems(((m.data ?? []) as MenuItem[]).map((i) => ({ ...i, price: Number(i.price) })));
   }, [supabase, restaurant.id]);
@@ -73,17 +86,6 @@ export default function MenuPage() {
   useEffect(() => {
     load();
   }, [load]);
-
-  async function addCategory(e: React.FormEvent) {
-    e.preventDefault();
-    if (!newCat.trim()) return;
-    const { error } = await supabase
-      .from("categories")
-      .insert({ restaurant_id: restaurant.id, name: newCat.trim(), sort: categories.length + 1 });
-    if (error) return setError(errorText(error));
-    setNewCat("");
-    load();
-  }
 
   async function deleteCategory(c: Category) {
     if (!(await confirm({ title: `Delete category "${c.name}"?`, body: `Its ${terms.items.toLowerCase()} stay, without a category.`, confirmLabel: "Delete", danger: true }))) return;
@@ -177,16 +179,31 @@ export default function MenuPage() {
     load();
   }
 
+  const q = search.trim().toLowerCase();
   const groups = [
     ...categories.map((c) => ({ id: c.id, name: c.name, cat: c as Category | null })),
     { id: "", name: "No category", cat: null },
-  ];
+  ].filter((g) => catFilter === "all" || g.id === catFilter);
+  const matches = (i: MenuItem) => !q || i.name.toLowerCase().includes(q) || (i.barcode ?? "").includes(q) || (i.hsn ?? "").includes(q);
+  const unitCodes = Array.from(new Set([...units.map((u) => u.code), ...UNITS.filter(() => units.length === 0)]));
 
   return (
     <div className="px-4 md:px-6 pt-4 md:pt-2 pb-8 flex flex-col gap-5 max-w-4xl w-full mx-auto">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-2xl font-bold">{terms.catalog}</h1>
+        <div>
+          <h1 className="font-display">{terms.catalog}</h1>
+          <p className="text-sm text-muted">{items.length} {terms.items.toLowerCase()} · {categories.length} categories · {units.length} units</p>
+        </div>
         {editable && (
+          <div className="flex flex-wrap gap-2">
+          <button onClick={() => setSetup(true)} className="flex items-center gap-2 min-h-11 px-4 rounded-full bg-white font-bold text-sm">
+            <Layers size={17} aria-hidden /> Categories &amp; units
+          </button>
+          {!isRestaurant && (
+            <button onClick={() => setImporting(true)} className="flex items-center gap-2 min-h-11 px-4 rounded-full bg-white font-bold text-sm">
+              <FileUp size={17} aria-hidden /> Import
+            </button>
+          )}
           <button
             onClick={() => {
               setDraft({ ...EMPTY, category_id: categories[0]?.id ?? "" });
@@ -196,28 +213,43 @@ export default function MenuPage() {
           >
             <Plus size={18} /> Add {item}
           </button>
+          </div>
         )}
       </div>
       <p className="text-sm text-muted -mt-3">{`Switch a ${item} off when it runs out or is unavailable. It disappears from billing${isRestaurant ? " and the guest QR menu" : ""}.`}</p>
 
       {error && <p role="alert" className="text-sm text-nonveg">{error}</p>}
 
-      {editable && (
-        <form onSubmit={addCategory} className="flex gap-2">
-          <input
-            aria-label="New category"
-            value={newCat}
-            onChange={(e) => setNewCat(e.target.value)}
-            placeholder={isRestaurant ? "New category, e.g. Desserts" : "New category"}
-            className="flex-1 min-h-11 rounded-xl border border-line px-3 bg-white"
-          />
-          <button className="min-h-11 px-4 rounded-xl border border-ink font-semibold">Add category</button>
-        </form>
+      {editable && isShop && !shopKind && (
+        <button onClick={() => setSetup(true)} className="bg-white rounded-[24px] p-5 flex items-center gap-4 text-left">
+          <span className="size-12 rounded-full bg-bright text-on-bright grid place-items-center shrink-0"><Store size={22} aria-hidden /></span>
+          <span className="flex-1 min-w-0">
+            <span className="block font-bold">What kind of shop is this?</span>
+            <span className="block text-sm text-muted">Grocery, hardware, medical, fashion… Pick one to get its usual categories and units ready.</span>
+          </span>
+          <span className="min-h-10 px-4 rounded-full bg-ink text-white font-bold text-sm grid place-items-center shrink-0">Choose</span>
+        </button>
+      )}
+
+      <label className="flex items-center gap-2 bg-white rounded-full px-4 min-h-12">
+        <Search size={18} className="text-muted" aria-hidden />
+        <span className="sr-only">Search {terms.items.toLowerCase()}</span>
+        <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={isRestaurant ? "Search dishes" : "Search name, barcode or HSN"} className="flex-1 min-w-0 bg-transparent outline-none text-sm" />
+      </label>
+
+      {categories.length > 1 && (
+        <div className="flex gap-2 overflow-x-auto -mx-4 px-4 pb-1 -mt-2">
+          {[{ id: "all", name: "All" }, ...categories, ...(items.some((i) => !i.category_id) ? [{ id: "", name: "No category" }] : [])].map((c) => (
+            <button key={c.id || "none"} onClick={() => setCatFilter(c.id)} className={`whitespace-nowrap px-4 min-h-10 rounded-full text-sm font-bold ${catFilter === c.id ? "bg-brand text-white" : "bg-white text-ink"}`}>
+              {c.name}
+            </button>
+          ))}
+        </div>
       )}
 
       {groups.map((g) => {
-        const list = items.filter((i) => (i.category_id ?? "") === g.id);
-        if (!g.cat && list.length === 0) return null;
+        const list = items.filter((i) => (i.category_id ?? "") === g.id && matches(i));
+        if ((!g.cat || q) && list.length === 0) return null;
         return (
           <section key={g.id || "none"} className="flex flex-col gap-2">
             <div className="flex items-center justify-between">
@@ -308,9 +340,14 @@ export default function MenuPage() {
         );
       })}
 
+      {setup && (
+        <CatalogSetup restaurantId={restaurant.id} categories={categories} units={units} items={items} shopKind={shopKind} isShop={isShop} onChanged={load} onClose={() => setSetup(false)} />
+      )}
+      {importing && <ImportSheet restaurantId={restaurant.id} items={items} categories={categories} onDone={load} onClose={() => setImporting(false)} />}
+
       {draft && (
         <div className="fixed inset-0 z-40 bg-ink/50 flex items-end sm:items-center justify-center" role="dialog" aria-modal aria-label={`${terms.item} details`}>
-          <form onSubmit={saveItem} className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 flex flex-col gap-3 max-h-[95vh] overflow-auto">
+          <form onSubmit={saveItem} className="bg-white w-full sm:max-w-md rounded-t-[28px] sm:rounded-[28px] p-5 flex flex-col gap-3 max-h-[95vh] overflow-auto">
             <div className="flex items-center justify-between">
               <h2 className="font-display text-xl font-bold">{draft.id ? `Edit ${item}` : `Add ${item}`}</h2>
               <button type="button" aria-label="Close" onClick={() => setDraft(null)} className="size-11 grid place-items-center rounded-full border border-line">
@@ -344,10 +381,14 @@ export default function MenuPage() {
                 <input
                   list="units"
                   value={draft.unit}
-                  onChange={(e) => setDraft({ ...draft, unit: e.target.value.toLowerCase() })}
+                  onChange={(e) => {
+                    const code = e.target.value.toLowerCase().replace(/\s/g, "");
+                    const known = units.find((u) => u.code === code);
+                    setDraft({ ...draft, unit: code, allow_decimal: known ? known.allow_decimal : DECIMAL_UNITS.includes(code) ? true : draft.allow_decimal });
+                  }}
                   className="min-h-11 rounded-xl border border-line px-3 font-normal"
                 />
-                <datalist id="units">{UNITS.map((u) => <option key={u} value={u} />)}</datalist>
+                <datalist id="units">{unitCodes.map((u) => <option key={u} value={u} />)}</datalist>
               </label>
               <label className="flex items-center gap-2 text-sm self-end min-h-11">
                 <input type="checkbox" checked={draft.allow_decimal} onChange={(e) => setDraft({ ...draft, allow_decimal: e.target.checked })} className="size-5 accent-brand" />

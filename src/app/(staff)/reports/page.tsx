@@ -9,8 +9,39 @@ import { errorText, money, prettyDay, shiftDate, timeOf, todayLocal } from "@/li
 import { ORDER_TYPE_LABEL, type OrderType } from "@/lib/types";
 import { hourLabel, METHOD_LABEL, type DayReport } from "@/lib/report-types";
 import { usePrintQueue } from "@/components/PrintQueue";
+import { PeriodReport, type PeriodMode } from "@/components/reports/PeriodReport";
+
+const MODES: [PeriodMode | "day", string][] = [
+  ["day", "Day"],
+  ["week", "Week"],
+  ["month", "Month"],
+  ["quarter", "Quarter"],
+  ["year", "Year"],
+  ["custom", "Custom"],
+];
 
 export default function ReportsPage() {
+  const { can } = useStaff();
+  const [mode, setMode] = useState<PeriodMode | "day">("day");
+  if (!can("reports")) {
+    return <p className="p-6 text-muted">You do not have permission to see reports. Ask the owner.</p>;
+  }
+  const bar = (
+    <>
+      <h1 className="font-display">Reports</h1>
+      <div role="tablist" aria-label="Report period" className="flex gap-1 p-1 bg-sand rounded-full overflow-x-auto self-start max-w-full">
+        {MODES.map(([k, l]) => (
+          <button key={k} role="tab" aria-selected={mode === k} onClick={() => setMode(k)} className={`min-h-10 px-4 rounded-full text-sm font-bold whitespace-nowrap ${mode === k ? "bg-ink text-white" : "text-ink-2"}`}>
+            {l}
+          </button>
+        ))}
+      </div>
+    </>
+  );
+  return mode === "day" ? <DayReportView bar={bar} /> : <PeriodReport mode={mode} bar={bar} />;
+}
+
+function DayReportView({ bar }: { bar: React.ReactNode }) {
   const supabase = supabaseBrowser();
   const { restaurant, can } = useStaff();
   const allowed = can("reports");
@@ -82,8 +113,9 @@ export default function ReportsPage() {
 
   return (
     <div className="px-4 md:px-6 pt-4 md:pt-2 pb-8 flex flex-col gap-4 max-w-5xl w-full mx-auto">
+      {bar}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display">Day-end report</h1>
+        <h2 className="text-lg font-bold">Day-end report</h2>
         <div className="flex items-center gap-2">
           <button aria-label="Previous day" onClick={() => setDay(shiftDate(day, -1))} className="size-11 grid place-items-center rounded-full bg-white">
             <ChevronLeft size={18} />

@@ -92,6 +92,7 @@ export interface Settings {
   vat_first_month: number;
   invoice_lang: "en" | "en_ar";
   lodge?: LodgeSettings;
+  shop_kind?: string | null;
 }
 
 export type ReminderKind = "confirm" | "before" | "rebook" | "birthday" | "miss";
@@ -191,6 +192,15 @@ export interface Appointment {
   total: number;
   note: string | null;
   order_id: string | null;
+}
+
+export interface Unit {
+  id: string;
+  restaurant_id: string;
+  code: string;
+  name: string;
+  allow_decimal: boolean;
+  sort: number;
 }
 
 export interface Category {
