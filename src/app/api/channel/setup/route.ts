@@ -41,22 +41,38 @@ export async function POST(request: Request) {
 
     if (body.action === "property") {
       if (propertyId) return NextResponse.json({ ok: true, propertyId });
-      const { data: r } = await db.from("restaurants").select("name, address, phone, country, time_zone").eq("id", rid).single();
-      const { data: types } = await db.from("room_types").select("id, name, base_rate, max_adults, max_children").eq("restaurant_id", rid).order("sort");
-      const { data: me } = await db.auth.getUser();
-      const rr = r as { name: string; address: string | null; country: string; time_zone: string };
-      const res = await zs<{ data: { id?: number; property?: { id: number } } }>("POST", "/properties", {
+      const [{ data: r }, { data: types }, { data: rooms }, { data: me }] = await Promise.all([
+        db.from("restaurants").select("name, address, phone, country, time_zone, gstin").eq("id", rid).single(),
+        db.from("room_types").select("id, name, base_rate, max_adults, max_children").eq("restaurant_id", rid).order("sort"),
+        db.from("rooms").select("room_type_id").eq("restaurant_id", rid),
+        db.auth.getUser(),
+      ]);
+      const rr = r as { name: string; address: string | null; phone: string | null; country: string; time_zone: string; gstin: string | null };
+      if (!rr.phone) return NextResponse.json({ error: "Add the hotel's phone number in Settings first." }, { status: 400 });
+      const count = new Map<string, number>();
+      for (const x of (rooms ?? []) as { room_type_id: string }[]) count.set(x.room_type_id, (count.get(x.room_type_id) ?? 0) + 1);
+      const list = ((types ?? []) as RoomType[]).filter((t) => (count.get(t.id) ?? 0) > 0).slice(0, 20);
+      if (list.length === 0) return NextResponse.json({ error: "Add room types and rooms first." }, { status: 400 });
+      const lines = (rr.address ?? "").split(/\n|,/).map((x) => x.trim()).filter(Boolean);
+      const res = await zs<{ data: { id?: number } }>("POST", "/properties", {
         idempotencyKey: `property-${rid}`,
         body: {
-          name: rr.name,
-          ownerEmail: me.user?.email,
+          name: rr.name.slice(0, 120),
+          owner: { name: rr.name.slice(0, 120), email: me.user?.email, phone: rr.phone },
+          address: { line1: lines[0] ?? rr.name, city: lines.at(-1) ?? lines[0] ?? rr.name, country: rr.country },
           currency: rr.country === "AE" ? "AED" : "INR",
           timezone: rr.time_zone,
-          address: { line1: rr.address ?? rr.name, city: "", state: "", postalCode: "", country: rr.country },
-          roomTypes: ((types ?? []) as RoomType[]).slice(0, 20).map((t) => ({ ref: t.id, name: t.name, defaultRate: Number(t.base_rate), maxAdults: t.max_adults, maxChildren: t.max_children })),
+          ...(rr.country === "IN" && rr.gstin ? { taxId: rr.gstin } : {}),
+          roomTypes: list.map((t) => ({
+            ref: t.id,
+            name: t.name.slice(0, 80),
+            roomCount: Math.min(50, Math.max(1, count.get(t.id) ?? 1)),
+            defaultRate: Math.max(1, Number(t.base_rate) || 1),
+            adults: Math.min(10, Math.max(1, Number(t.max_adults) || 2)),
+          })),
         },
       });
-      propertyId = res.data.id ?? res.data.property?.id ?? null;
+      propertyId = res.data.id ?? null;
       if (!propertyId) throw new Error("The channel manager did not return a hotel id");
       await db.rpc("save_channel_settings", { p_restaurant: rid, p_info: { zs_property_id: propertyId } });
       return NextResponse.json({ ok: true, propertyId });
@@ -65,26 +81,58 @@ export async function POST(request: Request) {
     if (!propertyId) return NextResponse.json({ error: "Create the hotel at the channel manager first." }, { status: 400 });
 
     if (body.action === "catalog") {
-      const { data: types } = await db.from("room_types").select("id, name, base_rate, max_adults, max_children").eq("restaurant_id", rid).order("sort");
-      const list = (types ?? []) as RoomType[];
-      await zs("PUT", "/catalog/room-types", { propertyId, body: { roomTypes: list.map((t) => ({ ref: t.id, name: t.name, maxAdults: t.max_adults, maxChildren: t.max_children })) } });
-      await zs("PUT", "/catalog/rate-plans", {
+      const [{ data: types }, { data: rooms }] = await Promise.all([
+        db.from("room_types").select("id, name, base_rate, max_adults, max_children").eq("restaurant_id", rid).order("sort"),
+        db.from("rooms").select("room_type_id").eq("restaurant_id", rid),
+      ]);
+      const count = new Map<string, number>();
+      for (const r of (rooms ?? []) as { room_type_id: string }[]) count.set(r.room_type_id, (count.get(r.room_type_id) ?? 0) + 1);
+      // A room type with no rooms yet cannot be sold, so it is not sent.
+      const list = ((types ?? []) as RoomType[]).filter((t) => (count.get(t.id) ?? 0) > 0).slice(0, 50);
+      if (list.length === 0) return NextResponse.json({ error: "Add rooms to your room types first." }, { status: 400 });
+      const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.round(Number(n) || 0)));
+      const rt = await zs<{ data: { items?: { ref: string; id: number }[] } }>("PUT", "/catalog/room-types", {
         propertyId,
-        body: { ratePlans: list.map((t) => ({ ref: `rp-${t.id}`, roomTypeRef: t.id, name: "Room only", mealPlan: "EP", occupancy: t.max_adults, refundable: true, defaultRate: Number(t.base_rate) })) },
+        body: {
+          roomTypes: list.map((t) => ({
+            ref: t.id,
+            name: t.name.slice(0, 80),
+            roomCount: clamp(count.get(t.id) ?? 1, 1, 200),
+            adults: clamp(t.max_adults, 1, 12),
+            children: clamp(t.max_children, 0, 8),
+          })),
+        },
       });
-      const cat = await zs<{ data: { roomTypes?: { id: number; ref?: string }[]; ratePlans?: { id: number; ref?: string; roomTypeRef?: string }[] } }>("GET", "/catalog", { propertyId });
+      const rp = await zs<{ data: { items?: { ref: string; id: number }[] } }>("PUT", "/catalog/rate-plans", {
+        propertyId,
+        body: {
+          ratePlans: list.map((t) => ({
+            ref: `rp-${t.id}`,
+            roomTypeRef: t.id,
+            name: "Room only",
+            mealPlan: "EP",
+            occupancy: clamp(t.max_adults, 1, 12),
+            refundable: true,
+            defaultRate: Math.max(1, Number(t.base_rate) || 1),
+          })),
+        },
+      });
       const mapped = list.map((t) => ({
         id: t.id,
-        zs_room_type_id: cat.data.roomTypes?.find((x) => x.ref === t.id)?.id ?? null,
-        zs_rate_plan_id: cat.data.ratePlans?.find((x) => x.ref === `rp-${t.id}`)?.id ?? null,
+        zs_room_type_id: rt.data.items?.find((x) => x.ref === t.id)?.id ?? null,
+        zs_rate_plan_id: rp.data.items?.find((x) => x.ref === `rp-${t.id}`)?.id ?? null,
       }));
       await db.rpc("save_channel_settings", { p_restaurant: rid, p_info: { room_types: mapped } });
       return NextResponse.json({ ok: true, mapped });
     }
 
     if (body.action === "connect") {
-      const res = await zs<{ data: { url?: string; connectUrl?: string } }>("POST", "/connect-links", { body: { propertyId, expiresInHours: 72, channel: body.channel } });
-      return NextResponse.json({ ok: true, url: res.data.url ?? res.data.connectUrl });
+      const CHANNEL: Record<string, string> = { booking_com: "bookingcom", agoda: "agoda", expedia: "expedia", mmt: "gommt", airbnb: "airbnb" };
+      const channel = CHANNEL[body.channel ?? ""];
+      if (!channel) return NextResponse.json({ error: "Unknown booking site" }, { status: 400 });
+      const res = await zs<{ data: { url?: string | null } }>("POST", "/connect-links", { body: { propertyId: Number(propertyId), channel, expiresInHours: 72 } });
+      if (!res.data.url) return NextResponse.json({ error: "The channel manager did not return a link. Try again." }, { status: 502 });
+      return NextResponse.json({ ok: true, url: res.data.url });
     }
 
     return NextResponse.json({ error: "Unknown action" }, { status: 400 });
