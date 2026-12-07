@@ -81,17 +81,17 @@ export default function ChannelsPage() {
   return (
     <div className="px-4 md:px-6 pt-4 md:pt-2 pb-8 max-w-2xl w-full mx-auto flex flex-col gap-4">
       <header>
-        <h1 className="font-display text-2xl font-extrabold tracking-tight">Online bookings</h1>
+        <h1 className="font-display">Online bookings</h1>
         <p className="text-sm text-muted">Booking.com, Agoda and other sites get your free rooms and prices from here, and their bookings come straight to the front desk. A room sold on one site closes on all of them.</p>
       </header>
 
       {configured === false && (
-        <div className="rounded-2xl bg-warn-soft text-warn-ink p-4 text-sm">The channel manager is not switched on for this app yet. Ask your software provider; nothing else is needed from you.</div>
+        <div className="rounded-[20px] bg-warn-soft text-warn-ink p-4 text-sm">The channel manager is not switched on for this app yet. Ask your software provider; nothing else is needed from you.</div>
       )}
 
       <Step n={1} done={step > 1} title="Create your hotel at the channel manager" active={step === 1}>
         <p className="text-sm text-muted">Uses your hotel name, address and room types. Done once.</p>
-        <button disabled={!configured || busy !== "" || types.length === 0} onClick={() => run("property", {}, "Hotel created")} className="min-h-12 px-5 rounded-xl bg-brand text-white font-bold disabled:opacity-50">{busy === "property" ? "Creating…" : "Create hotel"}</button>
+        <button disabled={!configured || busy !== "" || types.length === 0} onClick={() => run("property", {}, "Hotel created")} className="min-h-12 px-5 rounded-full bg-brand text-white font-bold disabled:opacity-50">{busy === "property" ? "Creating…" : "Create hotel"}</button>
         {types.length === 0 && <p className="text-xs text-muted">Add room types in Rooms and prices first.</p>}
       </Step>
 
@@ -102,14 +102,14 @@ export default function ChannelsPage() {
             <li key={t.id} className="flex justify-between"><span className="font-semibold">{t.name}</span><span className={t.zs_room_type_id ? "text-ok font-bold" : "text-muted"}>{t.zs_room_type_id ? `Matched #${t.zs_room_type_id}` : "Not sent"}</span></li>
           ))}
         </ul>
-        <button disabled={!ch?.zs_property_id || busy !== ""} onClick={() => run("catalog", {}, "Room types sent")} className="min-h-12 px-5 rounded-xl bg-brand text-white font-bold disabled:opacity-50">{busy === "catalog" ? "Sending…" : "Send room types"}</button>
+        <button disabled={!ch?.zs_property_id || busy !== ""} onClick={() => run("catalog", {}, "Room types sent")} className="min-h-12 px-5 rounded-full bg-brand text-white font-bold disabled:opacity-50">{busy === "catalog" ? "Sending…" : "Send room types"}</button>
       </Step>
 
       <Step n={3} done={false} title="Connect each booking site" active={step === 3}>
         <p className="text-sm text-muted">Opens a secure page where you sign in to the site and approve the link. Your password never comes to this app.</p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           {SITES.map((s) => (
-            <button key={s.key} disabled={step < 3 || busy !== ""} onClick={() => run("connect", { channel: s.key })} className="min-h-12 rounded-xl border border-line bg-white font-bold flex items-center gap-3 px-4 disabled:opacity-50">
+            <button key={s.key} disabled={step < 3 || busy !== ""} onClick={() => run("connect", { channel: s.key })} className="min-h-12 rounded-full bg-white font-bold flex items-center gap-3 px-4 disabled:opacity-50">
               <span className="size-3 rounded-full" style={{ background: s.color }} aria-hidden />{s.label}<ExternalLink size={15} className="ml-auto text-muted" aria-hidden />
             </button>
           ))}
@@ -117,7 +117,7 @@ export default function ChannelsPage() {
       </Step>
 
       {ch?.zs_property_id && (
-        <section className="bg-white rounded-2xl p-4 shadow-[var(--shadow-card)] flex flex-col gap-4">
+        <section className="bg-white rounded-[24px] p-5 flex flex-col gap-4">
           <label className="flex items-center gap-3 min-h-12">
             <input type="checkbox" checked={ch.enabled} onChange={(e) => save({ enabled: e.target.checked })} className="size-5 accent-[var(--color-brand)]" />
             <span className="flex-1"><span className="font-bold block">Sell rooms online</span><span className="text-sm text-muted">Off: the sites show you as full; bookings already made still come in.</span></span>
@@ -132,14 +132,14 @@ export default function ChannelsPage() {
             {ch.last_push_error && <span className="text-nonveg font-semibold">Problem: {ch.last_push_error}</span>}
           </div>
           <button disabled={busy !== ""} onClick={async () => { setBusy("push"); const r = await pushChannel(restaurant.id, { rates: true }); setBusy(""); toast(r?.ok ? "Rooms and prices sent to every site" : r?.error ?? r?.skipped ?? "Could not send", r?.ok ? "ok" : "error"); load(); }}
-            className="min-h-12 rounded-xl border border-line font-bold flex items-center justify-center gap-2"><RefreshCw size={16} aria-hidden /> {busy === "push" ? "Sending…" : "Send all rooms and prices now"}</button>
+            className="min-h-12 rounded-full bg-white font-bold flex items-center justify-center gap-2"><RefreshCw size={16} aria-hidden /> {busy === "push" ? "Sending…" : "Send all rooms and prices now"}</button>
           <p className="text-xs text-muted">Everything is also sent again every night at 3 am, in case anything was missed.</p>
         </section>
       )}
 
       {events.length > 0 && (
-        <section className="bg-white rounded-2xl p-4 shadow-[var(--shadow-card)]">
-          <h2 className="font-extrabold mb-2">Recent messages</h2>
+        <section className="bg-white rounded-[24px] p-5">
+          <h2 className="text-lg font-bold mb-2">Recent messages</h2>
           <ul className="text-sm flex flex-col gap-1.5">
             {events.map((e) => (
               <li key={e.id} className="flex justify-between gap-3">
@@ -156,10 +156,10 @@ export default function ChannelsPage() {
 
 function Step({ n, title, done, active, children }: { n: number; title: string; done: boolean; active: boolean; children: React.ReactNode }) {
   return (
-    <section className={`rounded-2xl p-4 flex flex-col gap-3 ${active ? "bg-white shadow-[var(--shadow-card)]" : "bg-white/60"}`}>
+    <section className={`rounded-[24px] p-5 flex flex-col gap-3 ${active ? "bg-white ring-2 ring-[var(--color-bright)]" : "bg-white/70"}`}>
       <div className="flex items-center gap-3">
-        <span className={`size-8 rounded-full grid place-items-center font-extrabold text-sm ${done ? "bg-ok text-white" : active ? "bg-brand text-white" : "bg-track text-muted"}`}>{done ? <Check size={16} /> : n}</span>
-        <h2 className={`font-extrabold ${active || done ? "" : "text-muted"}`}>{title}</h2>
+        <span className={`size-8 rounded-full grid place-items-center font-bold text-sm ${done ? "bg-ok text-white" : active ? "bg-bright text-on-bright" : "bg-sand text-muted"}`}>{done ? <Check size={16} /> : n}</span>
+        <h2 className={`text-lg font-bold ${active || done ? "" : "text-muted"}`}>{title}</h2>
       </div>
       {(active || n === 3) && <div className="flex flex-col gap-3 pl-11">{children}</div>}
     </section>
