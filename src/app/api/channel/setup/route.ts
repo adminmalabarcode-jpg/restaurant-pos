@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { userDb, zs, zsConfigured } from "@/lib/zimmerstack";
+import { addDays, todayIn, userDb, zs, zsConfigured } from "@/lib/zimmerstack";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -31,12 +31,13 @@ export async function POST(request: Request) {
 
   try {
     if (body.action === "status") {
-      if (!propertyId) return NextResponse.json({ ok: true, configured: true, propertyId: null });
+      if (!propertyId) return NextResponse.json({ ok: true, configured: true, sandbox: (process.env.ZS_API_KEY ?? "").startsWith("zsk_test_"), propertyId: null });
       const [channels, sync] = await Promise.all([
         zs<{ data: unknown }>("GET", "/channels", { propertyId }).catch((e) => ({ data: { error: String(e.message ?? e) } })),
         zs<{ data: unknown }>("GET", "/sync", { propertyId }).catch((e) => ({ data: { error: String(e.message ?? e) } })),
       ]);
-      return NextResponse.json({ ok: true, configured: true, propertyId, channels: channels.data, sync: sync.data });
+      const sandbox = (process.env.ZS_API_KEY ?? "").startsWith("zsk_test_");
+      return NextResponse.json({ ok: true, configured: true, sandbox, propertyId, channels: channels.data, sync: sync.data });
     }
 
     if (body.action === "property") {
@@ -133,6 +134,30 @@ export async function POST(request: Request) {
       const res = await zs<{ data: { url?: string | null } }>("POST", "/connect-links", { body: { propertyId: Number(propertyId), channel, expiresInHours: 72 } });
       if (!res.data.url) return NextResponse.json({ error: "The channel manager did not return a link. Try again." }, { status: 502 });
       return NextResponse.json({ ok: true, url: res.data.url });
+    }
+
+    if (body.action === "test_booking") {
+      // Sandbox only: ZimmerStack makes a pretend booking and sends it back through the webhook.
+      if (!(process.env.ZS_API_KEY ?? "").startsWith("zsk_test_")) {
+        return NextResponse.json({ error: "Test bookings work only with a test key." }, { status: 400 });
+      }
+      const { data: t } = await db
+        .from("room_types")
+        .select("id, max_adults, zs_room_type_id")
+        .eq("restaurant_id", rid)
+        .not("zs_room_type_id", "is", null)
+        .order("sort")
+        .limit(1)
+        .maybeSingle();
+      const rt = t as { id: string; max_adults: number; zs_room_type_id: number } | null;
+      if (!rt) return NextResponse.json({ error: "Send your room types first." }, { status: 400 });
+      const { data: rr } = await db.from("restaurants").select("time_zone").eq("id", rid).single();
+      const checkIn = addDays(todayIn((rr as { time_zone: string }).time_zone), 7);
+      const res = await zs<{ data: { reference?: string; guestName?: string } }>("POST", "/sandbox/bookings", {
+        propertyId,
+        body: { roomTypeId: rt.zs_room_type_id, checkIn, nights: 2, adults: Math.min(6, Math.max(1, rt.max_adults)), otaName: "Booking.com" },
+      });
+      return NextResponse.json({ ok: true, reference: res.data.reference, guest: res.data.guestName, checkIn });
     }
 
     return NextResponse.json({ error: "Unknown action" }, { status: 400 });

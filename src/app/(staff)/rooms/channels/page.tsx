@@ -30,6 +30,7 @@ export default function ChannelsPage() {
   const [types, setTypes] = useState<RoomType[]>([]);
   const [events, setEvents] = useState<Ev[]>([]);
   const [configured, setConfigured] = useState<boolean | null>(null);
+  const [sandbox, setSandbox] = useState(false);
   const [busy, setBusy] = useState("");
 
   const load = useCallback(async () => {
@@ -43,8 +44,9 @@ export default function ChannelsPage() {
     setTypes((t.data ?? []) as RoomType[]);
     setEvents((e.data ?? []) as Ev[]);
     try {
-      const s = await channelSetup<{ configured: boolean }>(restaurant.id, "status");
+      const s = await channelSetup<{ configured: boolean; sandbox?: boolean }>(restaurant.id, "status");
       setConfigured(s.configured !== false);
+      setSandbox(Boolean(s.sandbox));
     } catch {
       setConfigured(false);
     }
@@ -55,6 +57,18 @@ export default function ChannelsPage() {
   }, [load]);
 
   if (!can("settings")) return <p className="p-6 text-muted">Only the owner or a manager can connect booking sites.</p>;
+
+  async function testBooking() {
+    setBusy("test_booking");
+    try {
+      const r = await channelSetup<{ reference?: string; guest?: string; checkIn?: string }>(restaurant.id, "test_booking");
+      toast(`Test booking ${r.reference ?? ""} for ${r.guest ?? "a guest"} sent. It should appear here in a few seconds.`, "ok");
+      setTimeout(() => load(), 6000);
+    } catch (e) {
+      toast(errorText(e), "error");
+    }
+    setBusy("");
+  }
 
   async function run(action: string, extra: Record<string, unknown> = {}, ok?: string) {
     setBusy(action);
@@ -134,6 +148,18 @@ export default function ChannelsPage() {
           <button disabled={busy !== ""} onClick={async () => { setBusy("push"); const r = await pushChannel(restaurant.id, { rates: true }); setBusy(""); toast(r?.ok ? "Rooms and prices sent to every site" : r?.error ?? r?.skipped ?? "Could not send", r?.ok ? "ok" : "error"); load(); }}
             className="min-h-12 rounded-full bg-white font-bold flex items-center justify-center gap-2"><RefreshCw size={16} aria-hidden /> {busy === "push" ? "Sending…" : "Send all rooms and prices now"}</button>
           <p className="text-xs text-muted">Everything is also sent again every night at 3 am, in case anything was missed.</p>
+        </section>
+      )}
+
+      {sandbox && step >= 3 && (
+        <section className="bg-white rounded-[24px] p-5 flex flex-col gap-3">
+          <div>
+            <h2 className="text-lg font-bold">Test mode</h2>
+            <p className="text-sm text-muted">You are on a test key. Make a pretend Booking.com booking a week from today and watch it reach the front desk.</p>
+          </div>
+          <button onClick={testBooking} disabled={busy !== ""} className="min-h-12 rounded-full bg-ink text-white font-bold disabled:opacity-50">
+            {busy === "test_booking" ? "Sending…" : "Make a test booking"}
+          </button>
         </section>
       )}
 
