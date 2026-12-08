@@ -10,7 +10,9 @@ import { TYPE_LABEL, cash, daysLeft, healthOf, inr, relTime, type Biz } from "@/
 import type { BusinessType } from "@/lib/types";
 import { toneByKey } from "@/lib/palette";
 
-const TYPE_TONE = { restaurant: toneByKey("coral"), retail: toneByKey("teal"), salon: toneByKey("rose"), lodge: toneByKey("sky") };
+const TYPE_TONE: Record<string, ReturnType<typeof toneByKey>> = { restaurant: toneByKey("coral"), retail: toneByKey("teal"), salon: toneByKey("rose"), lodge: toneByKey("sky") };
+// A type added later (e.g. clinic) still draws, in a neutral tone.
+const toneOf = (t: string) => TYPE_TONE[t] ?? toneByKey("grape");
 
 function greeting() {
   const h = new Date().getHours();
@@ -176,14 +178,14 @@ export default function AdminOverview() {
               return (
                 <li key={t} className="flex flex-col gap-1.5">
                   <div className="flex items-center gap-2 text-sm">
-                    <span className="size-8 rounded-lg grid place-items-center" style={{ background: TYPE_TONE[t].soft, color: TYPE_TONE[t].fg }}>
+                    <span className="size-8 rounded-lg grid place-items-center" style={{ background: toneOf(t).soft, color: toneOf(t).fg }}>
                       <TypeIcon type={t} />
                     </span>
                     <span className="flex-1 font-medium text-slate-700">{TYPE_LABEL[t]}</span>
                     <span className="font-semibold text-slate-900">{byType[t]}</span>
                   </div>
                   <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden">
-                    <div className="h-full rounded-full" style={{ width: `${pct}%`, background: TYPE_TONE[t].dot }} />
+                    <div className="h-full rounded-full" style={{ width: `${pct}%`, background: toneOf(t).dot }} />
                   </div>
                 </li>
               );

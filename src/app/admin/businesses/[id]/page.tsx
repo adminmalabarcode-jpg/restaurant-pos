@@ -111,7 +111,7 @@ export default function BusinessDetail() {
   }
 
   async function copyInvite() {
-    const msg = `Your ${TYPE_LABEL[biz.business_type].toLowerCase()} software is ready: ${biz.name}. Open ${window.location.origin}/login, tap "Create an account" and sign up with ${biz.owner_email}.`;
+    const msg = `Your ${(TYPE_LABEL[biz.business_type] ?? String(biz.business_type)).toLowerCase()} software is ready: ${biz.name}. Open ${window.location.origin}/login, tap "Create an account" and sign up with ${biz.owner_email}.`;
     try {
       await navigator.clipboard.writeText(msg);
       toast("Invite message copied. Send it on WhatsApp.");
