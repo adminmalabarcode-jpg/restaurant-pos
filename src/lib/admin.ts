@@ -48,9 +48,10 @@ export const DEFAULT_FEATURES: Record<BusinessType, AllowedModules> = {
   retail: { dine_in: false, tables: false, kot: false, kitchen: false, delivery: true, customers: true, reports: true, stock: true, khata: true, quotes: true, returns: true, appointments: true, loyalty: true, rooms: false, consent: false },
   salon: { dine_in: false, tables: false, kot: false, kitchen: false, delivery: false, customers: true, reports: true, stock: true, khata: true, quotes: true, returns: true, appointments: true, loyalty: true, rooms: false, consent: false },
   lodge: { dine_in: true, tables: true, kot: true, kitchen: true, delivery: false, customers: true, reports: true, stock: true, khata: true, quotes: false, returns: false, appointments: false, loyalty: true, rooms: true, consent: false },
+  clinic: { dine_in: false, tables: false, kot: false, kitchen: false, delivery: false, customers: true, reports: true, stock: true, khata: false, quotes: false, returns: true, appointments: true, loyalty: false, rooms: false, consent: true },
 };
 
-export const TYPE_LABEL: Record<BusinessType, string> = { restaurant: "Restaurant", retail: "Shop", salon: "Salon", lodge: "Lodge / Hotel" };
+export const TYPE_LABEL: Record<BusinessType, string> = { restaurant: "Restaurant", retail: "Shop", salon: "Salon", lodge: "Lodge / Hotel", clinic: "Clinic / Hospital" };
 
 /** Tables need dine-in; the kitchen screen needs KOT. */
 export function toggleFeature(a: AllowedModules, k: keyof AllowedModules): AllowedModules {

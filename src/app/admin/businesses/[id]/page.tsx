@@ -11,6 +11,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { errorText } from "@/lib/format";
 import { useAdmin } from "@/components/admin/AdminContext";
 import { useNotify } from "@/components/Notify";
+import { ClinicCard } from "@/components/admin/ClinicFields";
 import { BizAvatar, Card, CardTitle, HealthPill, PlanBar, StatCard, Switch, TypeIcon, btnGhost, btnPrimary, featureIcon, inputCls } from "@/components/admin/ui";
 import { FEATURES, TYPE_LABEL, cash, dateIn, endOfDay, healthOf, relTime, toggleFeature } from "@/lib/admin";
 import type { BusinessType } from "@/lib/types";
@@ -225,6 +226,8 @@ export default function BusinessDetail() {
             </div>
           </Card>
 
+          {biz.business_type === "clinic" && <ClinicCard id={biz.id} />}
+
           {/* Features */}
           <Card>
             <CardTitle icon={SlidersHorizontal}>Features</CardTitle>
@@ -294,7 +297,7 @@ export default function BusinessDetail() {
               <div className="flex flex-col gap-1.5 text-sm font-medium text-slate-700">
                 Type
                 <div className="grid grid-cols-3 gap-2">
-                  {(["restaurant", "retail", "salon", "lodge"] as BusinessType[]).map((t) => (
+                  {(["restaurant", "retail", "salon", "lodge", "clinic"] as BusinessType[]).map((t) => (
                     <button
                       key={t}
                       onClick={() => setType(t)}

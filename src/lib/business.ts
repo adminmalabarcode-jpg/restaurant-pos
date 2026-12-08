@@ -15,6 +15,7 @@ export const TERMS: Record<BusinessType, Terms> = {
   retail: { business: "Shop", catalog: "Products", item: "Product", items: "Products", takeaway: "Counter sale", sampleHint: "Cement, steel, sand, tiles and pipes with GST and HSN" },
   salon: { business: "Salon", catalog: "Services", item: "Service", items: "Services", takeaway: "Walk-in", sampleHint: "Haircut, beard, facial and a few products" },
   lodge: { business: "Hotel", catalog: "Items", item: "Item", items: "Items", takeaway: "Counter", sampleHint: "Standard, Deluxe and Suite rooms on two floors" },
+  clinic: { business: "Clinic", catalog: "Services & fees", item: "Service", items: "Services", takeaway: "Walk-in", sampleHint: "Consultation, common procedures and a few medicines" },
 };
 
 export const BUSINESS_TYPES: { value: BusinessType; label: string; blurb: string }[] = [
@@ -22,6 +23,7 @@ export const BUSINESS_TYPES: { value: BusinessType; label: string; blurb: string
   { value: "retail", label: "Shop / Hardware", blurb: "Counter sales, kg/bag/sq.ft, GST invoice" },
   { value: "salon", label: "Salon / Spa", blurb: "Services, walk-ins, customer list" },
   { value: "lodge", label: "Lodge / Hotel", blurb: "Rooms, check-in, Booking.com and Agoda" },
+  { value: "clinic", label: "Clinic / Hospital", blurb: "Doctors, tokens, patient records, prescriptions" },
 ];
 
 export const MODULE_LABELS: { key: keyof Modules; label: string; hint: string }[] = [
