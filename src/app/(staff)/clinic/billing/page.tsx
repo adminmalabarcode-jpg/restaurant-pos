@@ -1,12 +1,13 @@
 "use client";
 
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Search, Trash2 } from "lucide-react";
 import { useStaff } from "@/lib/staff-context";
 import { useNotify } from "@/components/Notify";
-import { SAMPLE_PATIENTS, clinicOf, rupees } from "@/lib/clinic";
+import { clinicOf, rupees } from "@/lib/clinic";
+import { supabaseBrowser } from "@/lib/supabase/client";
 import { Page, PageHead, Pill, SampleNote, btnLine, btnMain, card, field, labelCls } from "@/components/clinic/ui";
 
 type Line = { id: string; name: string; sub: string; code: string; qty: number; rate: number; gst: number };
@@ -32,7 +33,12 @@ function Billing() {
   const { settings, can } = useStaff();
   const { toast } = useNotify();
   const params = useSearchParams();
-  const patient = SAMPLE_PATIENTS.find((p) => p.id === params.get("patient")) ?? SAMPLE_PATIENTS[4];
+  const pid = params.get("patient");
+  const [patient, setPatient] = useState<{ id: string; name: string; code: string } | null>(null);
+  useEffect(() => {
+    if (!pid) return;
+    supabaseBrowser().from("clinic_patients").select("id, name, code").eq("id", pid).maybeSingle().then(({ data }) => setPatient(data));
+  }, [pid]);
   const addons = clinicOf(settings).addons;
   const [lines, setLines] = useState<Line[]>(START);
   const [mode, setMode] = useState<Mode>("UPI");
@@ -50,8 +56,8 @@ function Billing() {
 
   return (
     <Page wide>
-      <PageHead title="New bill" sub={`${patient.name} · ${patient.code}`}>
-        <Link href={`/clinic/patients/${patient.id}`} className={btnLine}>Patient record</Link>
+      <PageHead title="New bill" sub={patient ? `${patient.name} · ${patient.code}` : "Pick a patient from the queue or their record"}>
+        {patient && <Link href={`/clinic/patients/${patient.id}`} className={btnLine}>Patient record</Link>}
       </PageHead>
       <SampleNote what="clinic bills" />
 
@@ -116,7 +122,6 @@ function Billing() {
             )}
             <div className="h-px bg-line my-1" />
             <div className="flex items-baseline justify-between"><span className="font-bold">Total</span><span className="font-display text-3xl font-extrabold">{rupees(t.total)}</span></div>
-            {patient.balance > 0 && <div className="text-xs text-muted">Treatment balance after this bill: {rupees(Math.max(0, patient.balance - t.total))}</div>}
           </section>
 
           <section aria-label="Payment" className={`${card} p-4 md:p-5 flex flex-col gap-3`}>

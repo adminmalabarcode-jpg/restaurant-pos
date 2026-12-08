@@ -1,13 +1,19 @@
 "use client";
 
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { Plus, Printer, Trash2 } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Plus, Printer, Stethoscope, Trash2 } from "lucide-react";
 import { useStaff } from "@/lib/staff-context";
 import { useNotify } from "@/components/Notify";
-import { CLINIC_CATEGORIES, LOWER_TEETH, SAMPLE_PATIENTS, SAMPLE_RX, TOOTH_MARKS, UPPER_TEETH, clinicOf, type Rx, type ToothMark } from "@/lib/clinic";
-import { Page, Pill, SampleNote, Section, Tabs, btnLine, btnMain, card, field, labelCls } from "@/components/clinic/ui";
+import { supabaseBrowser } from "@/lib/supabase/client";
+import { errorText } from "@/lib/format";
+import { CLINIC_CATEGORIES, LOWER_TEETH, TOOTH_MARKS, UPPER_TEETH, clinicOf, type ToothMark } from "@/lib/clinic";
+import { TOKEN_SELECT, ageText, todayIn, useDoctors, type PatientRow, type RxLine, type TokenRow, type VisitRow } from "@/lib/clinic-data";
+import { PatientPicker } from "@/components/clinic/PatientPicker";
+import { Empty, Page, Pill, Section, Tabs, btnLine, btnMain, card, field, labelCls } from "@/components/clinic/ui";
+
+type Fields = Record<string, string>;
 
 export default function ConsultPage() {
   return (
@@ -18,133 +24,250 @@ export default function ConsultPage() {
 }
 
 function Consult() {
-  const { settings } = useStaff();
+  const { settings, restaurant, userId, can } = useStaff();
   const { toast } = useNotify();
+  const supabase = supabaseBrowser();
+  const router = useRouter();
   const params = useSearchParams();
-  const patient = SAMPLE_PATIENTS.find((p) => p.id === params.get("patient")) ?? SAMPLE_PATIENTS[0];
-  const token = params.get("token") ?? "D-08";
+  const tokenId = params.get("token");
+  const patientParam = params.get("patient");
+  const { doctors } = useDoctors(restaurant.id);
   const cats = clinicOf(settings).categories;
+
+  const [token, setToken] = useState<TokenRow | null>(null);
+  const [patient, setPatient] = useState<PatientRow | null | undefined>(undefined);
+  const [last, setLast] = useState<VisitRow | null>(null);
+  const [doctorId, setDoctorId] = useState("");
+  const [complaint, setComplaint] = useState("");
+  const [diagnosis, setDiagnosis] = useState<string[]>([]);
+  const [dx, setDx] = useState("");
+  const [vitals, setVitals] = useState<Fields>({});
+  const [panel, setPanelFields] = useState<Fields>({});
+  const [chart, setChart] = useState<Record<string, ToothMark>>({});
+  const [notes, setNotes] = useState("");
+  const [rx, setRx] = useState<RxLine[]>([]);
+  const [nextVisit, setNextVisit] = useState("");
+  const [nextNote, setNextNote] = useState("");
+  const [busy, setBusy] = useState(false);
+
   const panels = useMemo(() => {
     const list: [string, string][] = cats.map((c) => [c, CLINIC_CATEGORIES.find((x) => x.key === c)?.label ?? c]);
     if (!cats.includes("general")) list.push(["general", "Vitals"]);
     return list;
   }, [cats]);
-  const [panel, setPanel] = useState<string>(panels[0][0]);
-  const [rx, setRx] = useState<Rx[]>(SAMPLE_RX);
-  const [complaint, setComplaint] = useState("Pain on lower left while chewing, 4 days");
-  const [diagnosis, setDiagnosis] = useState<string[]>(["Irreversible pulpitis · 36", "Caries · 26"]);
-  const [dx, setDx] = useState("");
+  const [tab, setTab] = useState<string>("");
+  const activeTab = tab || panels[0]?.[0] || "general";
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      let pid = patientParam;
+      if (tokenId) {
+        const { data } = await supabase.from("clinic_tokens").select(TOKEN_SELECT).eq("id", tokenId).maybeSingle();
+        if (!alive) return;
+        const t = data as unknown as TokenRow | null;
+        setToken(t);
+        if (t) { pid = t.patient_id; setDoctorId(t.doctor_id); setComplaint(t.reason === "Online booking" ? "" : t.reason); }
+      }
+      if (!pid) return setPatient(null);
+      const [{ data: p }, { data: v }] = await Promise.all([
+        supabase.from("clinic_patients").select("*").eq("id", pid).maybeSingle(),
+        supabase.from("clinic_visits").select("*").eq("patient_id", pid).order("created_at", { ascending: false }).limit(1),
+      ]);
+      if (!alive) return;
+      setPatient((p as PatientRow | null) ?? null);
+      const lv = ((v ?? [])[0] as VisitRow | undefined) ?? null;
+      setLast(lv);
+      if (lv?.chart) setChart(lv.chart as Record<string, ToothMark>);
+    })();
+    return () => { alive = false; };
+  }, [supabase, tokenId, patientParam]);
+
+  useEffect(() => {
+    if (doctorId || !doctors?.length) return;
+    setDoctorId((doctors.find((d) => d.user_id === userId) ?? doctors[0]).id);
+  }, [doctors, doctorId, userId]);
+
+  async function save(print: boolean) {
+    if (!patient) return;
+    if (!can("prescribe")) return toast("Only doctors can save a consultation.", "error");
+    setBusy(true);
+    const { error } = await supabase.from("clinic_visits").insert({
+      restaurant_id: restaurant.id,
+      patient_id: patient.id,
+      doctor_id: doctorId || null,
+      token_id: token?.id ?? null,
+      complaint: complaint.trim(),
+      diagnosis,
+      vitals,
+      chart,
+      panel,
+      rx: rx.filter((r) => r.drug.trim()),
+      notes: notes.trim(),
+      next_visit: nextVisit || null,
+      next_note: nextNote.trim(),
+    });
+    if (error) { setBusy(false); return toast(errorText(error), "error"); }
+    if (token && token.status !== "done") await supabase.from("clinic_tokens").update({ status: "done", done_at: new Date().toISOString() }).eq("id", token.id);
+    setBusy(false);
+    toast(`Saved for ${patient.name}`);
+    if (print) window.print();
+    router.push(token ? "/clinic/doctor" : `/clinic/patients/${patient.id}`);
+  }
+
+  const addDays = (n: number) => setNextVisit(todayIn(restaurant.time_zone, n));
+
+  if (patient === undefined) return <Page><div className={`${card} p-6 text-muted`}>Loading…</div></Page>;
+  if (patient === null)
+    return (
+      <Page>
+        <div className={`${card} p-5 max-w-lg w-full mx-auto flex flex-col gap-3`}>
+          <h1 className="font-display text-xl font-extrabold">Start a consultation</h1>
+          <p className="text-sm text-muted">Pick the patient. To consult from the queue, use “Start consult” on My patients.</p>
+          <PatientPicker restaurantId={restaurant.id} onPick={(p) => router.replace(`/clinic/consult?patient=${p.id}`)} />
+        </div>
+      </Page>
+    );
 
   return (
     <Page wide>
-      <header className={`${card} p-4 flex flex-wrap items-center gap-4`}>
-        <Link href="/clinic/doctor" className="text-sm font-bold text-brand">← Queue</Link>
-        <span className="size-12 rounded-full bg-[#FBE6CF] text-[#8A4307] grid place-items-center font-extrabold">
-          {patient.name.split(" ").map((w) => w[0]).join("").slice(0, 2)}
-        </span>
+      <header className={`${card} p-4 flex flex-wrap items-center gap-4 print:shadow-none`}>
+        <Link href={token ? "/clinic/doctor" : `/clinic/patients/${patient.id}`} className="text-sm font-bold text-brand print:hidden">← Back</Link>
         <div className="flex-[1_1_240px] min-w-0">
-          <h1 className="font-display text-xl font-extrabold">
-            {patient.name} <span className="text-sm font-medium text-muted">· {patient.sex} · {patient.age} yrs · {patient.code}</span>
-          </h1>
+          <h1 className="font-display text-xl font-extrabold">{patient.name} <span className="text-sm font-medium text-muted">· {[ageText(patient), patient.code].filter(Boolean).join(" · ")}</span></h1>
           <div className="flex flex-wrap gap-1.5 mt-1.5">
             {patient.allergy && <Pill cls="bg-rose-100 text-rose-800">Allergy: {patient.allergy}</Pill>}
             {patient.alert && <Pill cls="bg-warn-soft text-warn-ink">{patient.alert}</Pill>}
-            <Pill>Token {token} · Visit {patient.visits}</Pill>
+            {token && <Pill>Token {token.token}</Pill>}
+            {last && <Pill>Last visit {new Date(last.created_at).toLocaleDateString("en-IN", { day: "2-digit", month: "short" })}{last.diagnosis[0] ? ` · ${last.diagnosis[0]}` : ""}</Pill>}
           </div>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Link href={`/clinic/patients/${patient.id}`} className={btnLine}>History</Link>
-          <button onClick={() => toast("Prescription sent to the printer.")} className={btnLine}><Printer size={16} aria-hidden /> Print Rx</button>
-          <Link href={`/clinic/billing?patient=${patient.id}`} className={btnMain}>Finish &amp; send to billing</Link>
+        <label className="text-sm font-semibold text-ink-2 print:hidden">
+          <span className="sr-only">Doctor</span>
+          <select value={doctorId} onChange={(e) => setDoctorId(e.target.value)} className={`${field} w-56`}>
+            {(doctors ?? []).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+          </select>
+        </label>
+        <div className="flex flex-wrap gap-2 print:hidden">
+          <button onClick={() => save(true)} disabled={busy} className={btnLine}><Printer size={16} aria-hidden /> Save &amp; print Rx</button>
+          <button onClick={() => save(false)} disabled={busy} className={btnMain}>{busy ? "Saving…" : "Finish consult"}</button>
         </div>
       </header>
 
-      <SampleNote what="consultations" />
-
       <div className="flex flex-wrap gap-4 items-start">
-        <section aria-label="Specialty panel" className={`${card} p-4 md:p-5 flex-[999_1_640px] min-w-0 flex flex-col gap-4`}>
+        <section aria-label="Specialty panel" className={`${card} p-4 md:p-5 flex-[999_1_640px] min-w-0 flex flex-col gap-4 print:hidden`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <Tabs label="Specialty" value={panel} onChange={setPanel} items={panels} />
+            <Tabs label="Specialty" value={activeTab} onChange={setTab} items={panels} />
             <span className="text-xs text-muted">Panels follow the clinic&apos;s categories</span>
           </div>
-          {panel === "dental" && <ToothChart />}
-          {panel === "eye" && <EyePanel />}
-          {panel === "peds" && <PedsPanel />}
-          {panel === "gyn" && <GynPanel />}
-          {panel === "general" && <Vitals />}
-          {!["dental", "eye", "peds", "gyn", "general"].includes(panel) && <OtherPanel cat={panel} />}
+          {activeTab === "dental" && <ToothChart marks={chart} onChange={setChart} />}
+          {activeTab === "general" && (
+            <>
+              <h3 className="font-bold">Vitals</h3>
+              <Grid value={vitals} onChange={setVitals} fields={["BP", "Pulse", "Temp °F", "SpO₂ %", "Weight kg", "Height cm", "Sugar mg/dL", "Resp. rate"]} />
+            </>
+          )}
+          {activeTab === "eye" && (
+            <>
+              <h3 className="font-bold">Visual acuity &amp; refraction</h3>
+              <Grid value={panel} onChange={setPanelFields} fields={["OD vision", "OD sphere", "OD cylinder", "OD axis", "OS vision", "OS sphere", "OS cylinder", "OS axis", "Near add", "IOP right", "IOP left", "PD mm"]} />
+            </>
+          )}
+          {activeTab === "peds" && (
+            <>
+              <h3 className="font-bold">Growth &amp; vaccines</h3>
+              <Grid value={panel} onChange={setPanelFields} fields={["Weight kg", "Height cm", "Head circ. cm", "Percentile", "Vaccine given", "Next vaccine due"]} />
+            </>
+          )}
+          {activeTab === "gyn" && (
+            <>
+              <h3 className="font-bold">Pregnancy</h3>
+              <Grid value={panel} onChange={setPanelFields} fields={["LMP", "EDD", "Weeks", "G P L A", "Fundal height", "FHR"]} />
+            </>
+          )}
+          {!["dental", "general", "eye", "peds", "gyn"].includes(activeTab) && (
+            <>
+              <h3 className="font-bold">{CLINIC_CATEGORIES.find((c) => c.key === activeTab)?.label}</h3>
+              <Grid value={panel} onChange={setPanelFields} fields={CLINIC_CATEGORIES.find((c) => c.key === activeTab)?.tools ?? []} />
+            </>
+          )}
+          <label className={labelCls}>Examination notes<textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} className={`${field} py-2`} maxLength={4000} /></label>
         </section>
 
         <aside className="flex-[1_1_340px] min-w-0 flex flex-col gap-4">
           <Section title="Complaint & diagnosis">
-            <label className={labelCls}>
-              Chief complaint
-              <textarea value={complaint} onChange={(e) => setComplaint(e.target.value)} rows={2} className={`${field} py-2`} />
-            </label>
+            <label className={labelCls}>Chief complaint<textarea value={complaint} onChange={(e) => setComplaint(e.target.value)} rows={2} className={`${field} py-2`} maxLength={2000} /></label>
             <div className="flex flex-wrap gap-1.5">
               {diagnosis.map((d) => (
-                <button key={d} onClick={() => setDiagnosis(diagnosis.filter((x) => x !== d))} className="text-xs font-bold px-2.5 py-1.5 rounded-lg bg-[#E2EEEE] text-[#084F4F]" aria-label={`Remove ${d}`}>
-                  {d} ×
-                </button>
+                <button key={d} onClick={() => setDiagnosis(diagnosis.filter((x) => x !== d))} className="text-xs font-bold px-2.5 py-1.5 rounded-lg bg-[#E2EEEE] text-[#084F4F]" aria-label={`Remove ${d}`}>{d} ×</button>
               ))}
             </div>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (dx.trim()) setDiagnosis([...diagnosis, dx.trim()]);
-                setDx("");
-              }}
-              className="flex gap-2"
-            >
+            <form onSubmit={(e) => { e.preventDefault(); if (dx.trim() && !diagnosis.includes(dx.trim())) setDiagnosis([...diagnosis, dx.trim()]); setDx(""); }} className="flex gap-2 print:hidden">
               <label className="sr-only" htmlFor="dx">Add diagnosis</label>
-              <input id="dx" value={dx} onChange={(e) => setDx(e.target.value)} placeholder="Add diagnosis" className={field} />
+              <input id="dx" value={dx} onChange={(e) => setDx(e.target.value)} placeholder="Add diagnosis" className={field} maxLength={120} />
               <button className={btnLine} aria-label="Add diagnosis"><Plus size={16} /></button>
             </form>
           </Section>
 
-          <Section title="Prescription" right={<button onClick={() => toast("Templates: RCT, extraction, scaling…", "info")} className="text-xs font-bold text-brand">Use template</button>}>
+          <Section title="Prescription">
+            {rx.length === 0 && <p className="text-sm text-muted">No medicines yet.</p>}
             {rx.map((r, i) => (
               <div key={i} className="rounded-xl ring-1 ring-line p-3 flex flex-col gap-2">
                 <div className="flex gap-2 items-center">
-                  <input aria-label="Medicine" value={r.drug} onChange={(e) => setRx(rx.map((x, j) => (j === i ? { ...x, drug: e.target.value } : x)))} className={`${field} font-semibold`} />
-                  <button aria-label="Remove medicine" onClick={() => setRx(rx.filter((_, j) => j !== i))} className="size-11 grid place-items-center rounded-xl hover:bg-sand text-muted"><Trash2 size={16} /></button>
+                  <input aria-label="Medicine" value={r.drug} placeholder="Medicine and strength" onChange={(e) => setRx(rx.map((x, j) => (j === i ? { ...x, drug: e.target.value } : x)))} className={`${field} font-semibold`} />
+                  <button aria-label="Remove medicine" onClick={() => setRx(rx.filter((_, j) => j !== i))} className="size-11 shrink-0 grid place-items-center rounded-xl hover:bg-sand text-muted print:hidden"><Trash2 size={16} /></button>
                 </div>
-                <div className="flex flex-wrap gap-1.5 text-xs">
-                  <Pill>{r.dose}</Pill><Pill>{r.days}</Pill><Pill>{r.when}</Pill>
+                <div className="grid grid-cols-3 gap-1.5">
+                  <input aria-label="Dose" value={r.dose} onChange={(e) => setRx(rx.map((x, j) => (j === i ? { ...x, dose: e.target.value } : x)))} className={`${field} text-sm min-h-9`} />
+                  <input aria-label="Days" value={r.days} onChange={(e) => setRx(rx.map((x, j) => (j === i ? { ...x, days: e.target.value } : x)))} className={`${field} text-sm min-h-9`} />
+                  <input aria-label="When" value={r.when} onChange={(e) => setRx(rx.map((x, j) => (j === i ? { ...x, when: e.target.value } : x)))} className={`${field} text-sm min-h-9`} />
                 </div>
               </div>
             ))}
-            <button onClick={() => setRx([...rx, { drug: "", dose: "1-0-1", days: "3 days", when: "After food" }])} className={`${btnLine} w-full`}>
-              <Plus size={16} aria-hidden /> Add medicine
-            </button>
-            <p className="text-xs text-muted">Prints with Malayalam timing. Goes to the pharmacy when it is switched on.</p>
+            <div className="flex gap-2 print:hidden">
+              <button onClick={() => setRx([...rx, { drug: "", dose: "1-0-1", days: "3 days", when: "After food" }])} className={`${btnLine} flex-1`}><Plus size={16} aria-hidden /> Add medicine</button>
+              {last && last.rx.length > 0 && <button onClick={() => setRx(last.rx)} className={btnLine}>Repeat last</button>}
+            </div>
           </Section>
 
-          <section aria-label="Next visit" className="rounded-[20px] bg-[#0E1B22] text-white p-4 flex flex-col gap-2.5">
+          <section aria-label="Next visit" className="rounded-[20px] bg-[#0E1B22] text-white p-4 flex flex-col gap-2.5 print:hidden">
             <div className="text-[11px] font-bold uppercase tracking-wider text-[#8FC9C7]">Next visit</div>
-            <div className="font-bold">RCT sitting 2 · 36</div>
             <div className="flex flex-wrap gap-2">
-              {["+3 days", "+1 week", "Pick date"].map((l, i) => (
-                <button key={l} onClick={() => toast(`Next visit: ${l}`)} className={`min-h-10 px-3 rounded-xl text-sm ${i === 1 ? "bg-[#2BB3AE] text-[#062626] font-bold" : "ring-1 ring-white/25"}`}>{l}</button>
+              {([["+3 days", 3], ["+1 week", 7], ["+2 weeks", 14], ["+6 months", 182]] as [string, number][]).map(([l, n]) => (
+                <button key={l} onClick={() => addDays(n)} className={`min-h-10 px-3 rounded-xl text-sm ${nextVisit === todayIn(restaurant.time_zone, n) ? "bg-[#2BB3AE] text-[#062626] font-bold" : "ring-1 ring-white/25"}`}>{l}</button>
               ))}
             </div>
-            <div className="text-xs text-[#A9BCC2]">WhatsApp reminder goes 1 day before.</div>
+            <div className="grid grid-cols-2 gap-2">
+              <input type="date" aria-label="Next visit date" value={nextVisit} onChange={(e) => setNextVisit(e.target.value)} className="min-h-10 rounded-xl bg-white/10 px-3 text-sm text-white [color-scheme:dark]" />
+              <input aria-label="For" value={nextNote} onChange={(e) => setNextNote(e.target.value)} placeholder="For: RCT sitting 2" className="min-h-10 rounded-xl bg-white/10 px-3 text-sm text-white placeholder:text-white/50" maxLength={200} />
+            </div>
+            <div className="text-xs text-[#A9BCC2]">Shows in Appointments under “Next visits this week”.</div>
           </section>
         </aside>
       </div>
+      {!doctors?.length && <div className={card}><Empty icon={Stethoscope} text="Add a doctor in Doctors first." /></div>}
     </Page>
   );
 }
 
-function ToothChart() {
+function Grid({ fields, value, onChange }: { fields: string[]; value: Fields; onChange: (v: Fields) => void }) {
+  return (
+    <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+      {fields.map((l) => (
+        <label key={l} className={labelCls}>{l}<input value={value[l] ?? ""} onChange={(e) => onChange({ ...value, [l]: e.target.value })} className={field} maxLength={60} /></label>
+      ))}
+    </div>
+  );
+}
+
+function ToothChart({ marks, onChange }: { marks: Record<string, ToothMark>; onChange: (m: Record<string, ToothMark>) => void }) {
   const [tool, setTool] = useState<ToothMark>("caries");
-  const [marks, setMarks] = useState<Record<number, ToothMark>>({ 26: "caries", 36: "rct", 46: "filled", 18: "missing", 11: "crown" });
-  const mark = (n: number) => setMarks((m) => {
-    const next = { ...m };
+  const mark = (n: number) => {
+    const next = { ...marks };
     if (next[n] === tool) delete next[n];
     else next[n] = tool;
-    return next;
-  });
+    onChange(next);
+  };
   const row = (teeth: number[], upper: boolean) => (
     <div className="flex gap-1">
       {teeth.map((n, i) => {
@@ -159,13 +282,13 @@ function ToothChart() {
       })}
     </div>
   );
-  const plan = Object.entries(marks).map(([n, m]) => ({ tooth: n, what: TOOTH_MARKS[m].procedure, m }));
+  const plan = Object.entries(marks).sort(([a], [b]) => Number(a) - Number(b));
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm font-bold text-muted">Marking:</span>
-        {(Object.keys(TOOTH_MARKS) as (ToothMark | "healthy")[]).filter((k) => k !== "healthy").map((k) => (
-          <button key={k} onClick={() => setTool(k as ToothMark)} aria-pressed={tool === k} className={`inline-flex items-center gap-1.5 min-h-9 px-3 rounded-full text-sm font-bold bg-white ring-2 ${tool === k ? "ring-ink" : "ring-line"}`}>
+        {(["caries", "filled", "rct", "crown", "missing"] as ToothMark[]).map((k) => (
+          <button key={k} onClick={() => setTool(k)} aria-pressed={tool === k} className={`inline-flex items-center gap-1.5 min-h-9 px-3 rounded-full text-sm font-bold bg-white ring-2 ${tool === k ? "ring-ink" : "ring-line"}`}>
             <span className={`size-3 rounded ring-1 ${TOOTH_MARKS[k].cls}`} />{TOOTH_MARKS[k].label}
           </button>
         ))}
@@ -176,102 +299,20 @@ function ToothChart() {
           {row(UPPER_TEETH, true)}
           <div className="w-[92%] h-px bg-line" />
           {row(LOWER_TEETH, false)}
-          <div className="text-[11px] font-bold tracking-wider text-muted">LOWER · FDI numbering · tap a tooth to mark</div>
+          <div className="text-[11px] font-bold tracking-wider text-muted">LOWER · FDI numbering · tap a tooth to mark, tap again to clear</div>
         </div>
       </div>
-      <div>
-        <div className="flex items-baseline justify-between mb-1"><h3 className="font-bold">Treatment plan</h3><span className="text-xs text-muted">Built from the chart</span></div>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[520px] text-sm">
-            <thead><tr className="text-left text-xs uppercase tracking-wide text-muted"><th scope="col" className="py-2">Tooth</th><th scope="col" className="py-2">Procedure</th><th scope="col" className="py-2">Stage</th><th scope="col" className="py-2 text-right">Fee</th></tr></thead>
-            <tbody>
-              {plan.map((p) => (
-                <tr key={p.tooth} className="border-t border-line">
-                  <td className="py-2.5 font-bold text-brand">{p.tooth}</td>
-                  <td className="py-2.5">{p.what}</td>
-                  <td className="py-2.5"><Pill cls={p.m === "rct" ? "bg-warn-soft text-warn-ink" : p.m === "crown" ? "bg-emerald-100 text-emerald-800" : "bg-sand text-ink-2"}>{p.m === "rct" ? "Sitting 1 of 3" : p.m === "crown" ? "Done" : "Planned"}</Pill></td>
-                  <td className="py-2.5 text-right text-muted">From price list</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      {plan.length > 0 && (
+        <div>
+          <h3 className="font-bold mb-1">Treatment plan</h3>
+          <ul className="text-sm">
+            {plan.map(([n, m]) => (
+              <li key={n} className="flex justify-between py-2 border-t border-line"><span><b className="text-brand">{n}</b> · {TOOTH_MARKS[m].procedure}</span><span className="text-muted">{TOOTH_MARKS[m].label}</span></li>
+            ))}
+          </ul>
+          <p className="text-xs text-muted mt-1">The chart is kept with this visit and opens again next time.</p>
         </div>
-      </div>
-    </>
-  );
-}
-
-function Grid({ fields }: { fields: [string, string][] }) {
-  return (
-    <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-      {fields.map(([l, v]) => (
-        <label key={l} className={labelCls}>{l}<input defaultValue={v} className={field} /></label>
-      ))}
-    </div>
-  );
-}
-
-function Vitals() {
-  return (
-    <>
-      <h3 className="font-bold">Vitals</h3>
-      <Grid fields={[["BP (mmHg)", "118/76"], ["Pulse (/min)", "78"], ["Temp (°F)", "98.4"], ["SpO₂ (%)", "98"], ["Weight (kg)", "56"], ["Height (cm)", "160"], ["Sugar (mg/dL)", ""], ["Resp. rate", "16"]]} />
-      <label className={labelCls}>Examination notes<textarea rows={4} className={`${field} py-2`} placeholder="General examination, systemic findings" /></label>
-    </>
-  );
-}
-
-function EyePanel() {
-  const eye = (side: string) => (
-    <div className="rounded-2xl ring-1 ring-line p-3 flex flex-col gap-2">
-      <div className="font-bold">{side}</div>
-      <Grid fields={[["Vision (unaided)", "6/12"], ["Sphere", "-1.25"], ["Cylinder", "-0.50"], ["Axis", "180"]]} />
-    </div>
-  );
-  return (
-    <>
-      <h3 className="font-bold">Visual acuity &amp; refraction</h3>
-      <div className="grid md:grid-cols-2 gap-3">{eye("Right eye (OD)")}{eye("Left eye (OS)")}</div>
-      <Grid fields={[["Near add", "+1.00"], ["IOP right", "16"], ["IOP left", "15"], ["PD (mm)", "62"]]} />
-      <p className="text-xs text-muted">Prints as a spectacle prescription for the optician.</p>
-    </>
-  );
-}
-
-function PedsPanel() {
-  return (
-    <>
-      <h3 className="font-bold">Growth</h3>
-      <Grid fields={[["Weight (kg)", "14.2"], ["Height (cm)", "96"], ["Head circ. (cm)", "48"], ["Percentile", "50th"]]} />
-      <h3 className="font-bold">Vaccinations</h3>
-      <ul className="grid sm:grid-cols-2 gap-2">
-        {[["DTP booster 1", "Given 12 Oct"], ["MMR 2", "Due 15 Dec"], ["Typhoid", "Due Jan"], ["Hepatitis A 2", "Due Mar"]].map(([v, s]) => (
-          <li key={v} className="flex justify-between rounded-xl ring-1 ring-line px-3 py-2 text-sm"><span>{v}</span><span className={s.startsWith("Given") ? "text-ok font-bold" : "text-warn-ink font-bold"}>{s}</span></li>
-        ))}
-      </ul>
-    </>
-  );
-}
-
-function GynPanel() {
-  return (
-    <>
-      <h3 className="font-bold">Pregnancy tracker</h3>
-      <Grid fields={[["LMP", "2026-05-02"], ["EDD", "2027-02-06"], ["Weeks", "31 + 2"], ["G P L A", "G2 P1 L1 A0"]]} />
-      <label className={labelCls}>Scan findings<textarea rows={3} className={`${field} py-2`} placeholder="Growth scan, liquor, placenta" /></label>
-    </>
-  );
-}
-
-function OtherPanel({ cat }: { cat: string }) {
-  const c = CLINIC_CATEGORIES.find((x) => x.key === cat);
-  return (
-    <>
-      <h3 className="font-bold">{c?.label}</h3>
-      <ul className="flex flex-col gap-2">
-        {c?.tools.map((t) => <li key={t} className="rounded-xl ring-1 ring-line px-3 py-2.5 text-sm">{t}</li>)}
-      </ul>
-      <label className={labelCls}>Findings<textarea rows={4} className={`${field} py-2`} /></label>
+      )}
     </>
   );
 }

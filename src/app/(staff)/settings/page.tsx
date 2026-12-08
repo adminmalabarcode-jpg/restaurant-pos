@@ -1,6 +1,7 @@
 "use client";
 
 import { BookingSettingsCard } from "@/components/salon/BookingSettings";
+import { ClinicBookingCard } from "@/components/clinic/BookingCard";
 import { EMIRATES, loc } from "@/lib/locale";
 import { ChangePasswordButton } from "@/components/auth/PasswordTools";
 import { useCallback, useEffect, useState } from "react";
@@ -282,7 +283,11 @@ export default function SettingsPage() {
 
       <BrandEditor editable={editable} />
 
-      {mods.appointments && restaurant.allowed_modules?.appointments !== false && <BookingSettingsCard editable={editable} />}
+      {restaurant.business_type === "clinic" ? (
+        <ClinicBookingCard editable={editable} />
+      ) : (
+        mods.appointments && restaurant.allowed_modules?.appointments !== false && <BookingSettingsCard editable={editable} />
+      )}
 
       {mods.tables && <TablesEditor editable={editable} onError={setError} />}
 
