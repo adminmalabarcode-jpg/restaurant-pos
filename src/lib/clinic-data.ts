@@ -145,7 +145,7 @@ export function clock12(hhmm: string | null) {
   const [h, m] = hhmm.split(":").map(Number);
   return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
 }
-export function ageText(p: Pick<PatientRow, "sex" | "age_years" | "dob">) {
+export function ageText(p: Pick<PatientRow, "sex" | "age_years"> & { dob?: string | null }) {
   const age = p.age_years ?? (p.dob ? Math.floor((Date.now() - new Date(p.dob).getTime()) / 31_557_600_000) : null);
   return [p.sex, age != null ? `${age} yrs` : null].filter(Boolean).join(" · ");
 }
