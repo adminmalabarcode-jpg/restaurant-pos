@@ -27,7 +27,7 @@ interface Day {
 
 export default function AdminOverview() {
   const supabase = supabaseBrowser();
-  const { businesses: list, loading } = useAdmin();
+  const { businesses: list, loading, may } = useAdmin();
   const [days, setDays] = useState<Day[]>([]);
   const [cur, setCur] = useState<"IN" | "AE">("IN");
   const hasUae = list.some((b) => b.country === "AE");
@@ -84,9 +84,9 @@ export default function AdminOverview() {
   const total14 = days.reduce((s, d) => s + d.sales, 0);
 
   return (
-    <div className="p-4 md:p-6 lg:p-8 flex flex-col gap-5 max-w-7xl mx-auto">
-      <section className="relative overflow-hidden rounded-[28px] p-5 md:p-7 text-white bg-gradient-to-br from-[#7B4BE6] via-[#6366F1] to-[#3B86F0] shadow-[0_20px_40px_-20px_#6532B8]">
-        <span aria-hidden className="absolute -right-10 -top-10 size-48 rounded-full bg-white/10" />
+    <div className="flex flex-col gap-5">
+      <section className="relative overflow-hidden rounded-[28px] p-5 md:p-7 text-white bg-[#161616]">
+        <span aria-hidden className="absolute -right-10 -top-10 size-48 rounded-full bg-[#f97316]/25" />
         <span aria-hidden className="absolute right-24 -bottom-16 size-40 rounded-full bg-white/10" />
         <div className="relative flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -94,9 +94,9 @@ export default function AdminOverview() {
             <h1 className="font-display text-2xl md:text-3xl font-extrabold tracking-tight">Control Center</h1>
             <p className="text-sm text-white/80 mt-1">{new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</p>
           </div>
-          <Link href="/admin/businesses?new=1" className="inline-flex items-center gap-2 min-h-11 px-4 rounded-2xl bg-white text-[#6532B8] font-bold shadow-sm hover:bg-white/90">
+          {may("create") && <Link href="/admin/businesses/new" className="inline-flex items-center gap-2 min-h-11 px-5 rounded-full bg-[#f97316] text-[#161616] font-extrabold hover:bg-[#fb923c]">
             <Plus size={18} aria-hidden /> New business
-          </Link>
+          </Link>}
         </div>
         <div className="relative mt-5 grid grid-cols-2 sm:grid-cols-3 gap-3">
           <div className="rounded-2xl bg-white/15 backdrop-blur p-3">
@@ -158,7 +158,7 @@ export default function AdminOverview() {
                       </span>
                     </div>
                     <div
-                      className={`w-full max-w-8 rounded-t-md ${today ? "bg-[#6532B8]" : "bg-[#D9C9FB] group-hover:bg-[#8C5CF0]"}`}
+                      className={`w-full max-w-8 rounded-t-md ${today ? "bg-[#f97316]" : "bg-[#fed7aa] group-hover:bg-[#fb923c]"}`}
                       style={{ height: `${h}%` }}
                     />
                     <span className="text-[10px] text-slate-400">{date.getDate()}</span>

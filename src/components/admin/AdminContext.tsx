@@ -1,14 +1,17 @@
 "use client";
 
 import { createContext, useContext } from "react";
-import type { Biz } from "@/lib/admin";
+import { adminMay, type AdminAction, type AdminRole, type Biz } from "@/lib/admin";
 
 export interface AdminContextValue {
   email: string;
   businesses: Biz[];
   loading: boolean;
   reload: () => Promise<void>;
+  role: AdminRole | null;
+  may: (action: AdminAction) => boolean;
 }
+export { adminMay };
 
 export const AdminContext = createContext<AdminContextValue | null>(null);
 

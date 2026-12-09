@@ -1,5 +1,6 @@
 "use client";
 
+import { ForcePasswordChange } from "@/components/auth/ForcePasswordChange";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -26,6 +27,7 @@ type LoadState =
   | { kind: "loading" }
   | { kind: "error"; message: string }
   | { kind: "onboarding"; userId: string; email: string }
+  | { kind: "password" }
   | { kind: "removed"; email: string; business: string }
   | {
       kind: "ready";
@@ -53,6 +55,11 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
       const user = auth.user;
       if (!user) {
         router.replace("/login");
+        return;
+      }
+      const { data: login } = await supabase.rpc("my_login");
+      if ((login as { must_change?: boolean } | null)?.must_change) {
+        setState({ kind: "password" });
         return;
       }
       // Join any business that invited this email.
@@ -250,6 +257,9 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
         </div>
       </div>
     );
+  }
+  if (state.kind === "password") {
+    return <ForcePasswordChange onDone={load} />;
   }
   if (state.kind === "onboarding") {
     return <Onboarding email={state.email} onDone={load} onSignOut={signOut} />;

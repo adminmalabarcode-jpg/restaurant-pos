@@ -1,5 +1,6 @@
 "use client";
 
+import { loginAddress } from "@/lib/admin";
 import { Suspense, useState } from "react";
 import { ForgotPassword } from "@/components/auth/PasswordTools";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -23,7 +24,7 @@ function AdminLogin() {
     setBusy(true);
     const supabase = supabaseBrowser();
     try {
-      const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+      const { error } = await supabase.auth.signInWithPassword({ email: loginAddress(email) ?? email.trim(), password });
       if (error) throw error;
       const { data: ok } = await supabase.rpc("is_platform_admin");
       if (!ok) {

@@ -9,8 +9,8 @@ export function PageHeader({ title, subtitle, action }: { title: string; subtitl
   return (
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 className="font-display text-2xl md:text-3xl font-bold tracking-tight text-slate-900">{title}</h1>
-        {subtitle && <p className="text-sm text-slate-500 mt-1">{subtitle}</p>}
+        <h1 className="font-display">{title}</h1>
+        {subtitle && <p className="text-sm text-muted mt-1">{subtitle}</p>}
       </div>
       {action}
     </div>
@@ -18,18 +18,18 @@ export function PageHeader({ title, subtitle, action }: { title: string; subtitl
 }
 
 export function Card({ children, className = "" }: { children: React.ReactNode; className?: string }) {
-  return <div className={`bg-white rounded-[20px] shadow-[var(--shadow-card)] ${className}`}>{children}</div>;
+  return <div className={`bg-white rounded-[24px] ${className}`}>{children}</div>;
 }
 
 export function CardTitle({ icon: Icon, children, right }: { icon?: typeof Store; children: React.ReactNode; right?: React.ReactNode }) {
   return (
     <div className="flex items-center gap-2 px-5 pt-4 pb-3">
       {Icon && (
-        <span className="size-8 rounded-lg bg-[#EFE6FF] text-[#6532B8] grid place-items-center">
+        <span className="size-8 rounded-full bg-[#fff1e6] text-[#c2410c] grid place-items-center">
           <Icon size={16} aria-hidden />
         </span>
       )}
-      <h2 className="font-bold text-slate-900 flex-1">{children}</h2>
+      <h2 className="text-lg font-bold flex-1">{children}</h2>
       {right}
     </div>
   );
@@ -50,14 +50,14 @@ export function StatCard({
 }) {
   const t = toneByKey({ indigo: "grape", emerald: "mint", sky: "sky", amber: "sun", rose: "rose" }[tone]);
   return (
-    <div className="rounded-[20px] p-4 flex flex-col gap-3 min-h-[124px]" style={{ background: t.soft }}>
-      <span className="size-10 rounded-xl grid place-items-center bg-white shadow-sm" style={{ color: t.fg }}>
-        <Icon size={20} aria-hidden />
+    <div className="rounded-[24px] p-4 md:p-5 flex flex-col gap-2 min-h-[124px] bg-white">
+      <span className="size-9 rounded-full grid place-items-center" style={{ background: t.soft, color: t.fg }}>
+        <Icon size={18} aria-hidden />
       </span>
       <div className="min-w-0">
-        <div className="text-xs font-bold" style={{ color: t.fg }}>{label}</div>
-        <div className="font-display text-2xl font-extrabold text-slate-900 leading-tight truncate">{value}</div>
-        {sub && <div className="text-xs text-slate-600 truncate">{sub}</div>}
+        <div className="text-[13px] font-semibold text-muted">{label}</div>
+        <div className="text-[26px] font-bold tracking-[-0.02em] leading-tight truncate">{value}</div>
+        {sub && <div className="text-xs text-muted truncate">{sub}</div>}
       </div>
     </div>
   );
@@ -170,7 +170,7 @@ export function Switch({ on, onChange, label, disabled }: { on: boolean; onChang
       aria-label={label}
       disabled={disabled}
       onClick={onChange}
-      className={`relative shrink-0 w-11 h-6 rounded-full transition-colors disabled:opacity-50 ${on ? "bg-[#6532B8]" : "bg-slate-300"}`}
+      className={`relative shrink-0 w-11 h-6 rounded-full transition-colors disabled:opacity-50 ${on ? "bg-[#f97316]" : "bg-[#d6d6d0]"}`}
     >
       <span className={`absolute top-0.5 size-5 rounded-full bg-white shadow transition-all ${on ? "left-[22px]" : "left-0.5"}`} />
     </button>
@@ -178,8 +178,12 @@ export function Switch({ on, onChange, label, disabled }: { on: boolean; onChang
 }
 
 export const inputCls =
-  "w-full min-h-11 rounded-xl bg-white ring-1 ring-[#dedce6] focus:ring-2 focus:ring-[#8C5CF0] outline-none px-3 text-slate-900";
+  "w-full min-h-11 rounded-2xl bg-white ring-1 ring-[#e4e4df] focus:ring-2 focus:ring-[#f97316] outline-none px-3.5 text-ink";
 export const btnPrimary =
-  "inline-flex items-center justify-center gap-2 min-h-11 px-4 rounded-2xl bg-[#6532B8] hover:bg-[#542a9c] text-white font-bold shadow-[0_10px_22px_-10px_#6532B8] disabled:opacity-60";
+  "inline-flex items-center justify-center gap-2 min-h-11 px-5 rounded-full bg-[#161616] hover:bg-black text-white font-bold disabled:opacity-60";
 export const btnGhost =
-  "inline-flex items-center justify-center gap-2 min-h-10 px-3 rounded-xl bg-white shadow-[var(--shadow-card)] hover:bg-[#f6f5fb] text-slate-700 text-sm font-bold disabled:opacity-60";
+  "inline-flex items-center justify-center gap-2 min-h-10 px-4 rounded-full bg-white hover:bg-[#f7f7f5] text-ink text-sm font-bold disabled:opacity-60";
+export const btnAccent =
+  "inline-flex items-center justify-center gap-2 min-h-11 px-5 rounded-full bg-[#f97316] hover:bg-[#ea6a0c] text-[#161616] font-extrabold disabled:opacity-60";
+export const btnSoft =
+  "inline-flex items-center justify-center gap-2 min-h-10 px-4 rounded-full bg-sand hover:bg-[#ebebe6] text-ink text-sm font-bold disabled:opacity-60";

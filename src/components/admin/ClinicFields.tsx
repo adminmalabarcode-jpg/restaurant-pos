@@ -21,7 +21,7 @@ export function ClinicFields({ value, onChange }: { value: ClinicSettings; onCha
       <div className="flex flex-col gap-2">
         <div className="flex items-baseline justify-between gap-2">
           <span className="text-sm font-medium text-slate-700">Category</span>
-          <span className="text-xs font-semibold text-indigo-700">{clinicSummary(value.categories)}</span>
+          <span className="text-xs font-semibold text-[#c2410c]">{clinicSummary(value.categories)}</span>
         </div>
         <div className="grid grid-cols-2 gap-2">
           {CLINIC_CATEGORIES.map((c) => {
@@ -32,9 +32,9 @@ export function ClinicFields({ value, onChange }: { value: ClinicSettings; onCha
                 key={c.key}
                 aria-pressed={on}
                 onClick={() => toggleCat(c.key)}
-                className={`text-left rounded-2xl p-3 ring-1 flex gap-2.5 items-start ${on ? "bg-indigo-50 ring-2 ring-indigo-500" : "bg-white ring-slate-200"}`}
+                className={`text-left rounded-2xl p-3 ring-1 flex gap-2.5 items-start ${on ? "bg-[#fff1e6] ring-2 ring-[#f97316]" : "bg-white ring-slate-200"}`}
               >
-                <span className={`size-8 shrink-0 rounded-lg grid place-items-center text-[11px] font-extrabold ${on ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-600"}`}>
+                <span className={`size-8 shrink-0 rounded-lg grid place-items-center text-[11px] font-extrabold ${on ? "bg-[#f97316] text-white" : "bg-slate-100 text-slate-600"}`}>
                   {on ? <Check size={15} aria-hidden /> : c.code}
                 </span>
                 <span className="min-w-0">
@@ -54,7 +54,7 @@ export function ClinicFields({ value, onChange }: { value: ClinicSettings; onCha
 
       <div className="flex flex-col gap-2">
         <span className="text-sm font-medium text-slate-700">Clinic add-ons</span>
-        <ul className="bg-white rounded-2xl ring-1 ring-slate-200 divide-y divide-slate-100">
+        <ul className="bg-white rounded-2xl ring-1 ring-[#e4e4df] divide-y divide-slate-100">
           {CLINIC_ADDONS.map((a) => (
             <li key={a.key} className="flex items-center gap-3 px-3 py-2.5">
               <span className="flex-1">

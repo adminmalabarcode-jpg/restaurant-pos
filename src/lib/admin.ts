@@ -127,3 +127,78 @@ export function normalizeBiz(b: Biz): Biz {
     allowed_modules: { ...DEFAULT_FEATURES[b.business_type], ...(b.allowed_modules ?? {}) },
   };
 }
+
+// ---------- Control Center: admin roles, people, role templates ----------
+export type AdminRole = "owner" | "support" | "sales";
+export type AdminAction = "view" | "people" | "create" | "manage" | "roles" | "team";
+export const ADMIN_ROLE_LABEL: Record<AdminRole, string> = { owner: "Owner", support: "Support", sales: "Sales" };
+export function adminMay(role: AdminRole | null, action: AdminAction) {
+  if (role === "owner") return true;
+  if (role === "support") return action === "view" || action === "people";
+  if (role === "sales") return action === "view" || action === "create";
+  return false;
+}
+
+export interface Person {
+  kind: "member" | "invite";
+  user_id: string | null;
+  invite_id: string | null;
+  name: string | null;
+  login: string;
+  role: string;
+  role_key: string | null;
+  title: string | null;
+  perms: string[];
+  custom: boolean;
+  active: boolean;
+  must_change: boolean;
+  last_sign_in_at: string | null;
+  created_at: string;
+}
+
+export interface RoleTemplate {
+  business_type: BusinessType;
+  key: string;
+  name: string;
+  perms: string[];
+  sort: number;
+}
+
+/** A temporary password that is easy to read out on the phone: Kx7-mango-42 */
+export function tempPassword() {
+  const words = ["mango", "river", "pepper", "lotus", "coconut", "monsoon", "cashew", "jasmine", "banyan", "harbor", "spice", "palm"];
+  const rand = (n: number) => {
+    const a = new Uint32Array(1);
+    crypto.getRandomValues(a);
+    return a[0] % n;
+  };
+  const letters = "ABCDEFGHJKMNPQRSTUVWXYZ";
+  const lower = "abcdefghjkmnpqrstuvwxyz";
+  return `${letters[rand(letters.length)]}${lower[rand(lower.length)]}${rand(10)}-${words[rand(words.length)]}-${10 + rand(90)}`;
+}
+
+/** Same rule the server uses: a 10-digit Indian mobile gets 91, a UAE 05x number gets 971. */
+export function loginAddress(login: string) {
+  const v = login.trim().toLowerCase();
+  if (v.includes("@")) return v;
+  let d = v.replace(/\D/g, "");
+  if (d.length === 10 && /^[6-9]/.test(d)) d = "91" + d;
+  else if (d.length === 10 && d.startsWith("05")) d = "971" + d.slice(1);
+  if (d.length < 10 || d.length > 15) return null;
+  return `${d}@phone.malabarcode.invalid`;
+}
+
+export const ACTION_LABEL: Record<string, string> = {
+  "business.created": "Business created",
+  "person.added": "Person added",
+  "person.invited": "Invite sent",
+  "person.changed": "Person changed",
+  "person.removed": "Person removed",
+  "person.invite_cancelled": "Invite cancelled",
+  "person.password_reset": "Password reset",
+  "role.saved": "Role saved",
+  "role.deleted": "Role deleted",
+  "team.added": "Admin added",
+  "team.role": "Admin role changed",
+  "team.removed": "Admin removed",
+};

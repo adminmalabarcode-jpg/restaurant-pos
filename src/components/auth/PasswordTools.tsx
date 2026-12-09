@@ -74,6 +74,7 @@ export function ChangePasswordButton({ className = "" }: { className?: string })
       if (wrong) throw new Error("Current password is wrong.");
       const { error: e } = await supabase.auth.updateUser({ password: next });
       if (e) throw e;
+      await supabase.rpc("password_changed");
       toast("Password changed");
       setOpen(false);
       setCurrent("");

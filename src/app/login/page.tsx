@@ -1,5 +1,6 @@
 "use client";
 
+import { loginAddress } from "@/lib/admin";
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
@@ -34,7 +35,7 @@ function LoginForm() {
     const supabase = supabaseBrowser();
     try {
       if (mode === "signin") {
-        const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+        const { error } = await supabase.auth.signInWithPassword({ email: loginAddress(email) ?? email.trim(), password });
         if (error) throw error;
         router.replace(safeNext(params.get("next")));
         router.refresh();
@@ -65,14 +66,16 @@ function LoginForm() {
           <p className="text-sm text-muted">{mode === "signin" ? "Sign in to start billing" : "Create an account (owner or invited staff)"}</p>
         </div>
         <label className="flex flex-col gap-1 text-sm font-semibold">
-          Email
+          {mode === "signin" ? "Email or mobile number" : "Email"}
           <input
-            type="email"
-            autoComplete="email"
+            type={mode === "signin" ? "text" : "email"}
+            inputMode={mode === "signin" ? "email" : "email"}
+            autoCapitalize="none"
+            autoComplete="username"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             className="min-h-12 border border-line rounded-2xl px-4 font-normal text-base"
-            placeholder="owner@yourhotel.com"
+            placeholder={mode === "signin" ? "Email or 98470 12345" : "owner@yourhotel.com"}
           />
         </label>
         <label className="flex flex-col gap-1 text-sm font-semibold">
