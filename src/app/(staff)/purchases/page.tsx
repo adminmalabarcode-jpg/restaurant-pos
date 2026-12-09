@@ -22,6 +22,7 @@ interface Purchase {
   note: string | null;
   supplier_id: string | null;
   supplier: { name: string } | null;
+  bill_file: string | null;
   due: number;
 }
 
@@ -73,7 +74,7 @@ export default function PurchasesPage() {
     const [from, before] = rangeStart(range, todayLocal());
     let pq = supabase
       .from("purchases")
-      .select("id, bill_no, bill_date, subtotal, tax, total, paid, note, supplier_id, supplier:suppliers(name)")
+      .select("id, bill_no, bill_date, subtotal, tax, total, paid, note, supplier_id, bill_file, supplier:suppliers(name)")
       .eq("restaurant_id", restaurant.id)
       .order("bill_date", { ascending: false })
       .order("created_at", { ascending: false })
@@ -210,6 +211,7 @@ export default function PurchasesPage() {
                     <span className="block text-xs text-muted">
                       {day(b.bill_date)}
                       {b.bill_no ? ` · Bill ${b.bill_no}` : ""}
+                      {b.bill_file ? " · 📎 bill attached" : ""}
                     </span>
                   </span>
                   <span className="text-right">
@@ -285,6 +287,19 @@ function BillSheet({ bill, onClose, onSupplier }: { bill: Purchase; onClose: () 
   return (
     <Sheet title={bill.bill_no ? `Bill ${bill.bill_no}` : "Purchase bill"} onClose={onClose}>
       <p className="text-sm text-muted -mt-2">{bill.supplier?.name ?? "No supplier"} · {day(bill.bill_date)}</p>
+      {bill.bill_file && (
+        <button
+          onClick={async () => {
+            const w = window.open("", "_blank");
+            const { data } = await supabase.storage.from("purchase-bills").createSignedUrl(bill.bill_file!, 300);
+            if (data?.signedUrl && w) w.location.href = data.signedUrl;
+            else w?.close();
+          }}
+          className="min-h-11 rounded-full bg-sand font-bold text-sm"
+        >
+          📎 View the supplier&apos;s bill
+        </button>
+      )}
       {lines === null ? (
         <p className="text-muted text-sm">Loading…</p>
       ) : (

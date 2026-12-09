@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { loc } from "@/lib/locale";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Check, Package, Plus, Search, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Camera, Check, FileText, Loader2, Package, Paperclip, Plus, Search, Sparkles, Trash2, Upload } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useStaff } from "@/lib/staff-context";
 import { useNotify } from "@/components/Notify";
@@ -12,6 +12,7 @@ import { errorText, money, todayLocal } from "@/lib/format";
 import { fmtQty } from "@/lib/business";
 import { SupplierSheet } from "@/components/stock/SupplierSheet";
 import type { MenuItem } from "@/lib/types";
+import { matchItem, matchSupplier, type BillScan, type ScannedItem } from "@/lib/billScan";
 
 interface Line {
   item: MenuItem;
@@ -41,20 +42,34 @@ export default function NewPurchasePage() {
   const [method, setMethod] = useState("cash");
   const [addSup, setAddSup] = useState(false);
   const [busy, setBusy] = useState(false);
+  // Supplier bill: photo or PDF, read by the bill reader, kept with the purchase.
+  const [scanState, setScanState] = useState<"idle" | "uploading" | "reading">("idle");
+  const [billPath, setBillPath] = useState<string | null>(null);
+  const [billName, setBillName] = useState("");
+  const [billView, setBillView] = useState<string | null>(null);
+  const [scan, setScan] = useState<BillScan | null>(null);
+  const [unmatched, setUnmatched] = useState<{ line: ScannedItem; pick: string; price: string }[]>([]);
+  const [fixing, setFixing] = useState(false);
+  const camRef = useRef<HTMLInputElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   async function loadSuppliers(select?: string) {
     const { data } = await supabase.rpc("supplier_list", { p_restaurant: restaurant.id });
-    setSups(((data ?? []) as Sup[]).map((s) => ({ ...s, balance: Number(s.balance) })));
+    const list = ((data ?? []) as Sup[]).map((s) => ({ ...s, balance: Number(s.balance) }));
+    setSups(list);
     if (select) setSupplier(select);
+    return list;
+  }
+
+  async function loadItems() {
+    const { data } = await supabase.from("menu_items").select("*").eq("restaurant_id", restaurant.id).order("name");
+    const list = ((data ?? []) as MenuItem[]).map((i) => ({ ...i, cost_price: i.cost_price === null ? null : Number(i.cost_price) }));
+    setItems(list);
+    return list;
   }
 
   useEffect(() => {
-    supabase
-      .from("menu_items")
-      .select("*")
-      .eq("restaurant_id", restaurant.id)
-      .order("name")
-      .then(({ data }: { data: MenuItem[] | null }) => setItems((data ?? []).map((i) => ({ ...i, cost_price: i.cost_price === null ? null : Number(i.cost_price) }))));
+    loadItems();
     loadSuppliers();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [supabase, restaurant.id]);
@@ -91,7 +106,11 @@ export default function NewPurchasePage() {
     }
     if (!supplier && paidNow < total) return toast("Choose a supplier when the bill is not fully paid.", "error");
     setBusy(true);
-    const { error } = await supabase.rpc("save_purchase", {
+    if (unmatched.some((u) => u.pick !== "skip")) {
+      setBusy(false);
+      return toast("Some lines from the bill are not added yet. Add them or mark them Skip.", "error");
+    }
+    const { data: pid, error } = await supabase.rpc("save_purchase", {
       p_restaurant: restaurant.id,
       p_supplier: supplier || null,
       p_bill_no: billNo,
@@ -101,6 +120,10 @@ export default function NewPurchasePage() {
       p_method: method,
       p_note: "",
     });
+    if (!error && billPath && pid) {
+      const { error: fErr } = await supabase.rpc("set_purchase_file", { p_purchase: pid as string, p_path: billPath });
+      if (fErr) toast(`Saved, but the bill file could not be linked: ${errorText(fErr)}`, "error");
+    }
     setBusy(false);
     if (error) return toast(errorText(error), "error");
     toast(`Purchase saved · ${good.length} ${good.length === 1 ? "item" : "items"} added to stock`);
@@ -108,6 +131,130 @@ export default function NewPurchasePage() {
   }
 
   const sup = sups.find((s) => s.id === supplier);
+
+  /** Put the bill's lines into the purchase: matched items go straight in, the rest wait for a decision. */
+  function applyScan(r: BillScan, list: MenuItem[], supList: Sup[]) {
+    if (r.bill_no && !billNo) setBillNo(r.bill_no);
+    if (r.bill_date) setDate(r.bill_date);
+    const s = matchSupplier(r.supplier_name, supList);
+    if (s) setSupplier(s.id);
+    const add: Line[] = [];
+    const wait: { line: ScannedItem; pick: string; price: string }[] = [];
+    for (const l of r.items) {
+      const m = matchItem(l, list);
+      if (!m) {
+        wait.push({ line: l, pick: "new", price: "" });
+        continue;
+      }
+      const have = add.find((x) => x.item.id === m.id);
+      if (have) have.qty = String(Math.round((Number(have.qty) + l.qty) * 1000) / 1000);
+      else add.push({ item: m, qty: String(l.qty), cost: String(l.unit_cost) });
+    }
+    setLines((old) => {
+      const out = [...old];
+      for (const a of add) {
+        const i = out.findIndex((x) => x.item.id === a.item.id);
+        if (i >= 0) out[i] = a;
+        else out.push(a);
+      }
+      return out;
+    });
+    setUnmatched(wait);
+    return { matched: add.length, waiting: wait.length, supplierFound: !!s };
+  }
+
+  async function onBill(f: File | undefined) {
+    if (!f) return;
+    if (f.size > 10 * 1024 * 1024) return toast("The file is over 10 MB. Take a smaller photo or a lighter PDF.", "error");
+    const ext = (f.name.split(".").pop() || (f.type === "application/pdf" ? "pdf" : "jpg")).toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 5);
+    const path = `${restaurant.id}/${todayLocal().slice(0, 7)}/${crypto.randomUUID()}.${ext}`;
+    setScanState("uploading");
+    setScan(null);
+    const { error: upErr } = await supabase.storage.from("purchase-bills").upload(path, f, { contentType: f.type || undefined, upsert: false });
+    if (upErr) {
+      setScanState("idle");
+      return toast(errorText(upErr), "error");
+    }
+    setBillPath(path);
+    setBillName(f.name || "Bill");
+    setBillView(f.type.startsWith("image/") ? URL.createObjectURL(f) : null);
+    setScanState("reading");
+    try {
+      const { data: sess } = await supabase.auth.getSession();
+      const res = await fetch("/api/purchases/scan", {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${sess.session?.access_token ?? ""}` },
+        body: JSON.stringify({ restaurantId: restaurant.id, path }),
+      });
+      const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; scan?: BillScan };
+      if (!res.ok || !j.scan) throw new Error(j.error || "Could not read this bill.");
+      setScan(j.scan);
+      const [list, supList] = await Promise.all([loadItems(), loadSuppliers()]);
+      const r = applyScan(j.scan, list, supList);
+      if (j.scan.items.length === 0) toast("The bill is attached, but no items could be read. Add them by hand.", "error");
+      else toast(`Read ${j.scan.items.length} lines · ${r.matched} matched${r.waiting ? ` · ${r.waiting} need a decision` : ""}`);
+    } catch (e) {
+      toast(`${errorText(e)} The bill is still attached.`, "error");
+    } finally {
+      setScanState("idle");
+    }
+  }
+
+  async function resolveUnmatched() {
+    const make = unmatched.filter((u) => u.pick === "new");
+    for (const u of make) {
+      if (u.price === "" || !(Number(u.price) >= 0)) return toast(`Enter the selling price of ${u.line.name}.`, "error");
+    }
+    setFixing(true);
+    let list = items;
+    if (make.length) {
+      const { data, error } = await supabase.rpc("import_products", {
+        p_restaurant: restaurant.id,
+        p_rows: make.map((u) => ({
+          name: u.line.name,
+          price: String(Number(u.price)),
+          cost_price: String(u.line.unit_cost),
+          unit: u.line.unit ?? "",
+          tax_rate: u.line.tax_rate === null ? "" : String(u.line.tax_rate),
+          barcode: u.line.barcode ?? "",
+          hsn: u.line.hsn ?? "",
+          stock: "0",
+        })),
+      });
+      if (error) {
+        setFixing(false);
+        return toast(errorText(error), "error");
+      }
+      const errs = (data as { errors?: { row: number; error: string }[] } | null)?.errors ?? [];
+      if (errs.length) toast(`${errs.length} could not be added: ${errs.map((e) => e.error).join(", ")}`, "error");
+      list = await loadItems();
+    }
+    const add: Line[] = [];
+    const left: typeof unmatched = [];
+    for (const u of unmatched) {
+      const it = u.pick === "new" ? list.find((i) => i.name.trim().toLowerCase() === u.line.name.trim().toLowerCase()) : list.find((i) => i.id === u.pick);
+      if (!it) {
+        if (u.pick !== "skip") left.push(u);
+        continue;
+      }
+      add.push({ item: it, qty: String(u.line.qty), cost: String(u.line.unit_cost) });
+    }
+    setLines((old) => {
+      const out = [...old];
+      for (const a of add) {
+        const i = out.findIndex((x) => x.item.id === a.item.id);
+        if (i >= 0) out[i] = { ...out[i], qty: String(Math.round((Number(out[i].qty) + Number(a.qty)) * 1000) / 1000) };
+        else out.push(a);
+      }
+      return out;
+    });
+    setUnmatched(left);
+    setFixing(false);
+    if (add.length) toast(`${add.length} added to the purchase`);
+  }
+
+  const paperTotal = scan?.grand_total ?? null;
+  const totalsDiffer = paperTotal !== null && lines.length > 0 && unmatched.length === 0 && Math.abs(paperTotal - total) > 1;
 
   return (
     <div className="flex flex-col min-h-[calc(100vh-92px)] md:min-h-screen">
@@ -150,6 +297,111 @@ export default function NewPurchasePage() {
               <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="min-h-11 rounded-xl border border-line px-3 font-normal" />
             </label>
           </div>
+        </div>
+
+        <div className="bg-white rounded-[24px] p-4 flex flex-col gap-3">
+          <div className="flex items-start gap-3">
+            <span className="size-10 rounded-full bg-[#fff1e6] text-[#c2410c] grid place-items-center shrink-0" aria-hidden>
+              <Sparkles size={18} />
+            </span>
+            <div className="flex-1">
+              <div className="font-bold">Scan the supplier&apos;s bill</div>
+              <div className="text-xs text-muted">Take a photo or upload a PDF. Items, quantities, costs and GST are filled in for you, and the bill is kept with this purchase.</div>
+            </div>
+          </div>
+          <input ref={camRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { onBill(e.target.files?.[0]); e.target.value = ""; }} />
+          <input ref={fileRef} type="file" accept="image/*,application/pdf" className="hidden" onChange={(e) => { onBill(e.target.files?.[0]); e.target.value = ""; }} />
+          {scanState !== "idle" ? (
+            <div className="min-h-12 rounded-2xl bg-sand flex items-center justify-center gap-2 text-sm font-bold" role="status">
+              <Loader2 size={18} className="animate-spin" aria-hidden />
+              {scanState === "uploading" ? "Uploading the bill…" : "Reading the bill… (about 10 seconds)"}
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-2">
+              <button onClick={() => camRef.current?.click()} className="min-h-12 rounded-full bg-[#161616] text-white font-bold flex items-center justify-center gap-2">
+                <Camera size={18} aria-hidden /> Take photo
+              </button>
+              <button onClick={() => fileRef.current?.click()} className="min-h-12 rounded-full bg-sand font-bold flex items-center justify-center gap-2">
+                <Upload size={18} aria-hidden /> Upload photo / PDF
+              </button>
+            </div>
+          )}
+          {billPath && (
+            <div className="flex items-center gap-3 rounded-2xl bg-sand px-3 py-2">
+              {billView ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={billView} alt="Supplier bill" className="size-12 rounded-lg object-cover" />
+              ) : (
+                <span className="size-12 rounded-lg bg-white grid place-items-center" aria-hidden><FileText size={20} /></span>
+              )}
+              <div className="flex-1 min-w-0 text-sm">
+                <div className="font-semibold truncate flex items-center gap-1.5"><Paperclip size={14} aria-hidden /> {billName}</div>
+                <div className="text-xs text-muted">
+                  Attached · saved with this purchase
+                  {scan?.supplier_name ? ` · from ${scan.supplier_name}` : ""}
+                </div>
+              </div>
+            </div>
+          )}
+          {scan && scan.supplier_name && !supplier && (
+            <div className="flex items-center gap-2 text-sm rounded-2xl bg-[#fff8e6] px-3 py-2">
+              <span className="flex-1">Supplier on the bill: <strong>{scan.supplier_name}</strong> is not in your list.</span>
+              <button onClick={() => setAddSup(true)} className="min-h-9 px-3 rounded-full bg-white font-bold text-xs">Add supplier</button>
+            </div>
+          )}
+          {unmatched.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <div className="text-sm font-bold">{unmatched.length} {unmatched.length === 1 ? "line is" : "lines are"} not in your items</div>
+              <ul className="flex flex-col gap-2">
+                {unmatched.map((u, i) => (
+                  <li key={i} className="rounded-2xl ring-1 ring-line p-3 flex flex-col gap-2">
+                    <div className="flex justify-between gap-2 text-sm">
+                      <span className="font-semibold">{u.line.name}</span>
+                      <span className="text-muted whitespace-nowrap">
+                        {u.line.qty} {u.line.unit ?? ""} × {money(u.line.unit_cost)}
+                        {u.line.tax_rate !== null ? ` · ${u.line.tax_rate}%` : ""}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <select
+                        aria-label={`What is ${u.line.name}`}
+                        value={u.pick}
+                        onChange={(e) => setUnmatched(unmatched.map((x, j) => (j === i ? { ...x, pick: e.target.value } : x)))}
+                        className="flex-1 min-w-[180px] min-h-10 rounded-xl border border-line px-2 text-sm bg-white"
+                      >
+                        <option value="new">Add as a new item</option>
+                        <option value="skip">Skip this line</option>
+                        <optgroup label="Same as an item I have">
+                          {items.map((it) => (
+                            <option key={it.id} value={it.id}>{it.name}</option>
+                          ))}
+                        </optgroup>
+                      </select>
+                      {u.pick === "new" && (
+                        <input
+                          inputMode="decimal"
+                          aria-label={`Selling price of ${u.line.name}`}
+                          placeholder={`Selling price (${loc().currency})`}
+                          value={u.price}
+                          onChange={(e) => setUnmatched(unmatched.map((x, j) => (j === i ? { ...x, price: e.target.value.replace(/[^0-9.]/g, "") } : x)))}
+                          className="w-40 min-h-10 rounded-xl border border-line px-3 text-sm"
+                        />
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <button disabled={fixing} onClick={resolveUnmatched} className="min-h-11 rounded-full bg-[#f97316] text-[#161616] font-extrabold disabled:opacity-60">
+                {fixing ? "Adding…" : "Add these to the purchase"}
+              </button>
+            </div>
+          )}
+          {totalsDiffer && (
+            <p role="alert" className="flex items-start gap-2 text-sm rounded-2xl bg-[#FDECEC] text-[#9b1c1c] px-3 py-2">
+              <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden />
+              The bill says {money(paperTotal!)} but these lines come to {money(total)}. Check the quantities and costs before saving.
+            </p>
+          )}
         </div>
 
         <div className="relative">
@@ -253,7 +505,7 @@ export default function NewPurchasePage() {
         </div>
       </div>
 
-      <div className="sticky bottom-[calc(86px+env(safe-area-inset-bottom))] md:bottom-0 bg-white rounded-t-[26px] shadow-[0_-8px_24px_rgba(22,21,26,0.06)] p-4 md:px-6 flex flex-col gap-2 max-w-3xl w-full">
+      <div className="sticky bottom-[calc(86px+env(safe-area-inset-bottom))] md:bottom-3 z-20 bg-white rounded-[26px] md:mb-3 shadow-[0_-8px_24px_rgba(22,21,26,0.08)] p-4 md:px-6 flex flex-col gap-2 max-w-3xl w-[calc(100%-2rem)] md:w-[calc(100%-3rem)] mx-auto">
         <div className="flex justify-between text-sm text-muted">
           <span>Items {money(calc.sub)} + input {loc().taxName} {money(calc.tax)}</span>
         </div>
@@ -269,7 +521,7 @@ export default function NewPurchasePage() {
         </div>
       </div>
 
-      {addSup && <SupplierSheet onClose={() => setAddSup(false)} onDone={(id) => loadSuppliers(id)} />}
+      {addSup && <SupplierSheet initial={scan ? { name: scan.supplier_name, gstin: scan.supplier_gstin } : undefined} onClose={() => setAddSup(false)} onDone={(id) => { loadSuppliers(id); }} />}
     </div>
   );
 }

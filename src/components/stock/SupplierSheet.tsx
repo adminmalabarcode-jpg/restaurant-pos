@@ -10,14 +10,14 @@ import { Sheet } from "@/components/Sheet";
 
 export interface SupplierRow { id: string; name: string; phone: string | null; gstin: string | null; address: string | null; opening_balance: number }
 
-export function SupplierSheet({ supplier, onClose, onDone }: { supplier?: SupplierRow; onClose: () => void; onDone: (id?: string) => void | Promise<void> }) {
+export function SupplierSheet({ supplier, initial, onClose, onDone }: { supplier?: SupplierRow; initial?: { name?: string | null; gstin?: string | null }; onClose: () => void; onDone: (id?: string) => void | Promise<void> }) {
   const supabase = supabaseBrowser();
   const { restaurant } = useStaff();
   const { toast } = useNotify();
   const [f, setF] = useState({
-    name: supplier?.name ?? "",
+    name: supplier?.name ?? initial?.name ?? "",
     phone: supplier?.phone ?? "",
-    gstin: supplier?.gstin ?? "",
+    gstin: supplier?.gstin ?? initial?.gstin ?? "",
     address: supplier?.address ?? "",
     opening: supplier && Number(supplier.opening_balance) ? String(Number(supplier.opening_balance)) : "",
   });
