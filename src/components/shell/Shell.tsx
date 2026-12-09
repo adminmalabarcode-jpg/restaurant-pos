@@ -156,18 +156,24 @@ export function TopBar({ nav, primary, firstPage, onSignOut }: { nav: NavItem[];
 
 /** The alerts as a tappable list (top bar bell and the Home page share it). */
 export function AlertList({ onPick, dark = false }: { onPick?: () => void; dark?: boolean }) {
-  const { alerts, loaded } = useAlerts();
+  const { alerts, loaded, markSeen } = useAlerts();
+  const events = alerts.filter((a) => a.event).map((a) => a.key);
   if (!loaded) return <p className={`px-3 py-4 text-sm ${dark ? "text-white/70" : "text-muted"}`}>Checking…</p>;
   if (!alerts.length) return <p className={`px-3 py-4 text-sm ${dark ? "text-white/70" : "text-muted"}`}>All clear. Nothing waiting for you.</p>;
   return (
     <ul className="flex flex-col">
+      {events.length > 1 && (
+        <li className="flex justify-end px-2 pb-1">
+          <button onClick={() => markSeen(events)} className={`text-xs font-bold underline ${dark ? "text-white/80" : "text-muted"}`}>Mark all new as read</button>
+        </li>
+      )}
       {alerts.map((a) => (
         <li key={a.key}>
-          <Link href={a.href} onClick={onPick}
+          <Link href={a.href} onClick={() => { if (a.event) markSeen([a.key]); onPick?.(); }}
             className={`grid grid-cols-[10px_minmax(0,1fr)] items-center gap-3 min-h-14 px-3 rounded-2xl ${dark ? "hover:bg-white/10" : "hover:bg-sand"}`}>
             <span className="size-2.5 rounded-full" style={{ background: ALERT_DOT[a.tone] }} />
             <span className="min-w-0">
-              <span className="block text-sm font-bold">{a.title}</span>
+              <span className="block text-sm font-bold">{a.event && <span className="mr-1.5 text-[10px] font-extrabold uppercase tracking-wide px-1.5 py-0.5 rounded-full bg-[#22c55e]/15 text-[#15803d] align-middle">New</span>}{a.title}</span>
               <span className={`block text-xs truncate ${dark ? "text-white/70" : "text-muted"}`}>{a.sub}</span>
             </span>
           </Link>

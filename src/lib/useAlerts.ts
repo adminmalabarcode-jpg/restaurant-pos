@@ -1,6 +1,7 @@
 "use client";
 
-import { createContext, createElement, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, createElement, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useStaff } from "@/lib/staff-context";
 import { money, todayLocal } from "@/lib/format";
@@ -13,12 +14,31 @@ export type Alert = {
   /** ok = good news, warn = needs doing soon, bad = money or guests at risk, info = for your day */
   tone: "info" | "warn" | "bad" | "ok";
   count: number;
+  /** Something new that happened (a booking came in). It goes away once opened or marked read. */
+  event?: boolean;
 };
+
+const seenKey = (rid: string, uid: string) => `pos.seen.${rid}.${uid}`;
+function readSeen(rid: string, uid: string): string[] {
+  try {
+    return JSON.parse(localStorage.getItem(seenKey(rid, uid)) ?? "[]") as string[];
+  } catch {
+    return [];
+  }
+}
+function writeSeen(rid: string, uid: string, keys: string[]) {
+  try {
+    localStorage.setItem(seenKey(rid, uid), JSON.stringify(keys.slice(-300)));
+  } catch {
+    /* storage can be off; the alert simply stays */
+  }
+}
 
 /** The few things that need a person today. Each check runs only where that feature is on and this person may act on it. */
 function useAlertsLoader() {
   const supabase = supabaseBrowser();
-  const { restaurant, settings, can } = useStaff();
+  const { restaurant, settings, can, userId } = useStaff();
+  const pathname = usePathname();
   const mods = settings.modules;
   const allowed = (k: string) => (restaurant.allowed_modules as unknown as Record<string, boolean> | undefined)?.[k] !== false;
   const [alerts, setAlerts] = useState<Alert[]>([]);
@@ -83,20 +103,85 @@ function useAlertsLoader() {
         if (count) out.push({ key: "appt", title: `${count} appointment${count > 1 ? "s" : ""} still to come today`, sub: "See the calendar", href: "/calendar", tone: "info", count });
       })());
     }
+    // New things that came in from someone else (online, booking sites, another counter) in the last 3 days.
+    const since = new Date(Date.now() - 3 * 86400_000).toISOString();
+    const seen = new Set(readSeen(restaurant.id, userId));
+    const fresh = <T extends { created_by: string | null }>(rows: T[]) => rows.filter((r) => r.created_by !== userId);
+    if (mods.rooms && allowed("rooms") && (can("billing") || can("settle"))) {
+      jobs.push((async () => {
+        const { data } = await supabase.from("stays").select("id, guest_name, check_in, source, created_by").eq("restaurant_id", restaurant.id).gte("created_at", since).order("created_at", { ascending: false }).limit(20);
+        for (const r of fresh((data ?? []) as { id: string; guest_name: string; check_in: string; source: string; created_by: string | null }[])) {
+          const key = `new:stay:${r.id}`;
+          if (!seen.has(key)) out.push({ key, title: `New booking · ${r.guest_name}`, sub: `Arrives ${new Date(r.check_in + "T00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short" })} · ${r.source.replace(/_/g, " ")}`, href: `/rooms/stay/${r.id}`, tone: "ok", count: 1, event: true });
+        }
+      })());
+    }
+    if (mods.appointments && allowed("appointments") && can("billing")) {
+      jobs.push((async () => {
+        const { data } = await supabase.from("appointments").select("id, customer_name, starts_at, created_by").eq("restaurant_id", restaurant.id).gte("created_at", since).order("created_at", { ascending: false }).limit(20);
+        for (const r of fresh((data ?? []) as { id: string; customer_name: string | null; starts_at: string; created_by: string | null }[])) {
+          const key = `new:appt:${r.id}`;
+          if (!seen.has(key)) out.push({ key, title: `New appointment · ${r.customer_name ?? "Guest"}`, sub: new Date(r.starts_at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }), href: "/calendar", tone: "ok", count: 1, event: true });
+        }
+      })());
+    }
+    if (mods.tables && can("billing")) {
+      jobs.push((async () => {
+        const { data } = await supabase.from("table_reservations").select("id, guest_name, at, created_by").eq("restaurant_id", restaurant.id).gte("created_at", since).order("created_at", { ascending: false }).limit(20);
+        for (const r of fresh((data ?? []) as { id: string; guest_name: string | null; at: string; created_by: string | null }[])) {
+          const key = `new:table:${r.id}`;
+          if (!seen.has(key)) out.push({ key, title: `New table booking · ${r.guest_name ?? "Guest"}`, sub: new Date(r.at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }), href: "/tables", tone: "ok", count: 1, event: true });
+        }
+      })());
+    }
     await Promise.allSettled(jobs);
     const rank = { bad: 0, warn: 1, info: 2, ok: 3 };
-    setAlerts(out.sort((a, b) => rank[a.tone] - rank[b.tone]));
+    setAlerts(out.sort((a, b) => (a.event === b.event ? rank[a.tone] - rank[b.tone] : a.event ? -1 : 1)));
     setLoaded(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [supabase, restaurant.id, mods.stock, mods.khata, mods.rooms, mods.appointments, mods.tables]);
+  }, [supabase, restaurant.id, userId, mods.stock, mods.khata, mods.rooms, mods.appointments, mods.tables]);
 
+  // Check again: every 2 minutes, when coming back to the app, after moving to another page,
+  // and straight away when a bill, shift, booking or appointment changes anywhere.
+  const timer = useRef<number | undefined>(undefined);
+  const soon = useCallback(() => {
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(load, 700);
+  }, [load]);
   useEffect(() => {
     load();
     const t = window.setInterval(load, 120_000);
-    return () => window.clearInterval(t);
-  }, [load]);
+    const onShow = () => document.visibilityState === "visible" && soon();
+    document.addEventListener("visibilitychange", onShow);
+    window.addEventListener("focus", soon);
+    const f = `restaurant_id=eq.${restaurant.id}`;
+    const ch = supabase.channel(`alerts-${restaurant.id}`);
+    for (const table of ["orders", "shifts", "stays", "appointments", "table_reservations"]) {
+      ch.on("postgres_changes", { event: "*", schema: "public", table, filter: f }, soon);
+    }
+    ch.subscribe();
+    return () => {
+      window.clearInterval(t);
+      window.clearTimeout(timer.current);
+      document.removeEventListener("visibilitychange", onShow);
+      window.removeEventListener("focus", soon);
+      supabase.removeChannel(ch);
+    };
+  }, [load, soon, supabase, restaurant.id]);
+  useEffect(() => {
+    soon();
+  }, [pathname, soon]);
 
-  return { alerts, loaded, reload: load };
+  const markSeen = useCallback(
+    (keys: string[]) => {
+      if (!keys.length) return;
+      writeSeen(restaurant.id, userId, [...readSeen(restaurant.id, userId), ...keys]);
+      setAlerts((a) => a.filter((x) => !keys.includes(x.key)));
+    },
+    [restaurant.id, userId],
+  );
+
+  return { alerts, loaded, reload: load, markSeen };
 }
 
 export const ALERT_DOT: Record<Alert["tone"], string> = { bad: "#ef4444", warn: "var(--color-bright)", info: "#3b82f6", ok: "#22c55e" };
@@ -107,8 +192,8 @@ function endOfDay() {
   return d.toISOString();
 }
 
-type AlertsValue = { alerts: Alert[]; loaded: boolean; reload: () => Promise<void> };
-const AlertsContext = createContext<AlertsValue>({ alerts: [], loaded: false, reload: async () => {} });
+type AlertsValue = { alerts: Alert[]; loaded: boolean; reload: () => Promise<void>; markSeen: (keys: string[]) => void };
+const AlertsContext = createContext<AlertsValue>({ alerts: [], loaded: false, reload: async () => {}, markSeen: () => {} });
 
 /** Loads the alerts once for the whole app (top bar, phone header and Home share them). */
 export function AlertsProvider({ children }: { children: ReactNode }) {
