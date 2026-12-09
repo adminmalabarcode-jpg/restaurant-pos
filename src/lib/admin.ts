@@ -201,4 +201,5 @@ export const ACTION_LABEL: Record<string, string> = {
   "team.added": "Admin added",
   "team.role": "Admin role changed",
   "team.removed": "Admin removed",
+  "feature.saved": "Feature changed",
 };

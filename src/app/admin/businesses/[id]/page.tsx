@@ -11,6 +11,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { errorText } from "@/lib/format";
 import { useAdmin } from "@/components/admin/AdminContext";
 import { useNotify } from "@/components/Notify";
+import { STATE_LABEL, useTypeFeatures } from "@/lib/features";
 import { ActivityPanel, PeoplePanel } from "@/components/admin/PeoplePanel";
 import { ClinicCard } from "@/components/admin/ClinicFields";
 import { BizAvatar, Card, CardTitle, HealthPill, PlanBar, StatCard, Switch, TypeIcon, btnGhost, btnPrimary, featureIcon, inputCls } from "@/components/admin/ui";
@@ -31,6 +32,7 @@ export default function BusinessDetail() {
   const [plan, setPlan] = useState<"trial" | "active">("active");
   const [until, setUntil] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
+  const tf = useTypeFeatures();
   const [tab, setTab] = useState<"summary" | "people" | "activity">(() =>
     typeof window !== "undefined" && window.location.hash === "#people" ? "people" : "summary",
   );
@@ -249,7 +251,10 @@ export default function BusinessDetail() {
           <Card>
             <CardTitle icon={SlidersHorizontal}>Features</CardTitle>
             <ul className="divide-y divide-slate-100 border-t border-slate-100">
-              {FEATURES.map((f) => {
+              {(tf.loaded
+                ? tf.forType(biz.business_type).filter((c) => FEATURES.some((x) => x.key === c.key)).map((c) => ({ key: c.key as (typeof FEATURES)[number]["key"], label: c.label, hint: c.hint, state: tf.stateOf(biz.business_type, c.key) }))
+                : []
+              ).map((f) => {
                 const I = featureIcon(f.key);
                 return (
                   <li key={f.key} className="flex items-center gap-3 px-5 py-3">
@@ -257,7 +262,10 @@ export default function BusinessDetail() {
                       <I size={18} aria-hidden />
                     </span>
                     <span className="flex-1">
-                      <span className="block text-sm font-semibold text-slate-900">{f.label}</span>
+                      <span className="block text-sm font-semibold text-slate-900">
+                        {f.label}
+                        <span className="ml-2 text-[10px] font-extrabold px-1.5 py-0.5 rounded-full bg-sand">{STATE_LABEL[f.state]}</span>
+                      </span>
                       <span className="block text-xs text-slate-500">{f.hint}</span>
                     </span>
                     <Switch

@@ -15,6 +15,7 @@ const NAV = [
   { href: "/admin", label: "Overview", exact: true },
   { href: "/admin/businesses", label: "Businesses", exact: false },
   { href: "/admin/roles", label: "Roles and rights", exact: false },
+  { href: "/admin/features", label: "Features", exact: false },
   { href: "/admin/team", label: "Admin team", exact: false },
   { href: "/admin/settings", label: "Settings", exact: false },
 ];

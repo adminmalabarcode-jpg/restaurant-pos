@@ -13,6 +13,7 @@ import { ClinicFields } from "@/components/admin/ClinicFields";
 import { CredentialCard, PersonFields, addPerson, checkPerson, emptyPerson, useRoleTemplates, type NewPerson } from "@/components/admin/PeoplePanel";
 import { DEFAULT_FEATURES, FEATURES, TYPE_LABEL, dateIn, endOfDay, toggleFeature } from "@/lib/admin";
 import { DEFAULT_CLINIC } from "@/lib/clinic";
+import { STATE_LABEL, useTypeFeatures } from "@/lib/features";
 import type { AllowedModules, BusinessType, ClinicSettings } from "@/lib/types";
 
 const STEPS = ["Type", "Business", "Plan", "Owner", "Staff"] as const;
@@ -52,6 +53,19 @@ export default function NewBusiness() {
   const [made, setMade] = useState<Made | null>(null);
   const [showCred, setShowCred] = useState<number | null>(null);
   const { templates } = useRoleTemplates(type);
+  const tf = useTypeFeatures();
+  // Start each type from its feature table: ON and OPTION allowed, "—" not offered.
+  useEffect(() => {
+    if (!tf.loaded) return;
+    setAllowed((a) => {
+      const next = { ...a };
+      for (const f of FEATURES) next[f.key] = tf.stateOf(type, f.key) !== "no";
+      return next;
+    });
+  }, [tf.loaded, tf.stateOf, type]);
+  const shownFeatures = tf.loaded
+    ? tf.forType(type).filter((c) => FEATURES.some((x) => x.key === c.key)).map((c) => ({ key: c.key as keyof AllowedModules, label: c.label, hint: c.hint, state: tf.stateOf(type, c.key) }))
+    : [];
 
   useEffect(() => {
     if (role === "sales") setPlan("trial");
@@ -304,7 +318,7 @@ export default function NewBusiness() {
               <input inputMode="numeric" value={maxStaff} onChange={(e) => setMaxStaff(Math.min(500, Number(e.target.value.replace(/\D/g, "")) || 0))} className={inputCls + " max-w-32"} />
             </label>
             <ul className="bg-sand rounded-2xl divide-y divide-white">
-              {FEATURES.map((f) => {
+              {shownFeatures.map((f) => {
                 const I = featureIcon(f.key);
                 return (
                   <li key={f.key} className="flex items-center gap-3 px-3.5 py-2.5">
@@ -312,7 +326,10 @@ export default function NewBusiness() {
                       <I size={15} aria-hidden />
                     </span>
                     <span className="flex-1">
-                      <span className="block text-sm font-semibold">{f.label}</span>
+                      <span className="block text-sm font-semibold">
+                        {f.label}
+                        <span className={`ml-2 text-[10px] font-extrabold px-1.5 py-0.5 rounded-full ${f.state === "on" ? "bg-[#f97316] text-[#161616]" : "ring-1 ring-[#161616]"}`}>{STATE_LABEL[f.state]}</span>
+                      </span>
                       <span className="block text-xs text-muted">{f.hint}</span>
                     </span>
                     <Switch on={allowed[f.key]} onChange={() => setAllowed(toggleFeature(allowed, f.key))} label={f.label} />
@@ -320,6 +337,7 @@ export default function NewBusiness() {
                 );
               })}
             </ul>
+            <p className="text-xs text-muted">Switched off here = not in this plan. ON features start switched on; OPTION ones the owner can switch on in Settings. Change the defaults in Features.</p>
           </>
         )}
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTypeFeatures } from "@/lib/features";
 import { BookingSettingsCard } from "@/components/salon/BookingSettings";
 import { ClinicBookingCard } from "@/components/clinic/BookingCard";
 import { EMIRATES, loc } from "@/lib/locale";
@@ -69,6 +70,13 @@ export default function SettingsPage() {
 
   const terms = termsOf(restaurant.business_type);
   const mods = settings.modules;
+  // Only this business type's features (Control Center → Features), and only those in this business's plan.
+  const tf = useTypeFeatures();
+  const myFeatures = tf
+    .forType(restaurant.business_type)
+    .filter((c) => MODULE_LABELS.some((m) => m.key === c.key))
+    .filter((c) => (c.key === "consent" ? allowed?.consent === true || tf.stateOf(restaurant.business_type, c.key) === "on" : allowed?.[c.key as keyof typeof allowed] !== false))
+    .map((c) => ({ key: c.key as keyof Modules, label: c.label, hint: c.hint, grp: c.grp }));
 
   async function flipModule(key: keyof Modules) {
     setError("");
@@ -180,9 +188,16 @@ export default function SettingsPage() {
           <div className="flex justify-between gap-3"><span className="text-muted">Staff logins</span><span className="font-semibold">up to {restaurant.max_staff}</span></div>
           <span className="text-muted">Your software provider sets the country, type, plan and which features you get.</span>
         </div>
-        {MODULE_LABELS.filter((m) => (m.key === "consent" ? allowed?.consent === true : allowed?.[m.key] !== false) && (!["rooms", "consent"].includes(m.key) || restaurant.business_type === "lodge" || (m.key === "consent" && restaurant.business_type === "clinic"))).map((m) => (
-          <Switch key={m.key} label={m.label} help={m.hint} on={mods[m.key]} disabled={!editable} onFlip={() => flipModule(m.key)} />
-        ))}
+        {tf.loaded
+          ? Array.from(new Set(myFeatures.map((m) => m.grp))).map((g) => (
+              <div key={g} className="flex flex-col">
+                <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#c2410c] mt-3">{g}</div>
+                {myFeatures.filter((m) => m.grp === g).map((m) => (
+                  <Switch key={m.key} label={m.label} help={m.hint} on={mods[m.key]} disabled={!editable} onFlip={() => flipModule(m.key)} />
+                ))}
+              </div>
+            ))
+          : null}
       </section>
 
       <section className="bg-white rounded-[24px] p-4 flex flex-col gap-1">
