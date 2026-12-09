@@ -37,8 +37,8 @@ export default function CalendarPage() {
   const scroller = useRef<HTMLDivElement>(null);
 
   const b = settings.booking;
-  const startMin = Math.max(0, Math.floor(toMin(b.open) / 60) * 60);
-  const endMin = Math.min(1440, Math.ceil(toMin(b.close) / 60) * 60);
+  // Length from the real timestamps, so a booking that runs past midnight is not negative.
+  const lenOf = (a: Appointment) => Math.max(0, Math.round((Date.parse(a.ends_at) - Date.parse(a.starts_at)) / 60000));
 
   useEffect(() => {
     (async () => {
@@ -50,6 +50,10 @@ export default function CalendarPage() {
       setServices(((m.data ?? []) as MenuItem[]).map((i) => ({ ...i, price: Number(i.price) })));
     })();
   }, [supabase, restaurant.id]);
+
+  // Opening hours, stretched to show any booking made outside them.
+  const startMin = Math.max(0, Math.floor(Math.min(toMin(b.open), ...appts.map((a) => minOfDay(a.starts_at))) / 60) * 60);
+  const endMin = Math.min(1440, Math.ceil(Math.max(toMin(b.close), ...appts.map((a) => minOfDay(a.starts_at) + lenOf(a))) / 60) * 60);
 
   const load = useCallback(async () => {
     const { data, error } = await supabase
@@ -240,7 +244,7 @@ export default function CalendarPage() {
                       .map((a) => {
                         const st = APPT_STATUS[a.status];
                         const top = (minOfDay(a.starts_at) - startMin) * PX_PER_MIN;
-                        const h = Math.max(24, (minOfDay(a.ends_at) - minOfDay(a.starts_at)) * PX_PER_MIN);
+                        const h = Math.max(24, Math.min(lenOf(a), endMin - minOfDay(a.starts_at)) * PX_PER_MIN);
                         return (
                           <button
                             key={a.id}
@@ -280,7 +284,7 @@ export default function CalendarPage() {
           </div>
           <div className="text-sm">
             <div className="font-semibold">
-              {niceDay(dayKey(new Date(open.starts_at)))} · {clock(minOfDay(open.starts_at))}–{clock(minOfDay(open.ends_at))} ({duration(minOfDay(open.ends_at) - minOfDay(open.starts_at))})
+              {niceDay(dayKey(new Date(open.starts_at)))} · {clock(minOfDay(open.starts_at))}–{clock(minOfDay(open.ends_at))} ({duration(lenOf(open))})
             </div>
             <div className="text-muted">with {stylists.find((s) => s.id === open.stylist_id)?.name ?? "no stylist set"}</div>
           </div>
