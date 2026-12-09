@@ -122,6 +122,20 @@ export default function ClinicQueuePage() {
                   </li>
                 ))}
               </ul>
+              {can("billing") && list.some((t) => t.status === "done") && (
+                <details className="rounded-2xl bg-sand px-3 py-2 text-sm">
+                  <summary className="cursor-pointer font-bold">Seen today · make bill</summary>
+                  <ul className="mt-1">
+                    {list.filter((t) => t.status === "done").map((t) => (
+                      <li key={t.id} className="flex items-center gap-2 py-1.5">
+                        <span className="w-12 font-bold text-muted">{t.token}</span>
+                        <span className="flex-1 truncate">{t.patient?.name}</span>
+                        <Link href={`/clinic/billing?patient=${t.patient_id}`} className="min-h-8 px-3 rounded-full bg-white text-xs font-bold grid place-items-center">Bill</Link>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
               <button onClick={() => callNext(d.id)} className={`${btnLine} w-full`}><BellRing size={16} aria-hidden /> {now ? "Finish & call next" : "Call next"}</button>
             </section>
           );

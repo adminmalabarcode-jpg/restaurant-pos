@@ -92,7 +92,7 @@ function Consult() {
     if (!patient) return;
     if (!can("prescribe")) return toast("Only doctors can save a consultation.", "error");
     setBusy(true);
-    const { error } = await supabase.from("clinic_visits").insert({
+    const { data: saved, error } = await supabase.from("clinic_visits").insert({
       restaurant_id: restaurant.id,
       patient_id: patient.id,
       doctor_id: doctorId || null,
@@ -106,13 +106,15 @@ function Consult() {
       notes: notes.trim(),
       next_visit: nextVisit || null,
       next_note: nextNote.trim(),
-    });
+    }).select("id").single();
     if (error) { setBusy(false); return toast(errorText(error), "error"); }
     if (token && token.status !== "done") await supabase.from("clinic_tokens").update({ status: "done", done_at: new Date().toISOString() }).eq("id", token.id);
     setBusy(false);
     toast(`Saved for ${patient.name}`);
     if (print) window.print();
-    router.push(token ? "/clinic/doctor" : `/clinic/patients/${patient.id}`);
+    // Someone who can bill goes straight to the bill for this visit; a doctor goes back to the queue.
+    if (can("billing") && !token) router.push(`/clinic/billing?patient=${patient.id}&visit=${(saved as { id: string }).id}`);
+    else router.push(token ? "/clinic/doctor" : `/clinic/patients/${patient.id}`);
   }
 
   const addDays = (n: number) => setNextVisit(todayIn(restaurant.time_zone, n));

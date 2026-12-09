@@ -77,7 +77,7 @@ export default function OpenBillsPage() {
         <ul className="bg-white rounded-[24px] overflow-hidden divide-y divide-sand">
           {rows.map((o) => (
             <li key={o.id} className="flex items-center gap-2 pr-3">
-              <Link href={`/pos?order=${o.id}`} className="flex-1 min-w-0 flex items-center justify-between gap-3 p-4">
+              <Link href={(o as { patient_id?: string | null }).patient_id ? "/clinic/billing?tab=unpaid" : `/pos?order=${o.id}`} className="flex-1 min-w-0 flex items-center justify-between gap-3 p-4">
                 <span className="flex flex-col gap-0.5 min-w-0">
                   <strong className="truncate">
                     {o.order_type === "dine_in" && o.table ? `Table ${o.table.code}` : `Token #${o.token_no}`}
