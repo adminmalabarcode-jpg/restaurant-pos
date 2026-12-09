@@ -323,7 +323,8 @@ function PosScreen() {
   const gstLabel = rates.length === 1 ? `${taxName} (${rates[0]}%)` : taxName;
   const deliveryFee = orderType === "delivery" ? settings.delivery_fee : 0;
   const total = incl ? subtotal + deliveryFee : subtotal + Math.round(fees * 100) / 100 + tax + deliveryFee;
-  const serverMath = incl || feePct > 0 || restaurant.country === "AE";
+  // The server always works out the final total; the screen shows its figure before taking payment.
+  const serverMath = true;
   // Whole-number items count by quantity; kg / sq.ft lines count as one item each.
   const itemCount = lines.reduce((s, l) => s + (Number.isInteger(l.qty) ? l.qty : 1), 0);
 

@@ -87,7 +87,8 @@ export function SettleDialog({
     // Integer maths (BigInt) so the total matches Postgres exactly.
     const taxU = BigInt(Math.round(taxSum * 10000)); // rupee·% × 10000
     const num = taxU * BigInt(baseP);
-    const den = BigInt(100) * BigInt(subP || 1);
+    // taxSum is Σ(line ₹ × rate %): tax in paise = taxSum × base / sub (₹→paise ×100, %→fraction ÷100).
+    const den = BigInt(10000) * BigInt(subP || 1);
     const taxP = subP > 0 ? Number((BigInt(2) * num + den) / (BigInt(2) * den)) : 0;
     const totalP = baseP + taxP + toPaise(deliveryFee);
     return { discP, taxP, totalP };
