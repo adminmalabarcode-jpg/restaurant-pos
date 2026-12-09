@@ -90,7 +90,11 @@ export async function POST(request: Request) {
   if (!res.ok) {
     const t = await res.text().catch(() => "");
     console.error("bill scan gateway", res.status, t.slice(0, 500));
-    return NextResponse.json({ error: res.status === 401 || res.status === 403 ? "Bill reading is not switched on for this site yet." : "The bill reader is busy. Try again in a minute." }, { status: 502 });
+    const off = res.status === 401 || res.status === 403 || res.status === 402;
+    return NextResponse.json(
+      { error: off ? (t.includes("customer_verification_required") ? "Bill reading needs a one-time card check in Vercel (AI Gateway) before it can start." : "Bill reading is not switched on for this site yet.") : "The bill reader is busy. Try again in a minute." },
+      { status: 502 },
+    );
   }
   const out = (await res.json()) as { choices?: { message?: { content?: string } }[] };
   const text = out.choices?.[0]?.message?.content ?? "";

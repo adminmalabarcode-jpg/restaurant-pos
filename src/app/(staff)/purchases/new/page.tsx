@@ -50,6 +50,9 @@ export default function NewPurchasePage() {
   const [scan, setScan] = useState<BillScan | null>(null);
   const [unmatched, setUnmatched] = useState<{ line: ScannedItem; pick: string; price: string }[]>([]);
   const [fixing, setFixing] = useState(false);
+  const [recent, setRecent] = useState<string[]>([]);
+  const [newItem, setNewItem] = useState<{ name: string; unit: string; cost: string; price: string; tax: string } | null>(null);
+  const [savingItem, setSavingItem] = useState(false);
   const camRef = useRef<HTMLInputElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -73,6 +76,53 @@ export default function NewPurchasePage() {
     loadSuppliers();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [supabase, restaurant.id]);
+
+  // What this supplier usually brings, for one-tap adding.
+  useEffect(() => {
+    if (!supplier) return setRecent([]);
+    (async () => {
+      const { data: ps } = await supabase.from("purchases").select("id").eq("supplier_id", supplier).order("created_at", { ascending: false }).limit(15);
+      const ids = ((ps ?? []) as { id: string }[]).map((p) => p.id);
+      if (!ids.length) return setRecent([]);
+      const { data: its } = await supabase.from("purchase_items").select("item_id").in("purchase_id", ids).limit(300);
+      const seen: string[] = [];
+      for (const r of (its ?? []) as { item_id: string | null }[]) if (r.item_id && !seen.includes(r.item_id)) seen.push(r.item_id);
+      setRecent(seen);
+    })();
+  }, [supabase, supplier]);
+
+  const suggestions = useMemo(() => {
+    const inBill = new Set(lines.map((l) => l.item.id));
+    const byId = new Map(items.map((i) => [i.id, i]));
+    const fromSup = recent.map((id) => byId.get(id)).filter((i): i is MenuItem => !!i && !inBill.has(i.id)).slice(0, 8);
+    const low = items
+      .filter((i) => i.track_stock && !inBill.has(i.id) && !fromSup.some((x) => x.id === i.id) && Number(i.stock_qty) <= Number(i.reorder_level ?? 0))
+      .slice(0, 8);
+    return { fromSup, low };
+  }, [items, recent, lines]);
+
+  async function createItem() {
+    if (!newItem) return;
+    if (!newItem.name.trim()) return toast("Enter the item name.", "error");
+    if (newItem.price === "" || !(Number(newItem.price) >= 0)) return toast("Enter the selling price.", "error");
+    setSavingItem(true);
+    const { data, error } = await supabase.rpc("import_products", {
+      p_restaurant: restaurant.id,
+      p_rows: [{ name: newItem.name.trim(), price: String(Number(newItem.price)), cost_price: newItem.cost, unit: newItem.unit.trim(), tax_rate: newItem.tax, stock: "0" }],
+    });
+    const errs = (data as { errors?: { error: string }[] } | null)?.errors ?? [];
+    if (error || errs.length) {
+      setSavingItem(false);
+      return toast(error ? errorText(error) : errs[0].error, "error");
+    }
+    const list = await loadItems();
+    const it = list.find((i) => i.name.trim().toLowerCase() === newItem.name.trim().toLowerCase());
+    setSavingItem(false);
+    if (it) setLines((ls) => (ls.some((l) => l.item.id === it.id) ? ls : [...ls, { item: it, qty: "", cost: newItem.cost }]));
+    toast(`${newItem.name.trim()} added to your items`);
+    setNewItem(null);
+    setSearch("");
+  }
 
   const matches = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -415,13 +465,16 @@ export default function NewPurchasePage() {
                 if (e.key === "Enter" && matches[0]) {
                   e.preventDefault();
                   add(matches[0]);
+                } else if (e.key === "Enter" && search.trim()) {
+                  e.preventDefault();
+                  setNewItem({ name: search.trim(), unit: "nos", cost: "", price: "", tax: String(settings.gst_rate) });
                 }
               }}
               placeholder="Add item: type a name or scan barcode"
               className="flex-1 min-w-0 bg-transparent outline-none text-sm"
             />
           </label>
-          {matches.length > 0 && (
+          {search.trim() && (
             <ul className="absolute z-10 left-0 right-0 mt-1 bg-white rounded-2xl shadow-xl border border-line overflow-hidden">
               {matches.map((i) => (
                 <li key={i.id}>
@@ -433,9 +486,44 @@ export default function NewPurchasePage() {
                   </button>
                 </li>
               ))}
+              {!matches.some((i) => i.name.trim().toLowerCase() === search.trim().toLowerCase()) && (
+                <li>
+                  <button
+                    onClick={() => setNewItem({ name: search.trim(), unit: "nos", cost: "", price: "", tax: String(settings.gst_rate) })}
+                    className="w-full text-left px-4 py-3 bg-[#fff1e6] hover:bg-[#ffe4cc] flex items-center gap-2 font-bold text-[#c2410c]"
+                  >
+                    <Plus size={16} aria-hidden /> Add new item &ldquo;{search.trim()}&rdquo;
+                  </button>
+                </li>
+              )}
             </ul>
           )}
         </div>
+
+        {!search.trim() && (suggestions.fromSup.length > 0 || suggestions.low.length > 0) && (
+          <div className="flex flex-col gap-2">
+            {(
+              [
+                [sup ? `Usually from ${sup.name}` : "", suggestions.fromSup],
+                ["Running low", suggestions.low],
+              ] as const
+            )
+              .filter(([, list]) => list.length > 0)
+              .map(([title, list]) => (
+                <div key={title} className="flex flex-col gap-1.5">
+                  <div className="text-xs font-bold text-muted px-1">{title}</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {list.map((i) => (
+                      <button key={i.id} onClick={() => add(i)} className="h-9 px-3 rounded-full bg-white text-sm font-semibold flex items-center gap-1.5 hover:bg-[#fff1e6]">
+                        <Plus size={14} aria-hidden /> {i.name}
+                        {i.track_stock && <span className="text-[11px] text-muted font-normal">{fmtQty(Number(i.stock_qty))} {i.unit}</span>}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+          </div>
+        )}
 
         {lines.length === 0 ? (
           <div className="bg-white rounded-[24px] p-8 text-center text-muted flex flex-col items-center gap-2">
@@ -521,6 +609,43 @@ export default function NewPurchasePage() {
         </div>
       </div>
 
+      {newItem && (
+        <div className="fixed inset-0 z-40 bg-ink/50 flex items-end sm:items-center justify-center" role="dialog" aria-modal aria-label="New item">
+          <div className="bg-white w-full sm:max-w-md rounded-t-[28px] sm:rounded-[28px] p-5 pb-[calc(20px+env(safe-area-inset-bottom))] flex flex-col gap-3">
+            <h2 className="text-xl font-bold">New item</h2>
+            <label className="flex flex-col gap-1 text-sm font-semibold">
+              Name
+              <input value={newItem.name} onChange={(e) => setNewItem({ ...newItem, name: e.target.value })} className="min-h-11 rounded-xl border border-line px-3 font-normal" />
+            </label>
+            <div className="grid grid-cols-2 gap-2">
+              <label className="flex flex-col gap-1 text-sm font-semibold">
+                Unit
+                <input list="unit-list" value={newItem.unit} onChange={(e) => setNewItem({ ...newItem, unit: e.target.value })} className="min-h-11 rounded-xl border border-line px-3 font-normal" />
+                <datalist id="unit-list">
+                  {Array.from(new Set(["nos", "kg", "g", "litre", "ml", "box", "pack", "bottle", ...items.map((i) => i.unit)])).map((u) => <option key={u} value={u} />)}
+                </datalist>
+              </label>
+              <label className="flex flex-col gap-1 text-sm font-semibold">
+                {loc().taxName} %
+                <input inputMode="decimal" value={newItem.tax} onChange={(e) => setNewItem({ ...newItem, tax: e.target.value.replace(/[^0-9.]/g, "") })} className="min-h-11 rounded-xl border border-line px-3 font-normal" />
+              </label>
+              <label className="flex flex-col gap-1 text-sm font-semibold">
+                Cost ({loc().currency})
+                <input inputMode="decimal" value={newItem.cost} onChange={(e) => setNewItem({ ...newItem, cost: e.target.value.replace(/[^0-9.]/g, "") })} className="min-h-11 rounded-xl border border-line px-3 font-normal" />
+              </label>
+              <label className="flex flex-col gap-1 text-sm font-semibold">
+                Selling price ({loc().currency})
+                <input inputMode="decimal" value={newItem.price} onChange={(e) => setNewItem({ ...newItem, price: e.target.value.replace(/[^0-9.]/g, "") })} className="min-h-11 rounded-xl border border-line px-3 font-normal" />
+              </label>
+            </div>
+            <p className="text-xs text-muted">Saved to your items with stock tracking on. This purchase adds its stock.</p>
+            <div className="grid grid-cols-2 gap-2">
+              <button onClick={() => setNewItem(null)} className="min-h-12 rounded-full bg-sand font-bold">Cancel</button>
+              <button disabled={savingItem} onClick={createItem} className="min-h-12 rounded-full bg-[#161616] text-white font-bold disabled:opacity-60">{savingItem ? "Adding…" : "Add item"}</button>
+            </div>
+          </div>
+        </div>
+      )}
       {addSup && <SupplierSheet initial={scan ? { name: scan.supplier_name, gstin: scan.supplier_gstin } : undefined} onClose={() => setAddSup(false)} onDone={(id) => { loadSuppliers(id); }} />}
     </div>
   );
