@@ -33,7 +33,7 @@ export interface AllowedModules extends Modules {
   reports: boolean;
 }
 
-export type BusinessType = "restaurant" | "retail" | "salon" | "lodge";
+export type BusinessType = "restaurant" | "retail" | "salon" | "lodge" | "clinic";
 
 /** Feature switches. Each business turns on only what it uses. */
 export interface Modules {
@@ -92,7 +92,14 @@ export interface Settings {
   vat_first_month: number;
   invoice_lang: "en" | "en_ar";
   lodge?: LodgeSettings;
+  clinic?: ClinicSettings;
   shop_kind?: string | null;
+}
+
+/** Clinic / hospital: which specialties it runs and which clinic add-ons the provider switched on. */
+export interface ClinicSettings {
+  categories: string[];
+  addons: Record<string, boolean>;
 }
 
 export type ReminderKind = "confirm" | "before" | "rebook" | "birthday" | "miss";

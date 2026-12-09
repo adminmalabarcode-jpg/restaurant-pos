@@ -10,8 +10,8 @@ import { TYPE_LABEL, cash, daysLeft, healthOf, inr, relTime, type Biz } from "@/
 import type { BusinessType } from "@/lib/types";
 import { toneByKey } from "@/lib/palette";
 
-const TYPE_TONE: Record<string, ReturnType<typeof toneByKey>> = { restaurant: toneByKey("coral"), retail: toneByKey("teal"), salon: toneByKey("rose"), lodge: toneByKey("sky") };
-// A type added later (e.g. clinic) still draws, in a neutral tone.
+const TYPE_TONE: Record<string, ReturnType<typeof toneByKey>> = { restaurant: toneByKey("coral"), retail: toneByKey("teal"), salon: toneByKey("rose"), lodge: toneByKey("sky"), clinic: toneByKey("mint") };
+// A type added later still draws, in a neutral tone.
 const toneOf = (t: string) => TYPE_TONE[t] ?? toneByKey("grape");
 
 function greeting() {
@@ -73,7 +73,7 @@ export default function AdminOverview() {
   }, [list]);
 
   const byType = useMemo(() => {
-    const m: Record<BusinessType, number> = { restaurant: 0, retail: 0, salon: 0, lodge: 0 };
+    const m: Record<BusinessType, number> = { restaurant: 0, retail: 0, salon: 0, lodge: 0, clinic: 0 };
     list.forEach((b) => (m[b.business_type] = (m[b.business_type] ?? 0) + 1));
     return m;
   }, [list]);

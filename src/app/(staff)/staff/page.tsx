@@ -6,7 +6,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { useStaff } from "@/lib/staff-context";
 import { useNotify } from "@/components/Notify";
 import { errorText, timeAgo } from "@/lib/format";
-import { PERMS, rolePresets, type Perm } from "@/lib/permissions";
+import { PERMS, permsFor, rolePresets, type Perm } from "@/lib/permissions";
 import type { StaffRole } from "@/lib/types";
 
 interface Member {
@@ -331,7 +331,7 @@ export default function StaffPage() {
 
             <fieldset className="flex flex-col">
               <legend className="text-sm font-semibold mb-1">Can do</legend>
-              {PERMS.map((p) => (
+              {permsFor(restaurant.business_type).map((p) => (
                 <label key={p.key} className="flex items-center gap-3 py-2 border-b border-line last:border-0 cursor-pointer">
                   <input type="checkbox" checked={draft.perms.includes(p.key)} onChange={() => togglePerm(p.key)} className="size-5 accent-brand" />
                   <span className="flex-1">

@@ -177,7 +177,14 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
 
   // People who cannot make bills land on the screen they use (kitchen, open bills…).
   useEffect(() => {
-    if (state.kind !== "ready" || state.role === "owner") return;
+    if (state.kind !== "ready") return;
+    // Clinics have their own screens; the shop home and POS are not used there.
+    if (state.restaurant.business_type === "clinic" && (pathname === "/home" || pathname.startsWith("/pos"))) {
+      const has = (p: Perm) => state.role === "owner" || state.perms.includes(p);
+      router.replace(has("billing") || has("settle") || has("clinical") ? "/clinic/queue" : has("prescribe") ? "/clinic/doctor" : "/more");
+      return;
+    }
+    if (state.role === "owner") return;
     const has = (p: Perm) => state.perms.includes(p);
     if (pathname === "/home" && !has("reports")) {
       router.replace(has("billing") ? "/pos" : has("kitchen") ? "/kitchen" : has("settle") ? "/held" : "/more");

@@ -152,3 +152,26 @@ The software provider signs in at **/admin/login** (separate from the business l
 Anyone can still sign up at /login and start a **14-day free trial** (one business per person). When a trial or plan ends, or a business is paused, billing locks; data and reports stay readable. Owners cannot change their own type, plan, features or limits; the database enforces this. Inside a business, a page only opens if its feature is on for that business and allowed for that person.
 
 Each business chooses its own colours (buttons and side bar) and logo in **Settings → Colours and logo**.
+
+## Clinic / hospital (preview screens)
+
+A fifth business type. The super admin creates a clinic, picks its categories (dental, eye, general,
+pediatrics… one or many) and switches on clinic add-ons (online booking, WhatsApp, consent forms,
+pharmacy, lab orders, insurance/TPA, multi-branch, doctor mobile view, offline mode).
+
+| Screen | Path | Who sees it |
+| --- | --- | --- |
+| Today's queue | `/clinic/queue` | Front desk, nurse |
+| My patients (phone) | `/clinic/doctor` | Doctors |
+| Appointments | `/clinic/appointments` | Front desk |
+| Consultation | `/clinic/consult` | Doctors — panel follows the categories (tooth chart, refraction, growth, pregnancy, vitals) |
+| Billing | `/clinic/billing` | Front desk, pharmacy |
+| Patients | `/clinic/patients`, `/clinic/patients/[id]` | Front desk; medical notes need "Medical records" |
+| Lab orders | `/clinic/lab` | Lab, doctors (add-on) |
+| Pharmacy | `/clinic/pharmacy` | Pharmacy (add-on) |
+| Reports | `/clinic/reports` | Owner |
+| Getting started, Doctors, User rights | `/clinic/setup`, `/clinic/doctors`, `/clinic/rights` | Owner |
+| Patient booking page | `/visit/[slug]` | Public |
+
+Run `supabase/migrations/0028_clinic_foundation.sql` first. These screens show sample data; patient
+records, tokens, visits and prescriptions get their own tables in the next step.

@@ -2,7 +2,9 @@ import type { LucideIcon } from "lucide-react";
 import {
   BarChart3, BedDouble, House, BellRing, BookOpen, CalendarDays, CalendarRange, Globe, BedSingle, SearchCheck, ChefHat, ClipboardList, FileText, Gift, Landmark, LayoutGrid, Package,
   Percent, ReceiptText, RotateCcw, Settings as SettingsIcon, Truck, UserCog, Users, UtensilsCrossed, Wallet,
+  ListOrdered, Stethoscope, NotebookPen, FlaskConical, Pill, ShieldCheck, ClipboardCheck, Smartphone,
 } from "lucide-react";
+import { clinicOf } from "@/lib/clinic";
 import type { Restaurant, Settings } from "@/lib/types";
 import type { Perm } from "@/lib/permissions";
 import { termsOf } from "@/lib/business";
@@ -62,6 +64,8 @@ export function navFor({ restaurant, settings, can, isOwner, openBills = 0 }: In
   const item = (on: boolean, href: string, label: string, short: string, help: string, icon: LucideIcon, group: NavGroup, badge?: number): NavItem[] =>
     on ? [{ href, label, short, help, icon, group, tone: g(group), badge }] : [];
 
+  if (restaurant.business_type === "clinic") return clinicNav({ settings, can, isOwner, reportsOn, customersOn, item });
+
   const homeOn = reportsOn;
   const items: NavItem[] = [
     ...item(homeOn, "/home", "Home", "Home", "Today at a glance: sales, money in, what needs you", House, "Sell"),
@@ -115,4 +119,41 @@ export function navFor({ restaurant, settings, can, isOwner, openBills = 0 }: In
 export function isActive(href: string, pathname: string) {
   if (href === "/rooms") return pathname === "/rooms" || pathname.startsWith("/rooms/stay");
   return pathname === href || pathname.startsWith(href + "/");
+}
+
+type ItemFn = (on: boolean, href: string, label: string, short: string, help: string, icon: LucideIcon, group: NavGroup, badge?: number) => NavItem[];
+
+/** Clinic / hospital menu. What shows depends on the person's rights and the clinic's add-ons. */
+function clinicNav({ settings, can, isOwner, reportsOn, customersOn, item }: { settings: Settings; can: (p: Perm) => boolean; isOwner: boolean; reportsOn: boolean; customersOn: boolean; item: ItemFn }) {
+  const addons = clinicOf(settings).addons;
+  const desk = can("billing") || can("settle");
+  const doctor = can("prescribe");
+  const items: NavItem[] = [
+    ...item(desk || can("clinical"), "/clinic/queue", "Today's queue", "Queue", "Tokens for every doctor, call next, walk-ins", ListOrdered, "Sell"),
+    ...item(doctor, "/clinic/doctor", "My patients", "My queue", "Your own queue, next patient, allergies", Smartphone, "Sell"),
+    ...item(can("billing"), "/clinic/appointments", "Appointments", "Calendar", "Calendar per doctor, online bookings, recalls", CalendarDays, "Sell"),
+    ...item(doctor, "/clinic/consult", "Consultation", "Consult", "Complaint, diagnosis, chart, prescription", Stethoscope, "Sell"),
+    ...item(desk, "/clinic/billing", "Billing", "Billing", "Bills, payments, insurance", ReceiptText, "Sell"),
+    ...item(customersOn && (desk || can("clinical")), "/clinic/patients", "Patients", "Patients", "Records, visits, files, balances", Users, "Customers"),
+    ...item(Boolean(addons.lab) && (can("lab") || doctor), "/clinic/lab", "Lab orders", "Lab", "Crowns, dentures, tests: sent, due, received", FlaskConical, "Stock"),
+    ...item(Boolean(addons.pharmacy) && (can("pharmacy") || can("stock")), "/clinic/pharmacy", "Pharmacy", "Pharmacy", "Dispense from Rx, stock, batch and expiry", Pill, "Stock"),
+    ...item(can("menu"), "/menu", "Services & fees", "Services", "Consultation, procedures, packages, medicines", NotebookPen, "Stock"),
+    ...item(can("shift"), "/shift", "Cash shift", "Shift", "Open, cash in/out, close and count", Wallet, "Money"),
+    ...item(reportsOn, "/clinic/reports", "Reports", "Reports", "Revenue by doctor, doctor share, dues", BarChart3, "Money"),
+    ...item(isOwner, "/clinic/setup", "Getting started", "Start", "Six steps to open the front desk", ClipboardCheck, "Setup"),
+    ...item(can("settings"), "/clinic/doctors", "Doctors", "Doctors", "Logins, timings, fees, share", UserCog, "Setup"),
+    ...item(isOwner, "/clinic/rights", "User rights", "Rights", "Who can see and do what", ShieldCheck, "Setup"),
+    ...item(isOwner, "/staff", "Staff", "Staff", "Logins, jobs and permissions", Users, "Setup"),
+    ...item(true, "/settings", "Settings", "Settings", "Clinic details, printing, tax, colours", SettingsIcon, "Setup"),
+  ];
+  const has = (h: string) => items.some((i) => i.href === h);
+  const order = doctor && !desk
+    ? ["/clinic/doctor", "/clinic/consult", "/clinic/patients", "/clinic/appointments"]
+    : ["/clinic/queue", "/clinic/appointments", "/clinic/patients", "/clinic/billing", "/clinic/doctor", "/clinic/consult"];
+  const phoneTabs = order.filter(has).slice(0, 4);
+  const primary = [...order, "/clinic/reports"].filter((h, i, all) => has(h) && all.indexOf(h) === i).slice(0, 7);
+  const allowed = (pathname: string) =>
+    pathname === "/more" || pathname.startsWith("/more/") || items.some((i) => pathname === i.href || pathname.startsWith(i.href + "/"));
+  const firstPage = items[0]?.href ?? "/more";
+  return { items, phoneTabs, primary, allowed, firstPage };
 }

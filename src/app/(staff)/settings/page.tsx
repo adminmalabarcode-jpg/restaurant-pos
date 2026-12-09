@@ -1,6 +1,7 @@
 "use client";
 
 import { BookingSettingsCard } from "@/components/salon/BookingSettings";
+import { ClinicBookingCard } from "@/components/clinic/BookingCard";
 import { EMIRATES, loc } from "@/lib/locale";
 import { ChangePasswordButton } from "@/components/auth/PasswordTools";
 import { useCallback, useEffect, useState } from "react";
@@ -179,7 +180,7 @@ export default function SettingsPage() {
           <div className="flex justify-between gap-3"><span className="text-muted">Staff logins</span><span className="font-semibold">up to {restaurant.max_staff}</span></div>
           <span className="text-muted">Your software provider sets the country, type, plan and which features you get.</span>
         </div>
-        {MODULE_LABELS.filter((m) => (m.key === "consent" ? allowed?.consent === true : allowed?.[m.key] !== false) && (!["rooms", "consent"].includes(m.key) || restaurant.business_type === "lodge")).map((m) => (
+        {MODULE_LABELS.filter((m) => (m.key === "consent" ? allowed?.consent === true : allowed?.[m.key] !== false) && (!["rooms", "consent"].includes(m.key) || restaurant.business_type === "lodge" || (m.key === "consent" && restaurant.business_type === "clinic"))).map((m) => (
           <Switch key={m.key} label={m.label} help={m.hint} on={mods[m.key]} disabled={!editable} onFlip={() => flipModule(m.key)} />
         ))}
       </section>
@@ -282,7 +283,11 @@ export default function SettingsPage() {
 
       <BrandEditor editable={editable} />
 
-      {mods.appointments && restaurant.allowed_modules?.appointments !== false && <BookingSettingsCard editable={editable} />}
+      {restaurant.business_type === "clinic" ? (
+        <ClinicBookingCard editable={editable} />
+      ) : (
+        mods.appointments && restaurant.allowed_modules?.appointments !== false && <BookingSettingsCard editable={editable} />
+      )}
 
       {mods.tables && <TablesEditor editable={editable} onError={setError} />}
 

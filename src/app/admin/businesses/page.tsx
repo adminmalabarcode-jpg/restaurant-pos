@@ -10,7 +10,9 @@ import { useAdmin } from "@/components/admin/AdminContext";
 import { useNotify } from "@/components/Notify";
 import { BizAvatar, Card, FeatureChips, HealthPill, PageHeader, PlanBar, Switch, TypeIcon, btnGhost, btnPrimary, featureIcon, inputCls } from "@/components/admin/ui";
 import { DEFAULT_FEATURES, FEATURES, TYPE_LABEL, dateIn, endOfDay, healthOf, inr, relTime, toggleFeature, type Health, cash } from "@/lib/admin";
-import type { AllowedModules, BusinessType } from "@/lib/types";
+import type { AllowedModules, BusinessType, ClinicSettings } from "@/lib/types";
+import { ClinicFields } from "@/components/admin/ClinicFields";
+import { DEFAULT_CLINIC } from "@/lib/clinic";
 
 type Filter = "all" | Health;
 
@@ -53,7 +55,7 @@ function BusinessesScreen() {
     <div className="p-4 md:p-8 flex flex-col gap-5 max-w-7xl mx-auto">
       <PageHeader
         title="Businesses"
-        subtitle="Every restaurant, shop and salon using your software."
+        subtitle="Every restaurant, shop, salon, hotel and clinic using your software."
         action={
           <button onClick={() => router.push("/admin/businesses?new=1")} className={btnPrimary}>
             <Plus size={18} aria-hidden /> New business
@@ -73,6 +75,8 @@ function BusinessesScreen() {
             <option value="restaurant">Restaurants</option>
             <option value="retail">Shops</option>
             <option value="salon">Salons</option>
+            <option value="lodge">Lodges / hotels</option>
+            <option value="clinic">Clinics / hospitals</option>
           </select>
           <div className="hidden sm:flex rounded-xl ring-1 ring-slate-200 p-1 bg-slate-50" role="group" aria-label="View">
             <button onClick={() => setView("grid")} aria-pressed={view === "grid"} aria-label="Cards" className={`size-9 grid place-items-center rounded-lg ${view === "grid" ? "bg-white shadow-sm text-indigo-600" : "text-slate-500"}`}>
@@ -200,6 +204,7 @@ function CreatePanel({ onClose }: { onClose: () => void }) {
   const [maxStaff, setMaxStaff] = useState("5");
   const [sample, setSample] = useState(true);
   const [country, setCountryPick] = useState<"IN" | "AE">("IN");
+  const [clinic, setClinic] = useState<ClinicSettings>(DEFAULT_CLINIC);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -214,6 +219,7 @@ function CreatePanel({ onClose }: { onClose: () => void }) {
     if (!name.trim()) return toast("Enter the business name.", "error");
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(owner.trim())) return toast("Enter the owner's email.", "error");
     if (!Number.isInteger(max) || max < 0 || max > 500) return toast("Staff logins must be 0 to 500.", "error");
+    if (type === "clinic" && clinic.categories.length === 0) return toast("Pick at least one clinic category.", "error");
     setBusy(true);
     const { data, error } = await supabase.rpc("admin_create_business", {
       p_name: name.trim(),
@@ -225,6 +231,10 @@ function CreatePanel({ onClose }: { onClose: () => void }) {
       p_max_staff: max,
       p_with_sample: sample,
     });
+    if (!error && type === "clinic") {
+      const { error: kErr } = await supabase.rpc("admin_set_clinic", { p_id: data as string, p_clinic: clinic });
+      if (kErr) toast(errorText(kErr), "error");
+    }
     if (!error && country === "AE") {
       const { error: cErr } = await supabase.rpc("admin_set_country", { p_id: data as string, p_country: "AE" });
       if (cErr) toast(errorText(cErr), "error");
@@ -267,7 +277,7 @@ function CreatePanel({ onClose }: { onClose: () => void }) {
               ))}
             </div>
             <div className="grid grid-cols-3 gap-2">
-              {(["restaurant", "retail", "salon", "lodge"] as BusinessType[]).map((t) => (
+              {(["restaurant", "retail", "salon", "lodge", "clinic"] as BusinessType[]).map((t) => (
                 <button
                   type="button"
                   key={t}
@@ -285,6 +295,12 @@ function CreatePanel({ onClose }: { onClose: () => void }) {
               ))}
             </div>
           </Section>
+
+          {type === "clinic" && (
+            <Section title="Clinic">
+              <ClinicFields value={clinic} onChange={setClinic} />
+            </Section>
+          )}
 
           <Section title="Owner">
             <label className="flex flex-col gap-1.5 text-sm font-medium text-slate-700">

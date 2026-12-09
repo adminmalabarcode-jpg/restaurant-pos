@@ -1,6 +1,6 @@
 "use client";
 
-import { Bike, BookOpen, CalendarDays, Gift, ChefHat, FileText, Package, RotateCcw, ClipboardList, LayoutGrid, Scissors, Store, Users, UtensilsCrossed, BarChart3, ReceiptText, BedDouble, FileSignature } from "lucide-react";
+import { Bike, BookOpen, CalendarDays, Gift, ChefHat, FileText, Package, RotateCcw, ClipboardList, LayoutGrid, Scissors, Store, Users, UtensilsCrossed, BarChart3, ReceiptText, BedDouble, FileSignature, Stethoscope } from "lucide-react";
 import type { AllowedModules, BusinessType } from "@/lib/types";
 import { FEATURES, HEALTH, daysLeft, healthOf, type Biz } from "@/lib/admin";
 import { toneByKey } from "@/lib/palette";
@@ -76,7 +76,7 @@ export function HealthPill({ b }: { b: Biz }) {
   );
 }
 
-const TYPE_ICON: Record<BusinessType, typeof Store> = { restaurant: UtensilsCrossed, retail: Store, salon: Scissors, lodge: BedDouble };
+const TYPE_ICON: Record<BusinessType, typeof Store> = { restaurant: UtensilsCrossed, retail: Store, salon: Scissors, lodge: BedDouble, clinic: Stethoscope };
 export function TypeIcon({ type, size = 16, className = "" }: { type: BusinessType; size?: number; className?: string }) {
   const I = TYPE_ICON[type] ?? Store;
   return <I size={size} className={className} aria-hidden />;
