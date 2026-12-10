@@ -31,9 +31,10 @@ export function useRoleTemplates(type?: string) {
 /** What the admin sends the person after making their login. */
 export function welcomeText(biz: { name: string }, login: string, password?: string, path = "/login") {
   const url = typeof window === "undefined" ? "" : `${window.location.origin}${path}`;
+  const joinUrl = `${url}?join=1&email=${encodeURIComponent(login)}`;
   return password
     ? `Your login for ${biz.name} is ready.\nOpen: ${url}\nLogin: ${login}\nTemporary password: ${password}\nYou will choose your own password when you sign in.`
-    : `You are invited to ${biz.name}.\nOpen: ${url}\nTap "Create an account" and sign up with ${login}. You will land straight in ${biz.name}.`;
+    : `You are invited to ${biz.name}.\nOpen: ${joinUrl}\nChoose your password there with ${login}. You will land straight in ${biz.name}.`;
 }
 
 export function CredentialCard({ biz, login, password, onClose, path }: { biz: { name: string }; login: string; password?: string; onClose: () => void; path?: string }) {

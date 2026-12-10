@@ -7,8 +7,8 @@ import { NotifyProvider } from "@/components/Notify";
 const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700", "800"], variable: "--font-jakarta" });
 
 export const metadata: Metadata = {
-  title: "POS",
-  description: "Billing for restaurants, shops and salons",
+  title: "Malabar Code",
+  description: "Billing and business app for shops, restaurants, salons, lodges and clinics",
   manifest: "/manifest.webmanifest",
 };
 
