@@ -3,6 +3,7 @@
 import { useTypeFeatures } from "@/lib/features";
 import { BookingSettingsCard } from "@/components/salon/BookingSettings";
 import { ClinicBookingCard } from "@/components/clinic/BookingCard";
+import { LoginPageCard } from "@/components/settings/LoginPageCard";
 import { EMIRATES, loc } from "@/lib/locale";
 import { ChangePasswordButton } from "@/components/auth/PasswordTools";
 import { useCallback, useEffect, useState } from "react";
@@ -297,6 +298,8 @@ export default function SettingsPage() {
       </form>
 
       <BrandEditor editable={editable} />
+
+      <LoginPageCard editable={editable} />
 
       {restaurant.business_type === "clinic" ? (
         <ClinicBookingCard editable={editable} />

@@ -332,7 +332,7 @@ export default function NewBusiness() {
                       </span>
                       <span className="block text-xs text-muted">{f.hint}</span>
                     </span>
-                    <Switch on={allowed[f.key]} onChange={() => setAllowed(toggleFeature(allowed, f.key))} label={f.label} />
+                    <Switch on={allowed[f.key] === true} onChange={() => setAllowed(toggleFeature(allowed, f.key))} label={f.label} />
                   </li>
                 );
               })}

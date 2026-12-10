@@ -31,6 +31,8 @@ export interface Restaurant {
 export interface AllowedModules extends Modules {
   customers: boolean;
   reports: boolean;
+  /** Add-on: the business's own sign-in page at /<slug>. Only the Control Center turns it on. */
+  own_login?: boolean;
 }
 
 export type BusinessType = "restaurant" | "retail" | "salon" | "lodge" | "clinic";
@@ -80,6 +82,8 @@ export interface Settings {
   gst_rate: number;
   delivery_fee: number;
   bill_footer: string | null;
+  /** Line under the business name on its own sign-in page. */
+  login_welcome?: string | null;
   print_kot: boolean;
   modules: Modules;
   booking: BookingSettings;

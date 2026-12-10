@@ -13,6 +13,23 @@ import { PERMS, permsFor, type Perm } from "@/lib/permissions";
 
 const sorted = (a: string[]) => [...a].sort().join(",");
 
+/** The business's own sign-in path ("/<slug>") when its own-login-page add-on is on, else "/login". */
+export function useLoginPath(rid: string | null | undefined, key?: unknown) {
+  const supabase = supabaseBrowser();
+  const [path, setPath] = useState("/login");
+  useEffect(() => {
+    if (!rid) return;
+    let off = false;
+    supabase.rpc("admin_login_link", { p_id: rid }).then(({ data }) => {
+      if (!off) setPath(typeof data === "string" && data ? `/${data}` : "/login");
+    });
+    return () => {
+      off = true;
+    };
+  }, [supabase, rid, key]);
+  return path;
+}
+
 export function useRoleTemplates(type?: string) {
   const supabase = supabaseBrowser();
   const [list, setList] = useState<RoleTemplate[]>([]);
@@ -116,6 +133,7 @@ export function PeoplePanel({ biz, ownerMode = false }: { biz: Biz; ownerMode?: 
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<Person | null>(null);
   const [cred, setCred] = useState<{ login: string; password?: string } | null>(null);
+  const loginPath = useLoginPath(biz.id, biz.allowed_modules?.own_login);
   // Sales can manage people only in businesses they made; the server checks, the screen just hides buttons.
   const canEdit = ownerMode || may("people") || role === "sales";
   // An owner cannot change another owner's login; only the Control Center can.
@@ -266,7 +284,7 @@ export function PeoplePanel({ biz, ownerMode = false }: { biz: Biz; ownerMode?: 
           }}
         />
       )}
-      {cred && <CredentialCard biz={biz} login={cred.login} password={cred.password} onClose={() => setCred(null)} />}
+      {cred && <CredentialCard biz={biz} path={loginPath} login={cred.login} password={cred.password} onClose={() => setCred(null)} />}
     </Card>
   );
 }

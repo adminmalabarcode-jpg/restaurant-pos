@@ -14,6 +14,7 @@ import { useNotify } from "@/components/Notify";
 import { STATE_LABEL, useTypeFeatures } from "@/lib/features";
 import { ActivityPanel, PeoplePanel } from "@/components/admin/PeoplePanel";
 import { ClinicCard } from "@/components/admin/ClinicFields";
+import { AddonsCard } from "@/components/admin/LoginAddonCard";
 import { BizAvatar, Card, CardTitle, HealthPill, PlanBar, StatCard, Switch, TypeIcon, btnGhost, btnPrimary, featureIcon, inputCls } from "@/components/admin/ui";
 import { FEATURES, TYPE_LABEL, cash, dateIn, endOfDay, healthOf, relTime, toggleFeature } from "@/lib/admin";
 import type { BusinessType } from "@/lib/types";
@@ -269,7 +270,7 @@ export default function BusinessDetail() {
                       <span className="block text-xs text-slate-500">{f.hint}</span>
                     </span>
                     <Switch
-                      on={biz.allowed_modules[f.key]}
+                      on={biz.allowed_modules[f.key] === true}
                       disabled={busy === "features"}
                       label={f.label}
                       onChange={() => {
@@ -285,6 +286,12 @@ export default function BusinessDetail() {
               Changes apply at once. A feature you turn on is switched on in their app; one you turn off disappears for them.
             </p>
           </Card>
+
+          <AddonsCard
+            biz={biz}
+            busy={busy === "addons"}
+            onToggle={(on) => update({ allowed_modules: { ...biz.allowed_modules, own_login: on } }, `Own login page ${on ? "turned on" : "turned off"} for ${biz.name}`, "addons")}
+          />
         </div>
 
         <div className="lg:col-span-2 flex flex-col gap-4">

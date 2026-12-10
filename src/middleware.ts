@@ -4,6 +4,19 @@ import { NextResponse, type NextRequest } from "next/server";
 // /api/channel/ routes check their own signature, token or session.
 const PUBLIC_PATHS = ["/login", "/admin/login", "/book/", "/visit/", "/reset-password", "/api/channel/", "/consent/"];
 
+// The app's own top-level pages. Any other single-word path is a business's own sign-in link (/<slug>).
+// Keep in step with reserved_slug() in the database.
+const APP_PAGES = new Set([
+  "admin", "api", "book", "consent", "login", "print", "reset-password", "visit", "home", "more", "pos", "tables", "calendar",
+  "held", "kitchen", "quotes", "challans", "returns", "customers", "khata", "offers", "reminders", "stock", "purchases",
+  "menu", "shift", "reports", "vat", "commission", "rooms", "staff", "settings", "clinic", "icons", "favicon.ico",
+  "manifest.webmanifest", "_next", "www", "app",
+]);
+function isBusinessLogin(path: string) {
+  const m = /^\/([a-z0-9][a-z0-9-]{0,62})\/?$/i.exec(path);
+  return Boolean(m && !APP_PAGES.has(m[1]!.toLowerCase()));
+}
+
 export async function middleware(request: NextRequest) {
   let response = NextResponse.next({ request });
 
@@ -29,7 +42,8 @@ export async function middleware(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const path = request.nextUrl.pathname;
-  const isPublic = PUBLIC_PATHS.some((p) => path.startsWith(p));
+  const brandLogin = isBusinessLogin(path);
+  const isPublic = brandLogin || PUBLIC_PATHS.some((p) => path.startsWith(p));
 
   if (!user && !isPublic) {
     const url = request.nextUrl.clone();
@@ -39,7 +53,7 @@ export async function middleware(request: NextRequest) {
     if (!path.startsWith("/admin")) url.searchParams.set("next", path);
     return NextResponse.redirect(url);
   }
-  if (user && path === "/login") {
+  if (user && (path === "/login" || brandLogin)) {
     const url = request.nextUrl.clone();
     url.pathname = "/home";
     url.search = "";
