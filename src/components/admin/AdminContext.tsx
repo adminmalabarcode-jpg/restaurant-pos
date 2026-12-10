@@ -20,3 +20,8 @@ export function useAdmin(): AdminContextValue {
   if (!ctx) throw new Error("useAdmin must be used inside the Control Center");
   return ctx;
 }
+
+/** The Control Center context, or null on a business's own screens. */
+export function useAdminOptional(): AdminContextValue | null {
+  return useContext(AdminContext);
+}

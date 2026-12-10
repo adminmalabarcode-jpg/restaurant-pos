@@ -6,7 +6,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { errorText } from "@/lib/format";
 import { useNotify } from "@/components/Notify";
 import { Sheet } from "@/components/Sheet";
-import { useAdmin } from "@/components/admin/AdminContext";
+import { useAdminOptional } from "@/components/admin/AdminContext";
 import { Card, btnAccent, btnGhost, btnPrimary, btnSoft, inputCls } from "@/components/admin/ui";
 import { ACTION_LABEL, loginAddress, relTime, tempPassword, type Biz, type Person, type RoleTemplate } from "@/lib/admin";
 import { PERMS, permsFor, type Perm } from "@/lib/permissions";
@@ -102,17 +102,23 @@ export function PermTicks({ type, value, onChange, base }: { type: Biz["business
   );
 }
 
-export function PeoplePanel({ biz }: { biz: Biz }) {
+/** People of one business. In the Control Center (default) or, with ownerMode, on the owner's own Staff page. */
+export function PeoplePanel({ biz, ownerMode = false }: { biz: Biz; ownerMode?: boolean }) {
   const supabase = supabaseBrowser();
   const { toast, confirm } = useNotify();
-  const { may, role, reload: reloadBiz } = useAdmin();
+  const admin = useAdminOptional();
+  const may = admin?.may ?? (() => false);
+  const role = admin?.role ?? null;
+  const reloadBiz = admin?.reload ?? (async () => {});
   const { templates } = useRoleTemplates(biz.business_type);
   const [people, setPeople] = useState<Person[] | null>(null);
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<Person | null>(null);
   const [cred, setCred] = useState<{ login: string; password?: string } | null>(null);
   // Sales can manage people only in businesses they made; the server checks, the screen just hides buttons.
-  const canEdit = may("people") || role === "sales";
+  const canEdit = ownerMode || may("people") || role === "sales";
+  // An owner cannot change another owner's login; only the Control Center can.
+  const canTouch = (p: Person) => canEdit && !(ownerMode && p.role === "owner");
 
   const load = useCallback(async () => {
     const { data, error } = await supabase.rpc("admin_business_people", { p_rid: biz.id });
@@ -170,7 +176,7 @@ export function PeoplePanel({ biz }: { biz: Biz }) {
         <div className="flex-1 min-w-[180px]">
           <h2 className="text-lg font-bold">People</h2>
           <p className="text-sm text-muted">
-            {staffUsed} of {biz.max_staff} staff logins used · owner not counted
+            {staffUsed} of {biz.max_staff} staff logins used · owner not counted{ownerMode ? ". Need more? Ask your software provider." : ""}
           </p>
         </div>
         {canEdit && (
@@ -204,7 +210,7 @@ export function PeoplePanel({ biz }: { biz: Biz }) {
                   {p.kind === "invite" ? `invited ${relTime(p.created_at)}` : p.last_sign_in_at ? `last sign-in ${relTime(p.last_sign_in_at)}` : "never signed in"}
                 </div>
               </div>
-              {canEdit && (
+              {canTouch(p) && (
                 <div className="flex gap-1.5">
                   {p.kind === "member" && p.role !== "owner" && (
                     <button onClick={() => setEditing(p)} className={btnSoft}>
@@ -236,7 +242,8 @@ export function PeoplePanel({ biz }: { biz: Biz }) {
         <AddPersonSheet
           biz={biz}
           templates={templates}
-          hasOwner={(people ?? []).some((p) => p.role === "owner")}
+          hasOwner={ownerMode || (people ?? []).some((p) => p.role === "owner")}
+          allowOwner={!ownerMode}
           onClose={() => setAdding(false)}
           onDone={(c) => {
             setAdding(false);
@@ -384,7 +391,7 @@ export async function addPerson(rid: string, p: NewPerson) {
   });
 }
 
-function AddPersonSheet({ biz, templates, hasOwner, onClose, onDone }: { biz: Biz; templates: RoleTemplate[]; hasOwner: boolean; onClose: () => void; onDone: (c: { login: string; password?: string }) => void }) {
+function AddPersonSheet({ biz, templates, hasOwner, allowOwner = true, onClose, onDone }: { biz: Biz; templates: RoleTemplate[]; hasOwner: boolean; allowOwner?: boolean; onClose: () => void; onDone: (c: { login: string; password?: string }) => void }) {
   const { toast } = useNotify();
   const [p, setP] = useState<NewPerson>(() => emptyPerson(hasOwner ? "" : "owner"));
   const [busy, setBusy] = useState(false);
@@ -406,7 +413,7 @@ function AddPersonSheet({ biz, templates, hasOwner, onClose, onDone }: { biz: Bi
 
   return (
     <Sheet title={`Add person to ${biz.name}`} onClose={onClose}>
-      <PersonFields type={biz.business_type} templates={templates} value={p} onChange={setP} allowOwner />
+      <PersonFields type={biz.business_type} templates={templates} value={p} onChange={setP} allowOwner={allowOwner} />
       <button disabled={busy} onClick={save} className={btnPrimary + " min-h-12"}>
         {busy ? "Adding…" : "Add person"}
       </button>
