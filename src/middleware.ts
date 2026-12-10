@@ -77,5 +77,5 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   // Everything except Next internals, static files and the PWA manifest.
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|icons/).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|robots.txt|sitemap.xml|icons/).*)"],
 };
