@@ -2,7 +2,7 @@ import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 // /api/channel/ routes check their own signature, token or session.
-const PUBLIC_PATHS = ["/login", "/admin/login", "/book/", "/visit/", "/reset-password", "/api/channel/", "/consent/"];
+const PUBLIC_PATHS = ["/site.html", "/login", "/admin/login", "/book/", "/visit/", "/reset-password", "/api/channel/", "/consent/"];
 
 // The app's own top-level pages. Any other single-word path is a business's own sign-in link (/<slug>).
 // Keep in step with reserved_slug() in the database.
@@ -17,7 +17,20 @@ function isBusinessLogin(path: string) {
   return Boolean(m && !APP_PAGES.has(m[1]!.toLowerCase()));
 }
 
+// The marketing site lives on the bare domain; the app on app.malabarcode.com.
+const SITE_HOSTS = new Set(["malabarcode.com", "www.malabarcode.com"]);
+const APP_ORIGIN = "https://app.malabarcode.com";
+
 export async function middleware(request: NextRequest) {
+  const host = (request.headers.get("host") ?? "").toLowerCase().split(":")[0]!;
+  if (SITE_HOSTS.has(host)) {
+    const p = request.nextUrl.pathname;
+    if (p === "/" || p === "/index.html") return NextResponse.rewrite(new URL("/site.html", request.url));
+    if (p === "/site.html") return NextResponse.next();
+    // Any app address typed on the bare domain (/login, /test-shop, …) goes to the app.
+    return NextResponse.redirect(new URL(p + request.nextUrl.search, APP_ORIGIN));
+  }
+
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(
