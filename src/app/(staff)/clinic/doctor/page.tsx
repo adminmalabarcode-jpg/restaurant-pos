@@ -9,10 +9,12 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { errorText } from "@/lib/format";
 import { TOKEN_LABEL, ageText, clock12, sortQueue, todayIn, useDoctors, useTokens, type TokenRow } from "@/lib/clinic-data";
 import { Empty, Page, card, field } from "@/components/clinic/ui";
+import { LabResultCard } from "@/components/clinic/LabBits";
+import { LAB_SELECT, type LabOrder } from "@/lib/lab";
 
 /** A doctor's own queue, made for the phone. */
 export default function DoctorQueuePage() {
-  const { restaurant, userId } = useStaff();
+  const { restaurant, userId, can } = useStaff();
   const { toast } = useNotify();
   const supabase = supabaseBrowser();
   const today = todayIn(restaurant.time_zone);
@@ -24,6 +26,19 @@ export default function DoctorQueuePage() {
   }, [doctors, mine, picked]);
   const doctor = doctors?.find((d) => d.id === picked);
   const { tokens, reload } = useTokens(restaurant.id, today, picked || "00000000-0000-0000-0000-000000000000");
+
+  const [results, setResults] = useState<LabOrder[]>([]);
+  useEffect(() => {
+    if (!picked) return;
+    const load = () =>
+      supabase.from("lab_orders").select(LAB_SELECT).eq("doctor_id", picked).eq("status", "result").order("result_at", { ascending: false })
+        .then(({ data }: { data: unknown }) => setResults((data ?? []) as LabOrder[]));
+    load();
+    const ch = supabase.channel(`labdoc-${picked}`).on("postgres_changes", { event: "*", schema: "public", table: "lab_orders", filter: `doctor_id=eq.${picked}` }, () => load()).subscribe();
+    return () => {
+      supabase.removeChannel(ch);
+    };
+  }, [supabase, picked]);
 
   const list = sortQueue(tokens ?? []);
   const inRoom = list.find((t) => t.status === "in");
@@ -47,6 +62,15 @@ export default function DoctorQueuePage() {
           <div className="text-sm text-muted">{hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening"}</div>
           <h1 className="font-display text-2xl font-extrabold">{doctor?.name ?? "My patients"}</h1>
         </div>
+
+        {results.length > 0 && (
+          <section aria-label="New results" className={`${card} p-4 flex flex-col gap-2`}>
+            <h2 className="font-bold">New results · {results.length}</h2>
+            {results.map((r) => (
+              <LabResultCard key={r.id} r={r} canSee={can("clinical")} onSeen={() => setResults(results.filter((x) => x.id !== r.id))} />
+            ))}
+          </section>
+        )}
 
         {doctors && doctors.length === 0 && <div className={card}><Empty icon={Stethoscope} text="No doctors added yet." /></div>}
 

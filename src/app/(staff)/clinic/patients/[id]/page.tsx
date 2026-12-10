@@ -1,5 +1,7 @@
 "use client";
 
+import { LabResultCard } from "@/components/clinic/LabBits";
+import { LAB_SELECT, type LabOrder } from "@/lib/lab";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -14,7 +16,7 @@ import { Sheet } from "@/components/Sheet";
 import { TokenSheet } from "@/components/clinic/TokenSheet";
 import { Empty, Page, Pill, Section, Tabs, btnLine, btnMain, card, field, labelCls } from "@/components/clinic/ui";
 
-type Tab = "visits" | "tokens";
+type Tab = "visits" | "tokens" | "lab";
 
 export default function PatientPage() {
   const { id } = useParams<{ id: string }>();
@@ -30,6 +32,16 @@ export default function PatientPage() {
   const [editing, setEditing] = useState(false);
   const [booking, setBooking] = useState(false);
   const medical = can("clinical") || can("prescribe");
+  const labOk = medical || can("lab");
+  const [labs, setLabs] = useState<LabOrder[]>([]);
+  const loadLabs = useCallback(() => {
+    if (!labOk) return;
+    supabase.from("lab_orders").select(LAB_SELECT).eq("patient_id", id).neq("status", "cancelled").order("ordered_at", { ascending: false }).limit(100)
+      .then(({ data }: { data: unknown }) => setLabs((data ?? []) as LabOrder[]));
+  }, [supabase, id, labOk]);
+  useEffect(() => {
+    loadLabs();
+  }, [loadLabs]);
 
   const load = useCallback(async () => {
     const [pp, tt, vv] = await Promise.all([
@@ -79,7 +91,13 @@ export default function PatientPage() {
         </div>
       )}
 
-      <Tabs label="Patient sections" value={tab} onChange={setTab} items={[["visits", `Visits (${visits.length})`], ["tokens", `Tokens & appointments (${tokens.length})`]]} />
+      <Tabs label="Patient sections" value={tab} onChange={setTab} items={[["visits", `Visits (${visits.length})`], ["tokens", `Tokens & appointments (${tokens.length})`], ...(labOk ? ([["lab", `Lab (${labs.length})`]] as [Tab, string][]) : [])]} />
+
+      {tab === "lab" && (
+        <div className={`${card} p-4 grid gap-3 md:grid-cols-2`}>
+          {labs.length === 0 ? <p className="text-sm text-muted">No tests ordered yet.</p> : labs.map((r) => <LabResultCard key={r.id} r={r} canSee={can("clinical")} onSeen={loadLabs} />)}
+        </div>
+      )}
 
       {tab === "visits" && (!medical ? (
         <div className={`${card} p-6 flex items-center gap-3 text-muted`}><Lock size={20} aria-hidden /> Medical notes are only for doctors and clinical staff.</div>

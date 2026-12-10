@@ -1,5 +1,6 @@
 "use client";
 
+import { useLabTests } from "@/lib/lab";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -49,6 +50,8 @@ function Consult() {
   const [nextVisit, setNextVisit] = useState("");
   const [nextNote, setNextNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const lab = useLabTests(restaurant.id);
+  const [tests, setTests] = useState<string[]>([]);
 
   const panels = useMemo(() => {
     const list: [string, string][] = cats.map((c) => [c, CLINIC_CATEGORIES.find((x) => x.key === c)?.label ?? c]);
@@ -108,6 +111,10 @@ function Consult() {
       next_note: nextNote.trim(),
     }).select("id").single();
     if (error) { setBusy(false); return toast(errorText(error), "error"); }
+    if (tests.length) {
+      const { error: tErr } = await supabase.rpc("clinic_order_tests", { p_patient: patient.id, p_visit: (saved as { id: string }).id, p_doctor: doctorId || null, p_items: tests });
+      if (tErr) toast(`Consult saved, but the tests were not ordered: ${errorText(tErr)}`, "error");
+    }
     if (token && token.status !== "done") await supabase.from("clinic_tokens").update({ status: "done", done_at: new Date().toISOString() }).eq("id", token.id);
     setBusy(false);
     toast(`Saved for ${patient.name}`);
@@ -231,6 +238,23 @@ function Consult() {
               {last && last.rx.length > 0 && <button onClick={() => setRx(last.rx)} className={btnLine}>Repeat last</button>}
             </div>
           </Section>
+
+          {lab.testItems.length > 0 && (
+            <Section title="Order tests">
+              <div className="flex flex-wrap gap-1.5">
+                {lab.testItems.map((t) => {
+                  const on = tests.includes(t.id);
+                  return (
+                    <button key={t.id} aria-pressed={on} onClick={() => setTests(on ? tests.filter((x) => x !== t.id) : [...tests, t.id])}
+                      className={`h-9 px-3 rounded-full text-xs font-bold ${on ? "bg-[#f97316] text-[#161616]" : "bg-sand"}`}>
+                      {t.name}
+                    </button>
+                  );
+                })}
+              </div>
+              {tests.length > 0 && <p className="text-xs text-muted">Sent to the lab and added to the bill when you save.</p>}
+            </Section>
+          )}
 
           <section aria-label="Next visit" className="rounded-[20px] bg-[#0E1B22] text-white p-4 flex flex-col gap-2.5 print:hidden">
             <div className="text-[11px] font-bold uppercase tracking-wider text-[#8FC9C7]">Next visit</div>
