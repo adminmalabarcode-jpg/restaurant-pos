@@ -71,10 +71,10 @@ function Billing() {
 
   useEffect(() => {
     if (!patient) return setVisit(null);
-    const vid = params.get("visit");
-    let q = supabase.from("clinic_visits").select("*").eq("patient_id", patient.id);
-    q = vid ? q.eq("id", vid) : q.gte("created_at", startOfToday()).order("created_at", { ascending: false }).limit(1);
-    q.then(({ data }: { data: VisitRow[] | null }) => setVisit(data?.[0] ?? null));
+    // Through the server: front desk gets the doctor and the Rx for billing, not the clinical notes.
+    supabase
+      .rpc("clinic_bill_visit", { p_patient: patient.id, p_visit: params.get("visit") })
+      .then(({ data }: { data: unknown }) => setVisit((data as VisitRow | null) ?? null));
   }, [supabase, patient, params]);
 
   const doctorOf = useCallback((id: string | null) => doctors.find((d) => d.id === id) ?? null, [doctors]);
@@ -244,7 +244,7 @@ function Billing() {
               <div className="rounded-2xl bg-sand px-3.5 py-3 text-sm">
                 <div className="font-bold">Today&apos;s visit</div>
                 <div className="text-muted">{doctorOf(visit.doctor_id)?.name ?? "No doctor"}</div>
-                {visit.complaint && <div className="mt-1">{visit.complaint}{visit.diagnosis.length ? ` · ${visit.diagnosis.join(", ")}` : ""}</div>}
+                {visit.complaint && <div className="mt-1">{visit.complaint}{visit.diagnosis?.length ? ` · ${visit.diagnosis.join(", ")}` : ""}</div>}
                 {visit.rx.length > 0 && <div className="text-muted">Rx: {visit.rx.length} medicine{visit.rx.length > 1 ? "s" : ""}</div>}
               </div>
             ) : (

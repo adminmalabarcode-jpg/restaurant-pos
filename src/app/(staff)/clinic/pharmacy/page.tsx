@@ -86,16 +86,14 @@ function Dispense() {
   const [busy, setBusy] = useState(false);
 
   const loadWaiting = useCallback(async () => {
-    const since = new Date(Date.now() - 24 * 3600_000).toISOString();
-    const { data } = await supabase
-      .from("clinic_visits")
-      .select("id, created_at, rx, patient:clinic_patients(id, name, code, allergy), doctor:clinic_doctors(name), token:clinic_tokens(token)")
-      .eq("restaurant_id", restaurant.id)
-      .is("dispensed_at", null)
-      .gte("created_at", since)
-      .order("created_at");
-    setWaiting(((data ?? []) as unknown as Waiting[]).filter((v) => Array.isArray(v.rx) && v.rx.some((r) => r.drug?.trim())));
-  }, [supabase, restaurant.id]);
+    // Through the server: a pharmacist may read prescriptions but not the rest of the consult notes.
+    const { data, error } = await supabase.rpc("clinic_rx_waiting", { p_rid: restaurant.id });
+    if (error) {
+      toast(errorText(error), "error");
+      return setWaiting([]);
+    }
+    setWaiting((data ?? []) as Waiting[]);
+  }, [supabase, restaurant.id, toast]);
   useEffect(() => {
     loadWaiting();
   }, [loadWaiting]);
