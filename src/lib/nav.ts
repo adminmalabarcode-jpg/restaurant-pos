@@ -142,7 +142,6 @@ function clinicNav({ settings, can, isOwner, reportsOn, customersOn, item }: { s
     ...item(reportsOn, "/clinic/reports", "Reports", "Reports", "Revenue by doctor, doctor share, dues", BarChart3, "Money"),
     ...item(isOwner, "/clinic/setup", "Getting started", "Start", "Six steps to open the front desk", ClipboardCheck, "Setup"),
     ...item(can("settings"), "/clinic/doctors", "Doctors", "Doctors", "Logins, timings, fees, share", UserCog, "Setup"),
-    ...item(isOwner, "/clinic/rights", "User rights", "Rights", "Who can see and do what", ShieldCheck, "Setup"),
     ...item(isOwner, "/staff", "Staff", "Staff", "Logins, jobs and permissions", Users, "Setup"),
     ...item(true, "/settings", "Settings", "Settings", "Clinic details, printing, tax, colours", SettingsIcon, "Setup"),
   ];
