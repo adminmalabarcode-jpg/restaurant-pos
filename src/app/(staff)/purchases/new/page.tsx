@@ -18,6 +18,19 @@ interface Line {
   item: MenuItem;
   qty: string;
   cost: string;
+  /** Medicines: batch, expiry (YYYY-MM or YYYY-MM-DD) and MRP, kept per batch for the pharmacy. */
+  batch?: string;
+  expiry?: string;
+  mrp?: string;
+}
+const isMed = (i: MenuItem) => /^(30|33)/.test(i.hsn ?? "");
+/** "2027-08" → last day of that month; "2027-08-15" stays. */
+function expiryDate(v: string) {
+  const m = v.trim().match(/^(\d{4})-(\d{2})(?:-(\d{2}))?$/);
+  if (!m) return null;
+  if (m[3]) return v.trim();
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]), 0));
+  return d.toISOString().slice(0, 10);
 }
 interface Sup {
   id: string;
@@ -170,6 +183,16 @@ export default function NewPurchasePage() {
       p_method: method,
       p_note: "",
     });
+    if (!error && pid) {
+      const meds = good.filter((l) => isMed(l.item) && l.batch?.trim() && l.expiry && expiryDate(l.expiry));
+      if (meds.length) {
+        const { error: bErr } = await supabase.rpc("add_purchase_batches", {
+          p_purchase: pid as string,
+          p_batches: meds.map((l) => ({ item_id: l.item.id, batch_no: l.batch!.trim(), expiry: expiryDate(l.expiry!), qty: Number(l.qty), cost: l.cost, mrp: l.mrp ?? "" })),
+        });
+        if (bErr) toast(`Saved, but batches were not recorded: ${errorText(bErr)}`, "error");
+      }
+    }
     if (!error && billPath && pid) {
       const { error: fErr } = await supabase.rpc("set_purchase_file", { p_purchase: pid as string, p_path: billPath });
       if (fErr) toast(`Saved, but the bill file could not be linked: ${errorText(fErr)}`, "error");
@@ -198,7 +221,7 @@ export default function NewPurchasePage() {
       }
       const have = add.find((x) => x.item.id === m.id);
       if (have) have.qty = String(Math.round((Number(have.qty) + l.qty) * 1000) / 1000);
-      else add.push({ item: m, qty: String(l.qty), cost: String(l.unit_cost) });
+      else add.push({ item: m, qty: String(l.qty), cost: String(l.unit_cost), batch: l.batch ?? undefined, expiry: l.expiry ?? undefined, mrp: l.mrp != null ? String(l.mrp) : undefined });
     }
     setLines((old) => {
       const out = [...old];
@@ -554,6 +577,23 @@ export default function NewPurchasePage() {
                     </label>
                     <div className="text-right font-bold pb-2.5">{money(amt)}</div>
                   </div>
+                  {isMed(l.item) && (
+                    <div className="grid grid-cols-3 gap-2">
+                      <label className="flex flex-col gap-1 text-xs font-semibold text-muted">
+                        Batch no
+                        <input value={l.batch ?? ""} onChange={(e) => setLines(lines.map((x, j) => (j === idx ? { ...x, batch: e.target.value.toUpperCase() } : x)))} className="min-h-10 rounded-xl border border-line px-3 text-sm font-semibold text-ink" />
+                      </label>
+                      <label className="flex flex-col gap-1 text-xs font-semibold text-muted">
+                        Expiry
+                        <input type="month" value={(l.expiry ?? "").slice(0, 7)} onChange={(e) => setLines(lines.map((x, j) => (j === idx ? { ...x, expiry: e.target.value } : x)))} className="min-h-10 rounded-xl border border-line px-2 text-sm text-ink" />
+                      </label>
+                      <label className="flex flex-col gap-1 text-xs font-semibold text-muted">
+                        MRP
+                        <input inputMode="decimal" value={l.mrp ?? ""} onChange={(e) => setLines(lines.map((x, j) => (j === idx ? { ...x, mrp: e.target.value.replace(/[^0-9.]/g, "") } : x)))} className="min-h-10 rounded-xl border border-line px-3 text-sm text-ink" />
+                      </label>
+                      {(!l.batch?.trim() || !l.expiry) && <p className="col-span-3 text-xs text-[#92400e]">Add batch and expiry so the pharmacy can give this out earliest-expiry first.</p>}
+                    </div>
+                  )}
                 </li>
               );
             })}

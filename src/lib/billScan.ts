@@ -8,6 +8,9 @@ export interface ScannedItem {
   tax_rate: number | null;
   barcode: string | null;
   hsn: string | null;
+  batch?: string | null;
+  expiry?: string | null;
+  mrp?: number | null;
 }
 export interface BillScan {
   supplier_name: string | null;

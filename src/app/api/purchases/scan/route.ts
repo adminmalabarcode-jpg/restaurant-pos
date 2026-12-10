@@ -16,7 +16,7 @@ Return ONLY a JSON object, no other text, in this shape:
   "bill_no": string | null,
   "bill_date": "YYYY-MM-DD" | null,
   "items": [
-    { "name": string, "qty": number, "unit": string | null, "unit_cost": number, "tax_rate": number | null, "barcode": string | null, "hsn": string | null }
+    { "name": string, "qty": number, "unit": string | null, "unit_cost": number, "tax_rate": number | null, "barcode": string | null, "hsn": string | null, "batch": string | null, "expiry": "YYYY-MM" | null, "mrp": number | null }
   ],
   "subtotal": number | null,
   "tax_total": number | null,
@@ -28,6 +28,7 @@ Rules:
 - tax_rate is the GST or VAT percent for that line (e.g. 5, 12, 18). For CGST+SGST add them (9+9 = 18).
 - unit in short form: nos, kg, g, litre, ml, box, pack, m, bag, etc. null if not shown.
 - Dates on Indian bills are day-month-year.
+- For medicines, batch is the batch/lot number, expiry the expiry month (EXP 08/27 = "2027-08"), mrp the printed MRP per unit. null when not shown.
 - If something cannot be read, use null. Do not guess numbers that are not on the bill.`;
 
 type Scan = {
@@ -35,7 +36,7 @@ type Scan = {
   supplier_gstin: string | null;
   bill_no: string | null;
   bill_date: string | null;
-  items: { name: string; qty: number; unit: string | null; unit_cost: number; tax_rate: number | null; barcode: string | null; hsn: string | null }[];
+  items: { name: string; qty: number; unit: string | null; unit_cost: number; tax_rate: number | null; barcode: string | null; hsn: string | null; batch?: string | null; expiry?: string | null; mrp?: number | null }[];
   subtotal: number | null;
   tax_total: number | null;
   grand_total: number | null;
@@ -113,6 +114,9 @@ export async function POST(request: Request) {
       tax_rate: num(i?.tax_rate),
       barcode: i?.barcode ? String(i.barcode).replace(/\s/g, "").slice(0, 40) : null,
       hsn: i?.hsn ? String(i.hsn).replace(/\s/g, "").slice(0, 12) : null,
+      batch: i?.batch ? String(i.batch).trim().toUpperCase().slice(0, 40) : null,
+      expiry: typeof i?.expiry === "string" && /^\d{4}-\d{2}/.test(i.expiry) ? i.expiry.slice(0, 7) : null,
+      mrp: num(i?.mrp),
     }))
     .filter((i) => i.name && i.qty > 0)
     .slice(0, 200);
