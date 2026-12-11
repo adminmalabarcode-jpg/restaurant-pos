@@ -162,7 +162,7 @@ export function LoginForm({ brand }: { brand?: LoginBrand | null }) {
         <p className="text-sm text-muted text-center">
           New business?{" "}
           <a
-            href="https://wa.me/918943906416?text=Hi%2C%20I%20would%20like%20a%20free%20demo%20of%20Malabar%20Code"
+            href="https://wa.me/916282559238?text=Hi%2C%20I%20would%20like%20a%20free%20demo%20of%20Malabar%20Code"
             target="_blank"
             rel="noopener noreferrer"
             className="font-semibold text-[#c2410c] underline"
