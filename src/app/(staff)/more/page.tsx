@@ -12,8 +12,8 @@ import { NAV_GROUPS, navFor } from "@/lib/nav";
 
 /** Everything in the app, grouped, as friendly coloured tiles (phones reach most pages from here). */
 export default function MorePage() {
-  const { restaurant, settings, can, isOwner, title, email } = useStaff();
-  const { items } = navFor({ restaurant, settings, can, isOwner });
+  const { restaurant, settings, can, isOwner, title, email, supportUnread } = useStaff();
+  const { items } = navFor({ restaurant, settings, can, isOwner, supportUnread });
   const router = useRouter();
   async function signOut() {
     await supabaseBrowser().auth.signOut();

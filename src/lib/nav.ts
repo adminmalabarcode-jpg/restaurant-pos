@@ -2,7 +2,7 @@ import type { LucideIcon } from "lucide-react";
 import {
   BarChart3, BedDouble, House, BellRing, BookOpen, CalendarDays, CalendarRange, Globe, BedSingle, SearchCheck, ChefHat, ClipboardList, FileText, Gift, Landmark, LayoutGrid, Package,
   Percent, ReceiptText, RotateCcw, Settings as SettingsIcon, Truck, UserCog, Users, UtensilsCrossed, Wallet,
-  ListOrdered, Stethoscope, NotebookPen, FlaskConical, Pill, ShieldCheck, ClipboardCheck, Smartphone,
+  ListOrdered, Stethoscope, NotebookPen, FlaskConical, Pill, ShieldCheck, ClipboardCheck, Smartphone, LifeBuoy,
 } from "lucide-react";
 import { clinicOf } from "@/lib/clinic";
 import type { Restaurant, Settings } from "@/lib/types";
@@ -37,10 +37,12 @@ type Input = {
   can: (p: Perm) => boolean;
   isOwner: boolean;
   openBills?: number;
+  /** Replies from support not read yet. */
+  supportUnread?: number;
 };
 
 /** Every page this person can use, in menu order, with the rules for who sees what. */
-export function navFor({ restaurant, settings, can, isOwner, openBills = 0 }: Input) {
+export function navFor({ restaurant, settings, can, isOwner, openBills = 0, supportUnread = 0 }: Input) {
   const mods = settings.modules;
   const terms = termsOf(restaurant.business_type);
   const allowedMod = (k: string) => (restaurant.allowed_modules as unknown as Record<string, boolean> | undefined)?.[k] !== false;
@@ -64,7 +66,7 @@ export function navFor({ restaurant, settings, can, isOwner, openBills = 0 }: In
   const item = (on: boolean, href: string, label: string, short: string, help: string, icon: LucideIcon, group: NavGroup, badge?: number): NavItem[] =>
     on ? [{ href, label, short, help, icon, group, tone: g(group), badge }] : [];
 
-  if (restaurant.business_type === "clinic") return clinicNav({ settings, can, isOwner, reportsOn, customersOn, item });
+  if (restaurant.business_type === "clinic") return clinicNav({ settings, can, isOwner, reportsOn, customersOn, item, supportUnread });
 
   const homeOn = reportsOn;
   const items: NavItem[] = [
@@ -95,6 +97,7 @@ export function navFor({ restaurant, settings, can, isOwner, openBills = 0 }: In
     ...item(roomSetupOn, "/rooms/setup", "Rooms and prices", "Rooms", "Room types, numbers, prices by date", BedSingle, "Setup"),
     ...item(isOwner, "/staff", "Staff", "Staff", "Logins, jobs and permissions", UserCog, "Setup"),
     ...item(true, "/settings", "Settings", "Settings", "Features, printing, tax, colours", SettingsIcon, "Setup"),
+    ...item(true, "/help", "Help and support", "Help", "Ask for help, see replies from support", LifeBuoy, "Setup", supportUnread || undefined),
   ];
 
   // Phones: Home, then the pages used most in this kind of business, then More.
@@ -124,7 +127,7 @@ export function isActive(href: string, pathname: string) {
 type ItemFn = (on: boolean, href: string, label: string, short: string, help: string, icon: LucideIcon, group: NavGroup, badge?: number) => NavItem[];
 
 /** Clinic / hospital menu. What shows depends on the person's rights and the clinic's add-ons. */
-function clinicNav({ settings, can, isOwner, reportsOn, customersOn, item }: { settings: Settings; can: (p: Perm) => boolean; isOwner: boolean; reportsOn: boolean; customersOn: boolean; item: ItemFn }) {
+function clinicNav({ settings, can, isOwner, reportsOn, customersOn, item, supportUnread = 0 }: { settings: Settings; can: (p: Perm) => boolean; isOwner: boolean; reportsOn: boolean; customersOn: boolean; item: ItemFn; supportUnread?: number }) {
   const addons = clinicOf(settings).addons;
   const desk = can("billing") || can("settle");
   const doctor = can("prescribe");
@@ -144,6 +147,7 @@ function clinicNav({ settings, can, isOwner, reportsOn, customersOn, item }: { s
     ...item(can("settings"), "/clinic/doctors", "Doctors", "Doctors", "Logins, timings, fees, share", UserCog, "Setup"),
     ...item(isOwner, "/staff", "Staff", "Staff", "Logins, jobs and permissions", Users, "Setup"),
     ...item(true, "/settings", "Settings", "Settings", "Clinic details, printing, tax, colours", SettingsIcon, "Setup"),
+    ...item(true, "/help", "Help and support", "Help", "Ask for help, see replies from support", LifeBuoy, "Setup", supportUnread || undefined),
   ];
   const has = (h: string) => items.some((i) => i.href === h);
   const order = doctor && !desk

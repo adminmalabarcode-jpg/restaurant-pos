@@ -184,10 +184,10 @@ export function AlertList({ onPick, dark = false }: { onPick?: () => void; dark?
 }
 
 /** Phones: a floating dark pill. The page you are on shows its name; the others are icons. */
-export function PhoneNav({ tabs }: { tabs: NavItem[] }) {
+export function PhoneNav({ tabs, moreBadge = 0 }: { tabs: NavItem[]; moreBadge?: number }) {
   const pathname = usePathname();
   const onMore = pathname.startsWith("/more") || !tabs.some((t) => isActive(t.href, pathname));
-  const list = [...tabs.map((t) => ({ href: t.href, label: t.short, icon: t.icon, badge: t.badge, on: isActive(t.href, pathname) })), { href: "/more", label: "More", icon: LayoutGrid, badge: 0, on: onMore }];
+  const list = [...tabs.map((t) => ({ href: t.href, label: t.short, icon: t.icon, badge: t.badge, on: isActive(t.href, pathname) })), { href: "/more", label: "More", icon: LayoutGrid, badge: moreBadge, on: onMore }];
   return (
     <nav aria-label="Main" className="no-print md:hidden fixed z-30 left-1/2 -translate-x-1/2 bottom-[calc(12px+env(safe-area-inset-bottom))] bg-sidebar text-sidebar-fg rounded-full p-1.5 flex items-center gap-1 shadow-[var(--shadow-float)] max-w-[calc(100vw-24px)]">
       {list.map((n) => {

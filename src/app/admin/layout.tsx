@@ -14,6 +14,7 @@ import { ForcePasswordChange } from "@/components/auth/ForcePasswordChange";
 const NAV = [
   { href: "/admin", label: "Overview", exact: true },
   { href: "/admin/businesses", label: "Businesses", exact: false },
+  { href: "/admin/support", label: "Support", exact: false },
   { href: "/admin/roles", label: "Roles and rights", exact: false },
   { href: "/admin/features", label: "Features", exact: false },
   { href: "/admin/team", label: "Admin team", exact: false },
@@ -37,6 +38,7 @@ function AdminShell({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
   const [loading, setLoading] = useState(true);
   const [businesses, setBusinesses] = useState<Biz[]>([]);
+  const [supportOpen, setSupportOpen] = useState(0);
 
   const reload = useCallback(async () => {
     const { data, error } = await supabase.rpc("admin_list_businesses");
@@ -58,6 +60,22 @@ function AdminShell({ children }: { children: React.ReactNode }) {
       reload();
     })();
   }, [supabase, router, reload]);
+
+  // Requests waiting for a reply (Support badge). Sales admins do not handle support.
+  const handlesSupport = role === "owner" || role === "support";
+  useEffect(() => {
+    if (!handlesSupport) return;
+    const refresh = () =>
+      supabase.rpc("admin_support_counts").then(({ data }) => setSupportOpen(Number((data as { open?: number } | null)?.open ?? 0)));
+    refresh();
+    const ch = supabase
+      .channel("admin-support-badge")
+      .on("postgres_changes", { event: "*", schema: "public", table: "support_tickets" }, refresh)
+      .subscribe();
+    return () => {
+      supabase.removeChannel(ch);
+    };
+  }, [supabase, handlesSupport]);
 
   const may = useCallback((a: AdminAction) => adminMay(role, a), [role]);
   const ctx = useMemo(() => ({ email, businesses, loading, reload, role, may }), [email, businesses, loading, reload, role, may]);
@@ -91,7 +109,7 @@ function AdminShell({ children }: { children: React.ReactNode }) {
             <strong className="text-base">Control Center</strong>
           </Link>
           <nav aria-label="Control Center" className="order-3 md:order-none basis-full md:basis-auto md:flex-1 flex gap-1 overflow-x-auto md:justify-center -mx-1 px-1 pb-0.5">
-            {NAV.map(({ href, label, exact }) => {
+            {NAV.filter((n) => n.href !== "/admin/support" || handlesSupport).map(({ href, label, exact }) => {
               const on = isActive(href, exact);
               return (
                 <Link
@@ -101,6 +119,9 @@ function AdminShell({ children }: { children: React.ReactNode }) {
                   className={`h-10 px-4 rounded-full flex items-center text-sm whitespace-nowrap ${on ? "bg-[#f97316] text-[#161616] font-bold" : "text-white font-semibold hover:bg-white/10"}`}
                 >
                   {label}
+                  {href === "/admin/support" && supportOpen > 0 && (
+                    <span className={`ml-2 min-w-5 h-5 px-1.5 rounded-full text-[11px] font-extrabold grid place-items-center ${on ? "bg-[#161616] text-white" : "bg-[#f97316] text-[#161616]"}`}>{supportOpen}</span>
+                  )}
                   {href === "/admin/businesses" && businesses.length > 0 && (
                     <span className={`ml-2 min-w-5 h-5 px-1.5 rounded-full text-[11px] font-extrabold grid place-items-center ${on ? "bg-[#161616] text-white" : "bg-white/15"}`}>{businesses.length}</span>
                   )}

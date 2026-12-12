@@ -46,6 +46,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
   const pathname = usePathname();
   const [state, setState] = useState<LoadState>({ kind: "loading" });
   const [openBills, setOpenBills] = useState(0);
+  const [supportUnread, setSupportUnread] = useState(0);
   const [support, setSupport] = useState<{ support_name: string; support_phone: string | null; support_email: string | null } | null>(null);
   const { toast } = useNotify();
 
@@ -158,6 +159,56 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
     };
   }, [restaurantId, pathname, supabase]);
 
+  // Replies from support that nobody here has read yet (menu badge).
+  useEffect(() => {
+    if (!restaurantId) return;
+    let alive = true;
+    const refresh = async () => {
+      const { data } = await supabase.rpc("support_unread", { p_rid: restaurantId });
+      if (alive) setSupportUnread(Number(data ?? 0));
+    };
+    refresh();
+    const channel = supabase
+      .channel("support-badge")
+      .on("postgres_changes", { event: "*", schema: "public", table: "support_tickets", filter: `restaurant_id=eq.${restaurantId}` }, refresh)
+      .subscribe();
+    return () => {
+      alive = false;
+      supabase.removeChannel(channel);
+    };
+  }, [restaurantId, supabase]);
+
+  // Remember the last screen (sent with a help request) and report app errors to support.
+  useEffect(() => {
+    if (!pathname.startsWith("/help")) {
+      try {
+        window.sessionStorage.setItem("mc:lastPage", pathname);
+      } catch {
+        /* private mode */
+      }
+    }
+  }, [pathname]);
+  useEffect(() => {
+    if (!restaurantId) return;
+    const report = (message: string, detail: string) => {
+      if (!message || /ResizeObserver|Script error|Load failed|NetworkError|Failed to fetch/i.test(message)) return;
+      supabase
+        .rpc("log_client_error", { p_rid: restaurantId, p_page: window.location.pathname, p_message: message.slice(0, 500), p_detail: detail.slice(0, 3000), p_agent: navigator.userAgent })
+        .then(() => undefined, () => undefined);
+    };
+    const onError = (e: ErrorEvent) => report(e.message, e.error?.stack ?? `${e.filename}:${e.lineno}`);
+    const onRejection = (e: PromiseRejectionEvent) => {
+      const r = e.reason as { message?: string; stack?: string } | string | undefined;
+      report(typeof r === "string" ? r : (r?.message ?? ""), typeof r === "string" ? "" : (r?.stack ?? ""));
+    };
+    window.addEventListener("error", onError);
+    window.addEventListener("unhandledrejection", onRejection);
+    return () => {
+      window.removeEventListener("error", onError);
+      window.removeEventListener("unhandledrejection", onRejection);
+    };
+  }, [restaurantId, supabase]);
+
   // Tell cashiers and waiters (anywhere except the kitchen screen) when food is ready.
   const [readyAlerts, setReadyAlerts] = useState<{ id: string; label: string }[]>([]);
   const onKitchen = pathname.startsWith("/kitchen");
@@ -215,6 +266,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
       restaurant: state.restaurant,
       settings: state.settings,
       reloadRestaurant: load,
+      supportUnread,
       updateSettings: async (patch) => {
         const { error } = await supabase
           .from("restaurant_settings")
@@ -224,7 +276,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
         setState((s) => (s.kind === "ready" ? { ...s, settings: { ...s.settings, ...patch } } : s));
       },
     };
-  }, [state, supabase, load]);
+  }, [state, supabase, load, supportUnread]);
 
   async function signOut() {
     await supabase.auth.signOut();
@@ -267,7 +319,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
 
   const can = (p: Perm) => state.role === "owner" || state.perms.includes(p);
   const isOwner = state.role === "owner";
-  const { items: nav, phoneTabs, primary, allowed, firstPage } = navFor({ restaurant: state.restaurant, settings: state.settings, can, isOwner, openBills });
+  const { items: nav, phoneTabs, primary, allowed, firstPage } = navFor({ restaurant: state.restaurant, settings: state.settings, can, isOwner, openBills, supportUnread });
   const pathAllowed = allowed(pathname);
   const tabs = phoneTabs.map((h) => nav.find((n) => n.href === h)!).filter(Boolean);
 
@@ -282,7 +334,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
           {pathAllowed ? children : <NotAvailable to={firstPage} />}
         </div>
 
-        <PhoneNav tabs={tabs} />
+        <PhoneNav tabs={tabs} moreBadge={tabs.some((t) => t.href === "/help") ? 0 : supportUnread} />
 
         {readyAlerts.length > 0 && (
           <div className="no-print fixed top-3 right-3 left-3 md:left-auto md:w-80 z-[60] flex flex-col gap-2" role="status">

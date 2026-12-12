@@ -18,6 +18,8 @@ export interface StaffContextValue {
   /** Save changed settings to the database and update everyone using them. */
   updateSettings: (patch: Partial<Settings>) => Promise<void>;
   reloadRestaurant: () => Promise<void>;
+  /** Replies from support nobody here has read yet. */
+  supportUnread?: number;
 }
 
 export const StaffContext = createContext<StaffContextValue | null>(null);
