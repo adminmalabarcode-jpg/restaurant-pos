@@ -7,10 +7,13 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { errorText } from "@/lib/format";
 import { useNotify } from "@/components/Notify";
 import { Card, CardTitle, PageHeader, btnPrimary, inputCls } from "@/components/admin/ui";
+import { SupportAlerts } from "@/components/admin/SupportAlerts";
+import { useAdmin } from "@/components/admin/AdminContext";
 
 export default function AdminSettings() {
   const supabase = supabaseBrowser();
   const { toast } = useNotify();
+  const { role } = useAdmin();
   const [support, setSupport] = useState({ support_name: "", support_phone: "", support_email: "" });
   const [busy, setBusy] = useState(false);
 
@@ -69,6 +72,8 @@ export default function AdminSettings() {
           <button disabled={busy} className={btnPrimary + " self-start"}>{busy ? "Saving…" : "Save contact"}</button>
         </form>
       </Card>
+
+      {role === "owner" && <SupportAlerts />}
 
       <Card className="p-5 flex flex-col gap-3">
         <div className="flex items-center gap-2 font-semibold text-slate-900">

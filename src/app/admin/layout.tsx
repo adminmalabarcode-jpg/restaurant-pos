@@ -77,6 +77,42 @@ function AdminShell({ children }: { children: React.ReactNode }) {
     };
   }, [supabase, handlesSupport]);
 
+  // Pop-up and sound when a business writes, while the Control Center is open (if this browser allows it).
+  useEffect(() => {
+    if (!handlesSupport) return;
+    const ch = supabase
+      .channel("admin-support-alerts")
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "support_messages" }, (payload: { new: Record<string, unknown> }) => {
+        const m = payload.new as { ticket_id: number; from_support: boolean; internal: boolean; author_name: string; body: string };
+        if (m.from_support || m.internal) return;
+        try {
+          const ctx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
+          const o = ctx.createOscillator();
+          const g = ctx.createGain();
+          o.frequency.value = 880;
+          g.gain.setValueAtTime(0.15, ctx.currentTime);
+          g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
+          o.connect(g).connect(ctx.destination);
+          o.start();
+          o.stop(ctx.currentTime + 0.4);
+        } catch {
+          /* no sound */
+        }
+        if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+          const n = new Notification(`Support #${m.ticket_id} · ${m.author_name || "A business"}`, { body: m.body || "Sent a photo", tag: `support-${m.ticket_id}` });
+          n.onclick = () => {
+            window.focus();
+            router.push("/admin/support");
+          };
+        }
+        toast(`New message on support #${m.ticket_id}`);
+      })
+      .subscribe();
+    return () => {
+      supabase.removeChannel(ch);
+    };
+  }, [supabase, handlesSupport, router, toast]);
+
   const may = useCallback((a: AdminAction) => adminMay(role, a), [role]);
   const ctx = useMemo(() => ({ email, businesses, loading, reload, role, may }), [email, businesses, loading, reload, role, may]);
 
