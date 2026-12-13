@@ -23,10 +23,10 @@ export default function StaffPage() {
   } as unknown as Biz;
 
   return (
-    <div className="px-4 md:px-6 pt-4 md:pt-2 pb-8 flex flex-col gap-4 max-w-3xl w-full mx-auto">
-      <div>
-        <h1 className="font-display">Staff</h1>
-        <p className="text-sm text-muted mt-1">
+    <div className="px-4 md:px-9 pt-4 md:pt-8 pb-28 md:pb-12 flex flex-col gap-5 w-full max-w-5xl">
+      <div className="mc-rise">
+        <h1 className="font-display text-[34px] md:text-[40px] font-medium tracking-[-0.02em] leading-tight">Staff</h1>
+        <p className="text-sm text-ink-2 mt-1 max-w-2xl">
           Add people with a mobile number and a temporary password, or send an email invite. Pick a role; change one person&apos;s ticks if they need something different. Money actions are checked on the server too.
         </p>
       </div>

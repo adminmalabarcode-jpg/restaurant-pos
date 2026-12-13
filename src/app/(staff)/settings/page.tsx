@@ -38,6 +38,7 @@ const TOGGLES: { key: keyof Settings; label: string; help: string; needs?: keyof
 export default function SettingsPage() {
   const supabase = supabaseBrowser();
   const { restaurant, settings, can, updateSettings, reloadRestaurant } = useStaff();
+  const [active, setActive] = useState("s-features");
   const editable = can("settings");
   const [error, setError] = useState("");
   const { toast } = useNotify();
@@ -164,14 +165,43 @@ export default function SettingsPage() {
     ok("Details saved");
   }
 
+  const showBooking = restaurant.business_type === "clinic" || (mods.appointments && restaurant.allowed_modules?.appointments !== false);
+  const sections = [
+    { id: "s-features", label: "Features" },
+    { id: "s-printing", label: "Printing" },
+    { id: "s-bill", label: "Bill details" },
+    { id: "s-brand", label: "Brand" },
+    ...(restaurant.allowed_modules?.own_login === true && restaurant.booking_slug ? [{ id: "s-login", label: "Login page" }] : []),
+    ...(restaurant.allowed_modules?.qr_order === true && restaurant.business_type === "restaurant" ? [{ id: "s-qr", label: "QR ordering" }] : []),
+    ...(showBooking ? [{ id: "s-booking", label: "Online booking" }] : []),
+    ...(mods.tables ? [{ id: "s-tables", label: "Tables" }] : []),
+    { id: "s-account", label: "Account" },
+  ];
+
   return (
-    <div className="px-4 md:px-6 pt-4 md:pt-2 pb-8 flex flex-col gap-6 max-w-2xl w-full mx-auto">
-      <h1 className="font-display text-2xl font-bold">Settings</h1>
-      {!editable && <p className="text-sm text-muted -mt-4">You can see these settings, but you do not have permission to change them.</p>}
+    <div className="px-4 md:px-9 pt-4 md:pt-8 pb-28 md:pb-12 flex flex-col gap-5 w-full">
+      <header className="mc-rise">
+        <h1 className="font-display text-[34px] md:text-[40px] font-medium tracking-[-0.02em] leading-tight">Settings</h1>
+        <p className="text-sm text-ink-2 mt-1">{editable ? `${restaurant.name} · features, bills, brand and booking` : "You can see these settings, but you do not have permission to change them."}</p>
+      </header>
+      <div className="flex flex-col lg:flex-row gap-5 lg:gap-8 items-start">
+      <nav aria-label="Settings sections" className="no-print mc-rise w-full lg:w-[240px] lg:shrink-0 lg:sticky lg:top-6 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-1 gap-1.5 lg:bg-white lg:border lg:border-line lg:rounded-[24px] lg:p-2">
+        {sections.map((x) => (
+          <a
+            key={x.id}
+            href={`#${x.id}`}
+            onClick={() => setActive(x.id)}
+            className={`h-11 px-3.5 rounded-2xl text-[13px] font-bold flex items-center transition-colors ${active === x.id ? "bg-sidebar text-white" : "bg-white border border-line lg:border-0 lg:bg-transparent hover:bg-track"}`}
+          >
+            {x.label}
+          </a>
+        ))}
+      </nav>
+      <div className="flex-1 min-w-0 max-w-3xl flex flex-col gap-5 w-full">
       {error && <p role="alert" className="text-sm text-nonveg">{error}</p>}
 
-      <section className="bg-white rounded-[24px] p-4 flex flex-col gap-1">
-        <h2 className="text-xs font-bold tracking-wider text-muted mb-1">BUSINESS AND FEATURES</h2>
+      <section id="s-features" className="scroll-mt-6 mc-rise bg-white border border-line rounded-[24px] p-5 flex flex-col gap-1">
+        <h2 className="font-display text-2xl mb-1">Business and features</h2>
         <div className="pb-3 border-b border-line text-sm flex flex-col gap-1">
           <div className="flex justify-between gap-3"><span className="text-muted">Type</span><span className="font-semibold">{BUSINESS_TYPES.find((b) => b.value === restaurant.business_type)?.label}</span></div>
           <div className="flex justify-between gap-3">
@@ -202,8 +232,8 @@ export default function SettingsPage() {
           : null}
       </section>
 
-      <section className="bg-white rounded-[24px] p-4 flex flex-col gap-1">
-        <h2 className="text-xs font-bold tracking-wider text-muted mb-1">{terms.catalog.toUpperCase()} AND PRINTING</h2>
+      <section id="s-printing" className="scroll-mt-6 mc-rise bg-white border border-line rounded-[24px] p-5 flex flex-col gap-1">
+        <h2 className="font-display text-2xl mb-1">{terms.catalog} and printing</h2>
         {TOGGLES.filter((t) => (!t.needs || mods[t.needs]) && (!t.restaurantOnly || restaurant.business_type === "restaurant")).map((t) => {
           const on = Boolean(settings[t.key]);
           return (
@@ -227,8 +257,8 @@ export default function SettingsPage() {
         })}
       </section>
 
-      <form onSubmit={saveDetails} className="bg-white rounded-[24px] p-4 flex flex-col gap-3">
-        <h2 className="text-xs font-bold tracking-wider text-muted">{terms.business.toUpperCase()} AND BILL</h2>
+      <form id="s-bill" onSubmit={saveDetails} className="scroll-mt-6 mc-rise bg-white border border-line rounded-[24px] p-5 flex flex-col gap-3">
+        <h2 className="font-display text-2xl">{terms.business} and bill</h2>
         <Field label={`${terms.business} name`} value={info.name} onChange={(v) => setInfo({ ...info, name: v })} disabled={!editable} />
         <Field label="Address (printed on bill)" value={info.address} onChange={(v) => setInfo({ ...info, address: v })} disabled={!editable} />
         <div className="grid grid-cols-2 gap-3">
@@ -295,24 +325,38 @@ export default function SettingsPage() {
           </div>
         )}
         <Field label="Bill footer" value={billing.bill_footer} onChange={(v) => setBilling({ ...billing, bill_footer: v })} disabled={!editable} />
-        {editable && <button className="min-h-11 rounded-xl bg-brand text-white font-semibold">Save details</button>}
+        {editable && <button className="h-12 rounded-2xl bg-brand text-white font-bold mc-tap">Save details</button>}
       </form>
 
-      <BrandEditor editable={editable} />
+      <div id="s-brand" className="scroll-mt-6">
+        <BrandEditor editable={editable} />
+      </div>
 
-      <LoginPageCard editable={editable} />
+      <div id="s-login" className="scroll-mt-6">
+        <LoginPageCard editable={editable} />
+      </div>
 
-      <QrOrderingCard editable={editable} />
+      <div id="s-qr" className="scroll-mt-6">
+        <QrOrderingCard editable={editable} />
+      </div>
 
-      {restaurant.business_type === "clinic" ? (
-        <ClinicBookingCard editable={editable} />
-      ) : (
-        mods.appointments && restaurant.allowed_modules?.appointments !== false && <BookingSettingsCard editable={editable} />
+      {showBooking && (
+        <div id="s-booking" className="scroll-mt-6">
+          {restaurant.business_type === "clinic" ? <ClinicBookingCard editable={editable} /> : <BookingSettingsCard editable={editable} />}
+        </div>
       )}
 
-      {mods.tables && <TablesEditor editable={editable} onError={setError} />}
+      {mods.tables && (
+        <div id="s-tables" className="scroll-mt-6">
+          <TablesEditor editable={editable} onError={setError} />
+        </div>
+      )}
 
-      <SignOutButton />
+      <div id="s-account" className="scroll-mt-6">
+        <SignOutButton />
+      </div>
+      </div>
+      </div>
     </div>
   );
 }
