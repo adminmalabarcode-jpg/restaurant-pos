@@ -1,13 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Download } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useStaff } from "@/lib/staff-context";
 import { errorText, money, todayLocal } from "@/lib/format";
 import { loc } from "@/lib/locale";
 import { hourLabel, METHOD_LABEL } from "@/lib/report-types";
-import { csvLine, downloadText } from "@/lib/csv";
+import { DownloadBar } from "@/components/reports/DownloadBar";
+import type { Cell } from "@/lib/xlsx";
 
 export type PeriodMode = "week" | "month" | "quarter" | "year" | "custom";
 type Group = "hour" | "day" | "month" | "quarter" | "year";
@@ -194,25 +195,33 @@ export function PeriodReport({ mode, bar }: { mode: PeriodMode; bar: React.React
   const catTotal = data ? data.categories.reduce((s, c) => s + Number(c.amount), 0) : 0;
   const future = mode !== "custom" && to >= today;
 
-  function exportCsv() {
-    if (!data) return;
-    const lines = [
-      csvLine([`Report ${from} to ${to}`]),
-      "",
-      csvLine(["Period", "Bills", "Sales", "Purchases"]),
-      ...rows.map((r) => csvLine([label(r.k, group), r.bills, r.sales, r.purchases])),
-      "",
-      csvLine(["Item", "Qty", "Unit", "Amount"]),
-      ...data.top_items.map((i) => csvLine([i.name, i.qty, i.unit, i.amount])),
-      "",
-      csvLine(["Category", "Qty", "Amount"]),
-      ...data.categories.map((c) => csvLine([c.name, c.qty, c.amount])),
+  function exportRows(): Cell[][] {
+    if (!data) return [];
+    const t = data.totals;
+    return [
+      [`Report ${from} to ${to}`],
+      ["Net sales", Number(t.total)],
+      ["Bills", Number(t.bills)],
+      ["Average bill", Number(t.avg_bill)],
+      ["Discounts", Number(t.discount)],
+      [loc().taxName, Number(t.tax)],
+      [],
+      ["Period", "Bills", "Sales", "Purchases"],
+      ...rows.map((r) => [label(r.k, group), r.bills, r.sales, r.purchases]),
+      [],
+      ["Paid by", "Amount"],
+      ...Object.entries(data.payments).map(([m, v]) => [METHOD_LABEL[m] ?? m, Number(v)]),
+      [],
+      ["Item", "Qty", "Unit", "Amount"],
+      ...data.top_items.map((i) => [i.name, Number(i.qty), i.unit, Number(i.amount)]),
+      [],
+      ["Category", "Qty", "Amount"],
+      ...data.categories.map((c) => [c.name, Number(c.qty), Number(c.amount)]),
     ];
-    downloadText(`report-${from}-to-${to}.csv`, lines.join("\n"));
   }
 
   return (
-    <div className="px-4 md:px-6 pt-4 md:pt-2 pb-8 flex flex-col gap-4 max-w-5xl w-full mx-auto">
+    <div className="px-4 md:px-9 pt-4 md:pt-8 pb-28 md:pb-12 flex flex-col gap-5 w-full">
       {bar}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -268,18 +277,18 @@ export function PeriodReport({ mode, bar }: { mode: PeriodMode; bar: React.React
             ) : (
               <>
                 {best.sales > 0 && <p className="text-sm text-muted -mt-1">Best: <strong className="text-ink">{label(best.k, group)}</strong> · {money(best.sales)}</p>}
-                <div className="overflow-x-auto">
-                  <div className="flex items-end gap-1.5 h-52 border-b border-line" style={{ minWidth: rows.length * 22 }}>
+                <div>
+                  <div className={`flex items-end h-52 border-b border-line ${rows.length > 20 ? "gap-0.5" : "gap-1.5"}`}>
                     {rows.map((r) => (
-                      <div key={r.k} className="flex-1 min-w-[16px] h-full flex items-end justify-center gap-0.5" title={`${label(r.k, group)}: sales ${money(r.sales)}${r.purchases ? `, purchases ${money(r.purchases)}` : ""}`}>
+                      <div key={r.k} className="flex-1 min-w-0 h-full flex items-end justify-center gap-0.5" title={`${label(r.k, group)}: sales ${money(r.sales)}${r.purchases ? `, purchases ${money(r.purchases)}` : ""}`}>
                         <div className="w-full max-w-9 rounded-t-[6px]" style={{ height: `${r.sales ? Math.max(2, (r.sales / max) * 100) : 0}%`, background: r.k === best.k ? "var(--color-bright)" : "var(--color-ink-2)" }} />
                         {Number(data.purchases.total) > 0 && <div className="w-1/3 max-w-3 rounded-t-[4px] bg-[#fdba74]" style={{ height: `${r.purchases ? Math.max(2, (r.purchases / max) * 100) : 0}%` }} />}
                       </div>
                     ))}
                   </div>
-                  <div className="flex gap-1.5 pt-1.5" style={{ minWidth: rows.length * 22 }}>
+                  <div className="flex gap-1.5 pt-1.5">
                     {rows.map((r, i) => (
-                      <span key={r.k} className="flex-1 min-w-[16px] text-center text-[10px] font-semibold text-muted">
+                      <span key={r.k} className="flex-1 min-w-0 text-center text-[10px] font-semibold text-muted">
                         {rows.length > 16 && i % Math.ceil(rows.length / 12) !== 0 ? "" : label(r.k, group, true)}
                       </span>
                     ))}
@@ -367,9 +376,7 @@ export function PeriodReport({ mode, bar }: { mode: PeriodMode; bar: React.React
           </div>
 
           <div>
-            <button onClick={exportCsv} className="flex items-center gap-2 min-h-12 px-5 rounded-full bg-white font-bold">
-              <Download size={18} aria-hidden /> Download this report (CSV)
-            </button>
+            <DownloadBar name={`report-${from}-to-${to}`} rows={exportRows} />
           </div>
         </div>
       )}
