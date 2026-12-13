@@ -172,7 +172,7 @@ export default function SettingsPage() {
     { id: "s-bill", label: "Bill details" },
     { id: "s-brand", label: "Brand" },
     ...(restaurant.allowed_modules?.own_login === true && restaurant.booking_slug ? [{ id: "s-login", label: "Login page" }] : []),
-    ...(restaurant.allowed_modules?.qr_order === true && restaurant.business_type === "restaurant" ? [{ id: "s-qr", label: "QR ordering" }] : []),
+    ...((restaurant.allowed_modules as unknown as Record<string, boolean> | undefined)?.qr_order === true && restaurant.business_type === "restaurant" ? [{ id: "s-qr", label: "QR ordering" }] : []),
     ...(showBooking ? [{ id: "s-booking", label: "Online booking" }] : []),
     ...(mods.tables ? [{ id: "s-tables", label: "Tables" }] : []),
     { id: "s-account", label: "Account" },
