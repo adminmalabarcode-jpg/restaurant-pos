@@ -22,7 +22,7 @@ export interface QrLine { menu_item_id: string; name: string; qty: number; price
 export interface QrOrderRow {
   id: string;
   table_id: string;
-  status: "pending" | "accepted" | "rejected";
+  status: "unpaid" | "pending" | "accepted" | "rejected";
   items: QrLine[];
   note: string;
   guest_name: string;
