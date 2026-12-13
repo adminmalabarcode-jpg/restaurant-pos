@@ -1,0 +1,79 @@
+name: Copy production to staging
+
+# Makes the staging database (restaurant-pos-staging) a copy of production, so new features
+# are tested there and production stays clean. Run it by hand: Actions → this workflow → Run workflow.
+#
+# "with_data" copies the rows and the demo logins too. Use it only while production holds demo
+# businesses. Once real customers are live, run without data so their records never leave production.
+#
+# Needs repository secrets: PROD_DB_URL and STAGING_DB_URL (Session pooler strings with passwords).
+
+on:
+  workflow_dispatch:
+    inputs:
+      with_data:
+        description: "Copy rows and logins too (only while production has demo data)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check secrets
+        env:
+          PROD: ${{ secrets.PROD_DB_URL }}
+          STAGING: ${{ secrets.STAGING_DB_URL }}
+        run: |
+          if [ -z "$PROD" ] || [ -z "$STAGING" ]; then echo "::error::Add PROD_DB_URL and STAGING_DB_URL secrets first."; exit 1; fi
+          if [ "$PROD" = "$STAGING" ]; then echo "::error::STAGING_DB_URL points at production. Stopping."; exit 1; fi
+          case "$STAGING" in *exsxyroexskedighcxvu*) echo "::error::STAGING_DB_URL is the production project. Stopping."; exit 1;; esac
+      - run: scripts/db/install-pg17.sh
+      - name: Dump production
+        env:
+          PROD: ${{ secrets.PROD_DB_URL }}
+          WITH_DATA: ${{ inputs.with_data }}
+        run: |
+          set -euo pipefail
+          if [ "$WITH_DATA" = "true" ]; then
+            pg_dump "$PROD" --format=custom --schema=public --no-owner --file=public.dump
+            pg_dump "$PROD" --format=custom --data-only --no-owner \
+              --table=auth.users --table=auth.identities --table=storage.buckets --file=auth.dump
+          else
+            pg_dump "$PROD" --format=custom --schema=public --schema-only --no-owner --file=public.dump
+            pg_dump "$PROD" --format=custom --data-only --no-owner --table=storage.buckets --file=auth.dump
+          fi
+          # Storage policies and realtime tables live outside the public schema: copy them as SQL.
+          psql "$PROD" -At -f scripts/db/extras.sql > extras-apply.sql
+          psql "$PROD" -At -c "select string_agg(quote_ident(extname), ',') from pg_extension where extname not in ('plpgsql')" > extensions.txt
+          wc -l extras-apply.sql; cat extensions.txt
+      - name: Load into staging
+        env:
+          STAGING: ${{ secrets.STAGING_DB_URL }}
+        run: |
+          set -euo pipefail
+          for e in $(tr ',' ' ' < extensions.txt); do
+            psql "$STAGING" -q -c "create extension if not exists $e with schema extensions" 2>/dev/null || true
+          done
+          psql "$STAGING" -v ON_ERROR_STOP=1 -q <<'SQL'
+            delete from storage.buckets where id not in (select bucket_id from storage.objects);
+            truncate auth.users cascade;
+            drop schema if exists public cascade;
+            create schema public;
+            grant usage on schema public to postgres, anon, authenticated, service_role;
+            alter default privileges in schema public grant all on tables to postgres, anon, authenticated, service_role;
+            alter default privileges in schema public grant all on functions to postgres, anon, authenticated, service_role;
+            alter default privileges in schema public grant all on sequences to postgres, anon, authenticated, service_role;
+          SQL
+          # Data for auth first, so the public tables' links to users hold.
+          pg_restore --dbname="$STAGING" --no-owner --data-only --disable-triggers auth.dump || true
+          pg_restore --dbname="$STAGING" --no-owner public.dump 2> restore-errors.txt || true
+          echo "Restore messages (some 'already exists' lines are normal):"; head -50 restore-errors.txt
+          psql "$STAGING" -q -f extras-apply.sql || true
+          psql "$STAGING" -At -c "select count(*) || ' tables in public' from information_schema.tables where table_schema = 'public'"
+          psql "$STAGING" -q -c "notify pgrst, 'reload schema'"

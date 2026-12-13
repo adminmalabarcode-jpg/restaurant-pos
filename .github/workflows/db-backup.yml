@@ -1,0 +1,61 @@
+name: Nightly database backup
+
+# Free off-site backup while Supabase is on the Free plan (which keeps no backups you can download).
+# Every night at 02:30 India time: dump the production database, encrypt it, keep it 30 days as a
+# workflow artifact (Actions → this workflow → a run → Artifacts). Restore steps: scripts/db/README.md.
+#
+# Needs repository secrets (Settings → Secrets and variables → Actions):
+#   PROD_DB_URL        Supabase → Connect → Session pooler connection string, with the database password
+#   BACKUP_PASSPHRASE  any long password; you need it to open a backup, so keep it somewhere safe
+
+on:
+  schedule:
+    - cron: "0 21 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check secrets
+        env:
+          DB_URL: ${{ secrets.PROD_DB_URL }}
+          PASS: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          if [ -z "$DB_URL" ] || [ -z "$PASS" ]; then
+            echo "::error::Add the PROD_DB_URL and BACKUP_PASSPHRASE repository secrets first."; exit 1
+          fi
+      - run: scripts/db/install-pg17.sh
+      - name: Dump and encrypt
+        env:
+          DB_URL: ${{ secrets.PROD_DB_URL }}
+          PASS: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          day=$(TZ=Asia/Kolkata date +%Y-%m-%d)
+          mkdir -p out
+          # 1. Everything the app owns: tables, data, functions, policies.
+          pg_dump "$DB_URL" --format=custom --schema=public --no-owner --file=out/public.dump
+          # 2. Logins (needed to restore users) and the list of uploaded files.
+          pg_dump "$DB_URL" --format=custom --data-only --no-owner \
+            --table=auth.users --table=auth.identities --table=storage.buckets --table=storage.objects \
+            --file=out/auth-storage.dump
+          # 3. Plain row counts, to see at a glance that the backup is complete.
+          psql "$DB_URL" -At -c "select relname || ',' || n_live_tup from pg_stat_user_tables where schemaname = 'public' order by 1" > out/row-counts.csv
+          tar -C out -czf "backup-$day.tar.gz" .
+          gpg --batch --yes --pinentry-mode loopback --passphrase "$PASS" --symmetric --cipher-algo AES256 \
+            --output "backup-$day.tar.gz.gpg" "backup-$day.tar.gz"
+          rm -rf out "backup-$day.tar.gz"
+          ls -lh "backup-$day.tar.gz.gpg"
+          echo "DAY=$day" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: db-backup-${{ env.DAY }}
+          path: backup-*.tar.gz.gpg
+          retention-days: 30
+          if-no-files-found: error
