@@ -16,6 +16,15 @@ export interface PaymentInput {
   reference?: string;
 }
 
+interface PromoFit {
+  id: string;
+  name: string;
+  kind: "combo" | "custom";
+  amount: number;
+  why: string | null;
+  staff: boolean;
+}
+
 type Mode = "cash" | "upi" | "card" | "split" | "credit";
 
 /** The customer on the bill, for khata (credit). */
@@ -85,9 +94,34 @@ export function SettleDialog({
   const ben = useMemo(() => (client ? benefitAmounts(client, choice, subtotal, manualNum) : null), [client, choice, subtotal, manualNum]);
   const benefitP = ben ? ben.totalP : 0;
 
+  // Combos and offers made by the owner: which fit this bill, and the one applied.
+  const [promos, setPromos] = useState<PromoFit[]>([]);
+  const [promo, setPromo] = useState<{ id: string; name: string; amount: number } | null>(null);
+  const [promoBusy, setPromoBusy] = useState("");
+  useEffect(() => {
+    if (!orderId) return;
+    const sb = supabaseBrowser();
+    Promise.all([sb.rpc("promos_for_order", { p_order: orderId }), sb.from("orders").select("promo_id, promo_name, promo_amount").eq("id", orderId).single()]).then(([l, o]) => {
+      setPromos(((l.data ?? []) as PromoFit[]).map((x) => ({ ...x, amount: Number(x.amount) })));
+      const r = o.data as { promo_id: string | null; promo_name: string | null; promo_amount: number } | null;
+      if (r?.promo_id && Number(r.promo_amount) > 0) setPromo({ id: r.promo_id, name: r.promo_name ?? "Offer", amount: Number(r.promo_amount) });
+    });
+  }, [orderId]);
+  async function pickPromo(id: string | null) {
+    if (!orderId) return;
+    setPromoBusy(id ?? "off");
+    setError("");
+    const { data, error: e } = await supabaseBrowser().rpc("apply_promo", { p_order: orderId, p_promo: id });
+    setPromoBusy("");
+    if (e) return setError(e.message);
+    const r = data as { amount: number; name?: string };
+    setPromo(id && Number(r.amount) > 0 ? { id, name: r.name ?? "Offer", amount: Number(r.amount) } : null);
+  }
+  const promoP = promo ? toPaise(promo.amount) : 0;
+
   const calc0 = useMemo(() => {
     const subP = toPaise(subtotal);
-    const discP = Math.min(Math.max(toPaise(Number(discount) || 0), 0) + benefitP, subP);
+    const discP = Math.min(Math.max(toPaise(Number(discount) || 0), 0) + benefitP + promoP, subP);
     const baseP = subP - discP;
     // Same as the server: GST on each line, scaled down by the discount, rounded to the paisa.
     // Integer maths (BigInt) so the total matches Postgres exactly.
@@ -98,7 +132,7 @@ export function SettleDialog({
     const taxP = subP > 0 ? Number((BigInt(2) * num + den) / (BigInt(2) * den)) : 0;
     const totalP = baseP + taxP + toPaise(deliveryFee);
     return { discP, taxP, totalP };
-  }, [subtotal, discount, taxSum, deliveryFee, benefitP]);
+  }, [subtotal, discount, taxSum, deliveryFee, benefitP, promoP]);
 
   // Prices with VAT inside, service charge, municipality fee: the server works out the bill.
   const [server, setServer] = useState<{ key: number; taxP: number; totalP: number; scP: number; mfP: number; inclusive: boolean } | null>(null);
@@ -128,7 +162,7 @@ export function SettleDialog({
 
   async function confirm() {
     setError("");
-    const discountNum = fromPaise(Math.min(toPaise(manualNum), calc.discP - benefitP));
+    const discountNum = fromPaise(Math.max(0, Math.min(toPaise(manualNum), calc.discP - benefitP - promoP)));
     let payments: PaymentInput[];
     if (mode === "cash") {
       const tendered = received ? receivedNum : total;
@@ -232,6 +266,40 @@ export function SettleDialog({
             {deliveryFee > 0 && <span>Delivery {money(deliveryFee)}</span>}
           </div>
         </div>
+
+        {promos.length > 0 && (
+          <div className="rounded-[20px] border border-line p-3.5 flex flex-col gap-2 text-sm">
+            <span className="text-xs font-extrabold text-muted uppercase tracking-wider">Offers</span>
+            {promos
+              .slice()
+              .sort((a, b) => Number(b.amount > 0) - Number(a.amount > 0))
+              .map((p) => {
+                const on = promo?.id === p.id;
+                const fits = p.amount > 0;
+                return (
+                  <div key={p.id} className={`flex items-center justify-between gap-2 rounded-2xl px-3 py-2.5 ${on ? "bg-[#ECFDF3] border border-[#BBF7D0]" : fits ? "bg-[#fff4e8]" : "bg-track/60"}`}>
+                    <span className="min-w-0">
+                      <span className="block font-bold truncate">{fits ? `${p.name} fits this bill` : p.name}</span>
+                      <span className={`block text-xs ${fits ? "text-[#15803D] font-semibold" : "text-muted"}`}>{fits ? `Saves ${money(p.amount)}` : p.why}</span>
+                    </span>
+                    {fits && (
+                      <button
+                        type="button"
+                        disabled={Boolean(promoBusy)}
+                        onClick={() => pickPromo(on ? null : p.id)}
+                        className={`shrink-0 min-h-10 px-4 rounded-xl font-bold mc-tap disabled:opacity-50 ${on ? "bg-white border border-line" : "bg-sidebar text-white"}`}
+                      >
+                        {promoBusy === p.id || (on && promoBusy === "off") ? "…" : on ? "Remove" : "Apply"}
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            {promo && !promos.some((p) => p.id === promo.id) && (
+              <span className="font-semibold text-[#15803D]">{promo.name} · −{money(promo.amount)}</span>
+            )}
+          </div>
+        )}
 
         {(allowDiscount || (client && ben && (client.packs.length > 0 || client.membership || (client.loyalty && client.points > 0)))) && (
           <div className="rounded-[20px] border border-line p-3.5 flex flex-col gap-2 text-sm">
