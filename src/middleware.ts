@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 // /api/channel/ and /api/billing/ routes check their own signature, token or session
 // (Razorpay's webhook arrives with no sign-in, so it must not be sent to /login).
-const PUBLIC_PATHS = ["/site.html", "/login", "/admin/login", "/book/", "/visit/", "/reset-password", "/api/channel/", "/api/billing/", "/api/leads", "/consent/"];
+const PUBLIC_PATHS = ["/site.html", "/login", "/admin/login", "/book/", "/visit/", "/reset-password", "/api/channel/", "/api/billing/", "/api/leads", "/consent/", "/q/"];
 
 // The app's own top-level pages. Any other single-word path is a business's own sign-in link (/<slug>).
 // Keep in step with reserved_slug() in the database.
@@ -11,7 +11,7 @@ const APP_PAGES = new Set([
   "admin", "api", "book", "consent", "login", "print", "reset-password", "visit", "home", "more", "pos", "tables", "calendar",
   "held", "kitchen", "quotes", "challans", "returns", "customers", "khata", "offers", "reminders", "stock", "purchases",
   "menu", "shift", "reports", "vat", "commission", "rooms", "staff", "settings", "clinic", "icons", "favicon.ico",
-  "manifest.webmanifest", "_next", "www", "app", "terms", "privacy", "refund", "help", "plan", "leads",
+  "manifest.webmanifest", "_next", "www", "app", "terms", "privacy", "refund", "help", "plan", "leads", "q", "qr-orders",
 ]);
 function isBusinessLogin(path: string) {
   const m = /^\/([a-z0-9][a-z0-9-]{0,62})\/?$/i.exec(path);
