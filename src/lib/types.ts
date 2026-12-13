@@ -101,6 +101,14 @@ export interface Settings {
   lodge?: LodgeSettings;
   clinic?: ClinicSettings;
   shop_kind?: string | null;
+  /** QR table ordering: how guests pay, and whether a waiter checks orders first. */
+  qr?: QrSettings;
+}
+
+export interface QrSettings {
+  mode: "off" | "counter" | "first" | "choice";
+  confirm: boolean;
+  call_waiter: boolean;
 }
 
 /** Clinic / hospital: which specialties it runs and which clinic add-ons the provider switched on. */

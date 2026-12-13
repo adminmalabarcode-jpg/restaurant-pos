@@ -2,7 +2,7 @@ import type { LucideIcon } from "lucide-react";
 import {
   BarChart3, BedDouble, House, BellRing, BookOpen, CalendarDays, CalendarRange, Globe, BedSingle, SearchCheck, ChefHat, ClipboardList, FileText, Gift, Landmark, LayoutGrid, Package,
   Percent, ReceiptText, RotateCcw, Settings as SettingsIcon, Truck, UserCog, Users, UtensilsCrossed, Wallet,
-  ListOrdered, Stethoscope, NotebookPen, FlaskConical, Pill, ShieldCheck, ClipboardCheck, Smartphone, LifeBuoy, CreditCard,
+  ListOrdered, Stethoscope, NotebookPen, FlaskConical, Pill, ShieldCheck, ClipboardCheck, Smartphone, LifeBuoy, CreditCard, QrCode,
 } from "lucide-react";
 import { clinicOf } from "@/lib/clinic";
 import type { Restaurant, Settings } from "@/lib/types";
@@ -39,10 +39,12 @@ type Input = {
   openBills?: number;
   /** Replies from support not read yet. */
   supportUnread?: number;
+  /** Guest QR orders and waiter calls waiting for staff. */
+  qrWaiting?: number;
 };
 
 /** Every page this person can use, in menu order, with the rules for who sees what. */
-export function navFor({ restaurant, settings, can, isOwner, openBills = 0, supportUnread = 0 }: Input) {
+export function navFor({ restaurant, settings, can, isOwner, openBills = 0, supportUnread = 0, qrWaiting = 0 }: Input) {
   const mods = settings.modules;
   const terms = termsOf(restaurant.business_type);
   const allowedMod = (k: string) => (restaurant.allowed_modules as unknown as Record<string, boolean> | undefined)?.[k] !== false;
@@ -59,6 +61,7 @@ export function navFor({ restaurant, settings, can, isOwner, openBills = 0, supp
   const returnsOn = Boolean(mods.returns) && allowedMod("returns") && (can("cancel_bill") || can("settle"));
   const tablesOn = Boolean(mods.tables) && can("billing");
   const kitchenOn = Boolean(mods.kitchen) && (can("kitchen") || can("billing"));
+  const qrOn = qrOrderingOn(restaurant, settings) && (can("billing") || can("settle"));
   const roomsOn = Boolean(mods.rooms) && allowedMod("rooms") && (can("billing") || can("settle"));
   const roomSetupOn = Boolean(mods.rooms) && allowedMod("rooms") && can("settings");
 
@@ -78,6 +81,7 @@ export function navFor({ restaurant, settings, can, isOwner, openBills = 0, supp
     ...item(tablesOn, "/tables", "Tables", "Tables", "Who is sitting where", LayoutGrid, "Sell"),
     ...item(apptOn, "/calendar", "Appointments", "Calendar", "Calendar, walk-ins, online bookings", CalendarDays, "Sell"),
     ...item(can("billing") || can("settle"), "/held", "Open bills", "Bills", "Bills waiting for payment", ClipboardList, "Sell", openBills),
+    ...item(qrOn, "/qr-orders", "Table orders", "QR", "Orders and calls from guests' phones", QrCode, "Sell", qrWaiting || undefined),
     ...item(kitchenOn, "/kitchen", "Kitchen", "Kitchen", "Orders to cook and serve", ChefHat, "Sell"),
     ...item(quotesOn, "/quotes", "Quotations", "Quotes", "Quotes that turn into bills", FileText, "Sell"),
     ...item(quotesOn, "/challans", "Delivery challans", "Challans", "Vehicle, driver, site delivery", Truck, "Sell"),
@@ -161,4 +165,10 @@ function clinicNav({ settings, can, isOwner, reportsOn, customersOn, item, suppo
     pathname === "/more" || pathname.startsWith("/more/") || items.some((i) => pathname === i.href || pathname.startsWith(i.href + "/"));
   const firstPage = items[0]?.href ?? "/more";
   return { items, phoneTabs, primary, allowed, firstPage };
+}
+
+/** QR table ordering is on when the Control Center allows it and the owner picked a mode. */
+export function qrOrderingOn(restaurant: Restaurant, settings: Settings) {
+  const allowed = (restaurant.allowed_modules as unknown as Record<string, boolean> | undefined)?.qr_order === true;
+  return allowed && restaurant.business_type === "restaurant" && (settings.qr?.mode ?? "off") !== "off";
 }

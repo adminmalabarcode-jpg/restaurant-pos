@@ -1,11 +1,11 @@
 "use client";
 
 import { ForcePasswordChange } from "@/components/auth/ForcePasswordChange";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ChefHat, X } from "lucide-react";
-import { navFor } from "@/lib/nav";
+import { navFor, qrOrderingOn } from "@/lib/nav";
 import { TopBar, PhoneNav } from "@/components/shell/Shell";
 import { AlertsProvider } from "@/lib/useAlerts";
 import { supabaseBrowser } from "@/lib/supabase/client";
@@ -209,6 +209,62 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
     };
   }, [restaurantId, supabase]);
 
+  // Guest orders and waiter calls from table QR codes: count for the menu badge, ring on new ones.
+  const [qrWaiting, setQrWaiting] = useState(0);
+  const toastRef = useRef(toast);
+  toastRef.current = toast;
+  const qrOn = state.kind === "ready" && qrOrderingOn(state.restaurant, state.settings);
+  useEffect(() => {
+    if (!restaurantId || !qrOn) return;
+    const count = async () => {
+      const [{ count: a }, { count: b }] = await Promise.all([
+        supabase.from("qr_orders").select("id", { count: "exact", head: true }).eq("restaurant_id", restaurantId).eq("status", "pending"),
+        supabase.from("qr_calls").select("id", { count: "exact", head: true }).eq("restaurant_id", restaurantId).is("done_at", null).gt("created_at", new Date(Date.now() - 30 * 60_000).toISOString()),
+      ]);
+      setQrWaiting((a ?? 0) + (b ?? 0));
+    };
+    count();
+    const ring = (text: string) => {
+      count();
+      if (window.location.pathname.startsWith("/qr-orders")) return; // that page rings itself
+      toastRef.current(text);
+      try {
+        navigator.vibrate?.([150, 80, 150]);
+        const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        const ctx = new Ctx();
+        [880, 660].forEach((f, i) => {
+          const o = ctx.createOscillator();
+          const g = ctx.createGain();
+          o.frequency.value = f;
+          const t = ctx.currentTime + i * 0.2;
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.exponentialRampToValueAtTime(0.25, t + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+          o.connect(g).connect(ctx.destination);
+          o.start(t);
+          o.stop(t + 0.4);
+        });
+      } catch {
+        /* no sound */
+      }
+    };
+    const channel = supabase
+      .channel("qr-waiting")
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "qr_orders", filter: `restaurant_id=eq.${restaurantId}` }, (p: { new: Record<string, unknown> }) => {
+        if ((p.new as { status: string }).status === "pending") ring("New order from a table. Open Table orders.");
+        else count();
+      })
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "qr_calls", filter: `restaurant_id=eq.${restaurantId}` }, () => ring("A table is calling a waiter."))
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "qr_orders", filter: `restaurant_id=eq.${restaurantId}` }, () => count())
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "qr_calls", filter: `restaurant_id=eq.${restaurantId}` }, () => count())
+      .subscribe();
+    const id = window.setInterval(count, 60_000);
+    return () => {
+      window.clearInterval(id);
+      supabase.removeChannel(channel);
+    };
+  }, [restaurantId, qrOn, supabase]);
+
   // Tell cashiers and waiters (anywhere except the kitchen screen) when food is ready.
   const [readyAlerts, setReadyAlerts] = useState<{ id: string; label: string }[]>([]);
   const onKitchen = pathname.startsWith("/kitchen");
@@ -319,7 +375,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
 
   const can = (p: Perm) => state.role === "owner" || state.perms.includes(p);
   const isOwner = state.role === "owner";
-  const { items: nav, phoneTabs, primary, allowed, firstPage } = navFor({ restaurant: state.restaurant, settings: state.settings, can, isOwner, openBills, supportUnread });
+  const { items: nav, phoneTabs, primary, allowed, firstPage } = navFor({ restaurant: state.restaurant, settings: state.settings, can, isOwner, openBills, supportUnread, qrWaiting });
   const pathAllowed = allowed(pathname);
   const tabs = phoneTabs.map((h) => nav.find((n) => n.href === h)!).filter(Boolean);
 
