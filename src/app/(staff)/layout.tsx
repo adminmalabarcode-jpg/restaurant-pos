@@ -6,7 +6,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ChefHat, X } from "lucide-react";
 import { navFor, qrOrderingOn } from "@/lib/nav";
-import { TopBar, PhoneNav } from "@/components/shell/Shell";
+import { SideBar, PhoneNav } from "@/components/shell/Shell";
 import { AlertsProvider } from "@/lib/useAlerts";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { StaffContext, type StaffContextValue } from "@/lib/staff-context";
@@ -375,22 +375,22 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
 
   const can = (p: Perm) => state.role === "owner" || state.perms.includes(p);
   const isOwner = state.role === "owner";
-  const { items: nav, phoneTabs, primary, allowed, firstPage } = navFor({ restaurant: state.restaurant, settings: state.settings, can, isOwner, openBills, supportUnread, qrWaiting });
+  const { items: nav, phoneTabs, allowed, firstPage } = navFor({ restaurant: state.restaurant, settings: state.settings, can, isOwner, openBills, supportUnread, qrWaiting });
   const pathAllowed = allowed(pathname);
   const tabs = phoneTabs.map((h) => nav.find((n) => n.href === h)!).filter(Boolean);
 
   return (
     <StaffContext.Provider value={ctx}>
       <AlertsProvider>
-      <div className="min-h-screen bg-sand">
-        <TopBar nav={nav} primary={primary} firstPage={firstPage} onSignOut={signOut} />
+      <div className="min-h-screen bg-sand md:flex">
+        <SideBar nav={nav} firstPage={firstPage} onSignOut={signOut} />
 
-        <div className="min-w-0 pb-[var(--tabbar-space)] md:pt-3">
+        <div className="flex-1 min-w-0 pb-[var(--tabbar-space)] md:pt-3">
           <PlanBanner restaurant={state.restaurant} support={support} isOwner={isOwner} />
           {pathAllowed ? children : <NotAvailable to={firstPage} />}
         </div>
 
-        <PhoneNav tabs={tabs} moreBadge={tabs.some((t) => t.href === "/help") ? 0 : supportUnread} />
+        <PhoneNav tabs={tabs} billHref={nav.some((n) => n.href === "/pos") ? "/pos" : undefined} moreBadge={tabs.some((t) => t.href === "/help") ? 0 : supportUnread} />
 
         {readyAlerts.length > 0 && (
           <div className="no-print fixed top-3 right-3 left-3 md:left-auto md:w-80 z-[60] flex flex-col gap-2" role="status">

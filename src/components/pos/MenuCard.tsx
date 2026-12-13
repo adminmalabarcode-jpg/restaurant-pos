@@ -44,15 +44,20 @@ export function MenuCard({
       type="button"
       onClick={onAdd}
       aria-label={`Add ${item.name}, ${money(item.price)}${qty > 0 ? `, ${fmtQty(qty)} in bill` : ""}${out ? ", out of stock" : ""}`}
-      className={`group relative text-left bg-white rounded-[20px] p-3 flex flex-col gap-2.5 min-h-[112px] border-2 transition-[border-color,box-shadow,transform] ${qty > 0 ? "border-brand" : "border-transparent shadow-[var(--shadow-card)] hover:border-line"}`}
+      className={`group mc-lift mc-tap relative text-left bg-white rounded-[20px] p-3.5 flex flex-col gap-2.5 min-h-[118px] border transition-colors ${qty > 0 ? "border-bright ring-1 ring-bright" : "border-line"}`}
     >
+      {!showImage && (
+        <span className="size-[38px] rounded-xl grid place-items-center font-extrabold text-[13px]" style={{ background: tone.soft, color: tone.fg }} aria-hidden>
+          {item.name.slice(0, 2).toUpperCase()}
+        </span>
+      )}
       {showImage && (
         <span className="relative block h-24 sm:h-28 -mx-1 -mt-1 rounded-xl overflow-hidden" style={{ background: tone.soft }}>
           {item.image_url && !broken ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={item.image_url} alt="" loading="lazy" onError={() => setBroken(true)} className="h-full w-full object-cover" />
           ) : (
-            <span className="h-full w-full grid place-items-center font-display text-3xl font-extrabold" style={{ color: tone.fg }}>
+            <span className="h-full w-full grid place-items-center text-3xl font-extrabold" style={{ color: tone.fg }}>
               {item.name.slice(0, 2).toUpperCase()}
             </span>
           )}
@@ -74,17 +79,20 @@ export function MenuCard({
           )}
         </span>
         {qty > 0 && (
-          <span className="min-w-7 h-7 px-1.5 rounded-full bg-brand text-white text-xs font-extrabold grid place-items-center shrink-0">
+          <span key={qty} className="mc-pop absolute top-2.5 right-2.5 min-w-6 h-6 px-1.5 rounded-full bg-bright text-on-bright text-xs font-extrabold grid place-items-center shrink-0">
             {fmtQty(qty)}
           </span>
         )}
       </span>
       <span className="mt-auto flex items-center justify-between w-full">
-        <span className="font-display font-extrabold text-[15px]">
+        <span className="flex flex-col">
+          {item.duration_min ? <span className="text-xs text-muted font-semibold">{item.duration_min} min</span> : null}
+          <span className="font-extrabold text-[15px]">
           {money(item.price)}
-          {item.unit && !["nos", "plate", "service"].includes(item.unit) && <span className="text-xs font-sans font-medium text-muted"> /{item.unit}</span>}
+          {item.unit && !["nos", "plate", "service"].includes(item.unit) && <span className="text-xs font-medium text-muted"> /{item.unit}</span>}
+          </span>
         </span>
-        <span className="size-9 rounded-full bg-sand text-brand grid place-items-center group-hover:bg-brand group-hover:text-white transition-colors" aria-hidden>
+        <span className="size-9 rounded-xl bg-sand text-brand grid place-items-center group-hover:bg-brand group-hover:text-white transition-colors" aria-hidden>
           <Plus size={17} strokeWidth={2.8} />
         </span>
       </span>

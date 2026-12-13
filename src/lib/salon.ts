@@ -9,14 +9,17 @@ export function bookingOf(b: Partial<BookingSettings> | null | undefined): Booki
 
 export const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-export const APPT_STATUS: Record<AppointmentStatus, { label: string; bg: string; fg: string }> = {
-  booked: { label: "Booked", bg: "var(--color-brand-soft)", fg: "var(--color-brand)" },
-  arrived: { label: "Arrived", bg: "#FFF4DC", fg: "#8A5A00" },
-  in_chair: { label: "In chair", bg: "var(--color-brand)", fg: "#FFFFFF" },
-  done: { label: "Done", bg: "#E7F6EC", fg: "#16743A" },
-  cancelled: { label: "Cancelled", bg: "#F2F1F5", fg: "#8A8794" },
-  no_show: { label: "No-show", bg: "#FDECEC", fg: "#B42318" },
+export const APPT_STATUS: Record<AppointmentStatus, { label: string; bg: string; fg: string; edge: string }> = {
+  booked: { label: "Booked", bg: "#E0E7FF", fg: "#3730A3", edge: "#6366F1" },
+  arrived: { label: "Arrived", bg: "#FEF3C7", fg: "#8A5A00", edge: "#F59E0B" },
+  in_chair: { label: "In chair", bg: "#FFEDD5", fg: "#9A3412", edge: "#F97316" },
+  done: { label: "Done", bg: "#DCFCE7", fg: "#166534", edge: "#22C55E" },
+  cancelled: { label: "Cancelled", bg: "#F2F1F5", fg: "#8A8794", edge: "#C8C5D0" },
+  no_show: { label: "No-show", bg: "#FDECEC", fg: "#B42318", edge: "#DC2626" },
 };
+
+/** Soft colours for stylists, by their place in the list. */
+export const STYLIST_TINTS = ["#FDBA74", "#F9A8D4", "#A5B4FC", "#99F6E4", "#FDE68A", "#C4B5FD"];
 
 /** "HH:MM" → minutes from midnight. */
 export function toMin(hhmm: string) {

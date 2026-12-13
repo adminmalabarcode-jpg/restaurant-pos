@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { loc } from "@/lib/locale";
-import { Bell, Cake, CalendarCheck, Heart, MessageCircle, RefreshCw, Repeat, Settings2, X } from "lucide-react";
+import { Bell, Cake, CalendarCheck, Check, Heart, MessageCircle, RefreshCw, Repeat, Settings2, X } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useStaff } from "@/lib/staff-context";
 import { useNotify } from "@/components/Notify";
@@ -20,6 +20,8 @@ export default function RemindersPage() {
   const [queue, setQueue] = useState<QueueItem[] | null>(null);
   const [sentToday, setSentToday] = useState(0);
   const [setup, setSetup] = useState(false);
+  const [kind, setKind] = useState<ReminderKind | "all">("all");
+  const [status, setStatus] = useState<Record<string, "opened" | "skipped" | "failed">>({});
   const r = settings.reminders;
 
   const link =
@@ -36,15 +38,18 @@ export default function RemindersPage() {
     ]);
     if (error) toast(errorText(error), "error");
     setQueue((data ?? []) as QueueItem[]);
+    setStatus({});
     setSentToday(count ?? 0);
   }, [supabase, restaurant.id, toast]);
   useEffect(() => {
     load();
   }, [load]);
 
+  const keyOf = (q: QueueItem) => `${q.kind}-${q.phone}-${q.ref}`;
+
   async function done(q: QueueItem, skipped: boolean) {
-    setQueue((l) => (l ?? []).filter((x) => !(x.kind === q.kind && x.phone === q.phone && x.ref === q.ref)));
-    if (!skipped) setSentToday((n) => n + 1);
+    const key = keyOf(q);
+    setStatus((m) => ({ ...m, [key]: skipped ? "skipped" : "opened" }));
     const { error } = await supabase.rpc("log_reminder", {
       p_restaurant: restaurant.id,
       p_kind: q.kind,
@@ -54,12 +59,21 @@ export default function RemindersPage() {
       p_appointment: q.appointment_id,
       p_skipped: skipped,
     });
-    if (error) toast(errorText(error), "error");
+    if (error) {
+      setStatus((m) => ({ ...m, [key]: "failed" }));
+      toast(errorText(error), "error", { title: "Not marked as done", action: { label: "Try again", onClick: () => done(q, skipped) } });
+      return;
+    }
+    if (!skipped) setSentToday((n) => n + 1);
   }
 
   function send(q: QueueItem) {
     const text = fillText(r.texts[q.kind] || DEFAULT_TEXTS[q.kind], q, restaurant.name, link);
-    window.open(waLink(q.phone, text), "_blank");
+    const w = window.open(waLink(q.phone, text), "_blank");
+    if (!w) {
+      setStatus((m) => ({ ...m, [keyOf(q)]: "failed" }));
+      return toast("Your browser blocked WhatsApp from opening. Allow pop-ups for this site and try again.", "error", { title: "WhatsApp did not open" });
+    }
     done(q, false);
   }
 
@@ -79,76 +93,131 @@ export default function RemindersPage() {
   }
 
   const on = REMINDER_KINDS.filter((k) => r[k.kind]);
+  const all = queue ?? [];
+  const list = kind === "all" ? all : all.filter((q) => q.kind === kind);
+  const doneN = list.filter((q) => status[keyOf(q)] === "opened" || status[keyOf(q)] === "skipped").length;
+  const next = list.find((q) => !status[keyOf(q)] || status[keyOf(q)] === "failed");
+  const TONE: Record<ReminderKind, [string, string]> = {
+    confirm: ["#E0E7FF", "#3730A3"],
+    before: ["#FFF4E8", "#C2410C"],
+    rebook: ["#DCFCE7", "#15803D"],
+    birthday: ["#FCE7F3", "#BE185D"],
+    miss: ["#FEF3C7", "#8A5A00"],
+  };
 
   return (
-    <div className="px-4 md:px-6 pt-4 md:pt-2 pb-8 flex flex-col gap-4 max-w-3xl w-full mx-auto">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="px-4 md:px-9 pt-4 md:pt-8 pb-28 md:pb-12 flex flex-col gap-5 w-full">
+      <header className="mc-rise flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-2xl font-bold">Client alerts</h1>
-          <p className="text-sm text-muted">
-            WhatsApp messages to send today{sentToday ? ` · ${sentToday} sent` : ""}
+          <h1 className="font-display text-[34px] md:text-[40px] font-medium tracking-[-0.02em] leading-tight">Client alerts</h1>
+          <p className="text-sm text-ink-2 mt-1">
+            WhatsApp messages to send today · {all.length} waiting{sentToday ? ` · ${sentToday} sent` : ""}
           </p>
         </div>
         <div className="flex gap-2">
-          <button onClick={load} aria-label="Refresh" className="size-11 grid place-items-center rounded-full bg-white">
+          <button onClick={load} aria-label="Refresh" className="size-[46px] grid place-items-center rounded-2xl bg-white border border-line mc-tap">
             <RefreshCw size={18} />
           </button>
           {can("settings") && (
-            <button onClick={() => setSetup(true)} className="flex items-center gap-2 min-h-11 px-4 rounded-2xl bg-white border border-line font-bold">
+            <button onClick={() => setSetup(true)} className="flex items-center gap-2 h-[46px] px-4 rounded-2xl bg-white border border-line font-bold text-sm mc-tap">
               <Settings2 size={16} aria-hidden /> Set up
             </button>
           )}
         </div>
-      </div>
+      </header>
 
-      <div className="flex flex-wrap gap-2">
+      <div className="mc-rise grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+        <button aria-pressed={kind === "all"} onClick={() => setKind("all")} className={`rounded-[20px] p-3.5 text-left flex flex-col gap-1 border transition-colors ${kind === "all" ? "bg-sidebar text-white border-sidebar" : "bg-white border-line"}`}>
+          <span className="text-xs font-bold opacity-80">All</span>
+          <span className="font-display text-[28px] leading-none">{all.length}</span>
+        </button>
         {REMINDER_KINDS.map((k) => {
           const Icon = ICON[k.kind];
-          const n = (queue ?? []).filter((q) => q.kind === k.kind).length;
+          const n = all.filter((q) => q.kind === k.kind).length;
+          const sel = kind === k.kind;
           return (
-            <span key={k.kind} className={`flex items-center gap-1.5 px-3 min-h-9 rounded-full text-xs font-bold ${r[k.kind] ? "bg-white border border-line" : "bg-track text-muted line-through"}`}>
-              <Icon size={14} aria-hidden /> {k.short}
-              {r[k.kind] && n > 0 && <span className="min-w-5 h-5 px-1 rounded-full bg-brand text-white grid place-items-center">{n}</span>}
-            </span>
+            <button key={k.kind} aria-pressed={sel} onClick={() => setKind(k.kind)} className={`rounded-[20px] p-3.5 text-left flex flex-col gap-1 border transition-colors ${sel ? "bg-sidebar text-white border-sidebar" : "bg-white border-line"} ${r[k.kind] ? "" : "opacity-50"}`}>
+              <span className="flex items-center gap-1.5 text-xs font-bold">
+                <span style={{ background: TONE[k.kind][0], color: TONE[k.kind][1] }} className="size-6 rounded-lg grid place-items-center">
+                  <Icon size={13} aria-hidden />
+                </span>
+                {k.short}
+              </span>
+              <span className="font-display text-[28px] leading-none">{r[k.kind] ? n : "Off"}</span>
+            </button>
           );
         })}
       </div>
 
+      {list.length > 0 && (
+        <div className="mc-rise bg-white border border-line rounded-[22px] p-4 flex flex-wrap items-center gap-4">
+          <div className="flex-[1_1_220px] flex flex-col gap-1.5">
+            <span className="text-sm font-bold">
+              {doneN} of {list.length} done
+            </span>
+            <span className="h-2.5 rounded-full bg-track overflow-hidden">
+              <span style={{ width: `${(doneN / list.length) * 100}%` }} className="block h-full rounded-full bg-[#1FA855] transition-[width] duration-500" />
+            </span>
+          </div>
+          {next ? (
+            <button onClick={() => send(next)} className="h-12 px-5 rounded-2xl bg-[#1FA855] text-white font-bold flex items-center gap-2 mc-tap">
+              <MessageCircle size={17} aria-hidden /> Send next · {next.name || next.phone}
+            </button>
+          ) : (
+            <span className="h-12 px-5 rounded-2xl bg-[#ECFDF3] text-[#15803D] font-bold flex items-center gap-2 mc-pop">
+              <Check size={17} aria-hidden /> All done
+            </span>
+          )}
+        </div>
+      )}
+
       {queue === null ? (
         <p className="text-muted text-center py-6">Loading…</p>
-      ) : queue.length === 0 ? (
-        <div className="bg-white rounded-[24px] p-8 text-center text-muted flex flex-col items-center gap-2">
+      ) : list.length === 0 ? (
+        <div className="bg-white border border-line rounded-[24px] p-8 text-center text-muted flex flex-col items-center gap-2">
           <MessageCircle size={28} aria-hidden />
           {on.length === 0 ? "All alerts are off. Tap Set up to turn some on." : "All done for today. New ones appear as bookings come in."}
         </div>
       ) : (
-        <ul className="bg-white rounded-[24px] divide-y divide-sand overflow-hidden">
-          {queue.map((q) => {
+        <ul className="grid lg:grid-cols-2 gap-3">
+          {list.map((q, i) => {
             const Icon = ICON[q.kind];
+            const st = status[keyOf(q)];
+            const text = fillText(r.texts[q.kind] || DEFAULT_TEXTS[q.kind], q, restaurant.name, link);
             return (
-              <li key={`${q.kind}-${q.phone}-${q.ref}`} className="flex items-center gap-3 px-4 py-3">
-                <span className="size-10 rounded-full bg-brand-soft text-brand grid place-items-center shrink-0">
-                  <Icon size={17} aria-hidden />
-                </span>
-                <span className="flex-1 min-w-0">
-                  <span className="block font-semibold truncate">{q.name || q.phone}</span>
-                  <span className="block text-xs text-muted truncate">
-                    {REMINDER_KINDS.find((k) => k.kind === q.kind)?.label} · {why(q)}
+              <li key={keyOf(q)} style={{ animationDelay: `${Math.min(i, 10) * 0.03}s` }} className={`mc-rise bg-white border rounded-[22px] p-4 flex flex-col gap-3 transition-opacity ${st === "failed" ? "border-[#FCA5A5]" : "border-line"} ${st === "opened" || st === "skipped" ? "opacity-60" : ""}`}>
+                <div className="flex items-center gap-3">
+                  <span style={{ background: TONE[q.kind][0], color: TONE[q.kind][1] }} className="size-11 rounded-2xl grid place-items-center shrink-0">
+                    <Icon size={18} aria-hidden />
                   </span>
-                </span>
-                <button onClick={() => done(q, true)} aria-label={`Skip ${q.name ?? q.phone}`} className="size-10 grid place-items-center rounded-xl text-muted">
-                  <X size={18} />
-                </button>
-                <button onClick={() => send(q)} className="min-h-10 px-3 rounded-xl bg-[#1FA855] text-white font-bold text-sm flex items-center gap-1.5">
-                  <MessageCircle size={15} aria-hidden /> Send
-                </button>
+                  <span className="flex-1 min-w-0">
+                    <span className="block font-bold truncate">{q.name || q.phone}</span>
+                    <span className="block text-xs text-muted truncate">
+                      {REMINDER_KINDS.find((k) => k.kind === q.kind)?.label} · {why(q)}
+                    </span>
+                  </span>
+                  {st === "opened" && <span className="text-xs font-extrabold px-2.5 py-1 rounded-full bg-[#DCFCE7] text-[#15803D] mc-pop">Opened in WhatsApp</span>}
+                  {st === "skipped" && <span className="text-xs font-extrabold px-2.5 py-1 rounded-full bg-track text-ink-2">Skipped</span>}
+                  {st === "failed" && <span className="text-xs font-extrabold px-2.5 py-1 rounded-full bg-[#FDECEC] text-[#B91C1C] animate-[mc-shake_.4s_ease]">Failed</span>}
+                </div>
+                <p className="text-[13px] leading-snug rounded-2xl rounded-tl-md bg-[#E7F6EC] text-[#14532D] px-3 py-2.5 line-clamp-3">{text}</p>
+                {(!st || st === "failed") && (
+                  <div className="flex gap-2">
+                    <button onClick={() => done(q, true)} className="h-10 px-3.5 rounded-xl border border-line font-bold text-sm flex items-center gap-1.5 mc-tap">
+                      <X size={15} aria-hidden /> Skip
+                    </button>
+                    <button onClick={() => send(q)} className="flex-1 h-10 px-3 rounded-xl bg-[#1FA855] text-white font-bold text-sm flex items-center justify-center gap-1.5 mc-tap">
+                      <MessageCircle size={15} aria-hidden /> {st === "failed" ? "Try again" : "Send on WhatsApp"}
+                    </button>
+                  </div>
+                )}
               </li>
             );
           })}
         </ul>
       )}
       <p className="text-xs text-muted px-1">
-        Send opens WhatsApp with the message ready; tap send there. It is free. Sending fully by itself needs a paid WhatsApp Business API plan.
+        Send opens WhatsApp with the message ready; tap send there. The app can see that WhatsApp opened, not whether you pressed send. Sending fully by itself needs a paid WhatsApp Business API plan.
       </p>
 
       {setup && <SetupSheet initial={r} onClose={() => setSetup(false)} onSaved={() => { setSetup(false); load(); }} />}

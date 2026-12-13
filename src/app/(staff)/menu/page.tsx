@@ -188,19 +188,19 @@ export default function MenuPage() {
   const unitCodes = Array.from(new Set([...units.map((u) => u.code), ...UNITS.filter(() => units.length === 0)]));
 
   return (
-    <div className="px-4 md:px-6 pt-4 md:pt-2 pb-8 flex flex-col gap-5 max-w-4xl w-full mx-auto">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="px-4 md:px-9 pt-4 md:pt-8 pb-28 md:pb-12 flex flex-col gap-5 w-full">
+      <div className="mc-rise flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-display">{terms.catalog}</h1>
-          <p className="text-sm text-muted">{items.length} {terms.items.toLowerCase()} · {categories.length} categories · {units.length} units</p>
+          <h1 className="font-display text-[34px] md:text-[40px] font-medium tracking-[-0.02em] leading-tight">{terms.catalog}</h1>
+          <p className="text-sm text-ink-2 mt-1">{items.length} {terms.items.toLowerCase()} · {categories.length} categories · {units.length} units</p>
         </div>
         {editable && (
           <div className="flex flex-wrap gap-2">
-          <button onClick={() => setSetup(true)} className="flex items-center gap-2 min-h-11 px-4 rounded-full bg-white font-bold text-sm">
+          <button onClick={() => setSetup(true)} className="flex items-center gap-2 h-[46px] px-4 rounded-2xl bg-white border border-line font-bold text-sm mc-tap">
             <Layers size={17} aria-hidden /> Categories &amp; units
           </button>
           {!isRestaurant && (
-            <button onClick={() => setImporting(true)} className="flex items-center gap-2 min-h-11 px-4 rounded-full bg-white font-bold text-sm">
+            <button onClick={() => setImporting(true)} className="flex items-center gap-2 h-[46px] px-4 rounded-2xl bg-white border border-line font-bold text-sm mc-tap">
               <FileUp size={17} aria-hidden /> Import
             </button>
           )}
@@ -209,7 +209,7 @@ export default function MenuPage() {
               setDraft({ ...EMPTY, category_id: categories[0]?.id ?? "" });
               setFile(null);
             }}
-            className="flex items-center gap-2 min-h-11 px-4 rounded-xl bg-brand text-white font-semibold"
+            className="flex items-center gap-2 h-[46px] px-[18px] rounded-2xl bg-brand text-white font-bold text-sm mc-tap"
           >
             <Plus size={18} /> Add {item}
           </button>
@@ -231,16 +231,16 @@ export default function MenuPage() {
         </button>
       )}
 
-      <label className="flex items-center gap-2 bg-white rounded-full px-4 min-h-12">
+      <label className="flex items-center gap-2 bg-white border border-line rounded-2xl px-4 h-12 md:max-w-md">
         <Search size={18} className="text-muted" aria-hidden />
         <span className="sr-only">Search {terms.items.toLowerCase()}</span>
         <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={isRestaurant ? "Search dishes" : "Search name, barcode or HSN"} className="flex-1 min-w-0 bg-transparent outline-none text-sm" />
       </label>
 
       {categories.length > 1 && (
-        <div className="flex gap-2 overflow-x-auto -mx-4 px-4 pb-1 -mt-2">
+        <div className="flex flex-wrap gap-1.5 -mt-1">
           {[{ id: "all", name: "All" }, ...categories, ...(items.some((i) => !i.category_id) ? [{ id: "", name: "No category" }] : [])].map((c) => (
-            <button key={c.id || "none"} onClick={() => setCatFilter(c.id)} className={`whitespace-nowrap px-4 min-h-10 rounded-full text-sm font-bold ${catFilter === c.id ? "bg-brand text-white" : "bg-white text-ink"}`}>
+            <button key={c.id || "none"} onClick={() => setCatFilter(c.id)} className={`px-3.5 h-10 rounded-full border text-[13px] font-bold transition-colors ${catFilter === c.id ? "bg-sidebar text-white border-sidebar" : "bg-white text-ink border-[#EAE2D7]"}`}>
               {c.name}
             </button>
           ))}
@@ -253,36 +253,41 @@ export default function MenuPage() {
         return (
           <section key={g.id || "none"} className="flex flex-col gap-2">
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold">{g.name} <span className="text-muted font-normal text-sm">({list.length})</span></h2>
+              <h2 className="font-display text-2xl">{g.name} <span className="text-muted font-sans font-semibold text-sm">{list.length}</span></h2>
               {editable && g.cat && (
                 <button aria-label={`Delete category ${g.name}`} onClick={() => deleteCategory(g.cat!)} className="text-muted p-2">
                   <Trash2 size={16} />
                 </button>
               )}
             </div>
-            <ul className="bg-white rounded-[24px] divide-y divide-sand">
-              {list.length === 0 && <li className="p-4 text-sm text-muted">{`No ${terms.items.toLowerCase()} yet.`}</li>}
+            <ul className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+              {list.length === 0 && <li className="p-4 text-sm text-muted bg-white border border-line rounded-[20px]">{`No ${terms.items.toLowerCase()} yet.`}</li>}
               {list.map((i) => (
-                <li key={i.id} className="flex items-center gap-3 p-3">
-                  <span className="size-12 rounded-xl bg-sand overflow-hidden shrink-0 grid place-items-center text-xs text-muted">
+                <li key={i.id} className={`mc-rise mc-lift bg-white border border-line rounded-[20px] flex items-center gap-3 p-3 ${i.is_available ? "" : "opacity-60"}`}>
+                  <span className="size-14 rounded-2xl bg-[#fff4e8] text-brand overflow-hidden shrink-0 grid place-items-center text-sm font-extrabold">
                     {i.image_url ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={i.image_url} alt="" className="size-full object-cover" />
                     ) : (
-                      "No photo"
+                      i.name.split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase()
                     )}
                   </span>
                   <span className="flex-1 min-w-0">
-                    <span className="flex items-center gap-1.5 font-semibold text-sm">{isRestaurant && <VegMark veg={i.is_veg} />} {i.name}</span>
-                    <span className="text-sm text-muted">
-                      {money(i.price)}{i.unit && !["nos", "plate", "service"].includes(i.unit) ? ` / ${i.unit}` : ""}
-                      {i.tax_category && i.tax_category !== "standard" ? ` · ${TAX_CATEGORIES.find((t) => t.key === i.tax_category)?.label}` : ` · ${loc().taxName} ${i.tax_rate ?? settings.gst_rate}%`}
-                      {i.hsn ? ` · ${loc().code === "AE" ? "Code" : "HSN"} ${i.hsn}` : ""}
-                      {i.duration_min ? ` · ${i.duration_min} min` : ""}
+                    <span className="flex items-center gap-1.5 font-bold text-sm">{isRestaurant && <VegMark veg={i.is_veg} />} <span className="truncate">{i.name}</span></span>
+                    <span className="block font-extrabold text-[15px]">{money(i.price)}</span>
+                    <span className="block text-xs text-muted truncate">
+                      {[
+                        i.duration_min ? `${i.duration_min} min` : "",
+                        i.unit && !["nos", "plate", "service"].includes(i.unit) ? `per ${i.unit}` : "",
+                        i.tax_category && i.tax_category !== "standard" ? TAX_CATEGORIES.find((t) => t.key === i.tax_category)?.label ?? "" : `${loc().taxName} ${i.tax_rate ?? settings.gst_rate}%`,
+                        i.hsn ? `${loc().code === "AE" ? "Code" : "HSN"} ${i.hsn}` : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
                     </span>
                   </span>
                   <label className="flex items-center gap-2 text-xs text-muted">
-                    <span className="hidden sm:inline">{i.is_available ? "Available" : "Sold out"}</span>
+                    <span className="sr-only">{i.is_available ? "Available" : "Sold out"}</span>
                     <button
                       role="switch"
                       aria-checked={i.is_available}
@@ -324,12 +329,12 @@ export default function MenuPage() {
                           });
                           setFile(null);
                         }}
-                        className="size-10 grid place-items-center rounded-full border border-line"
+                        className="size-9 grid place-items-center rounded-xl bg-track mc-tap"
                       >
-                        <Pencil size={16} />
+                        <Pencil size={15} />
                       </button>
-                      <button aria-label={`Delete ${i.name}`} onClick={() => deleteItem(i)} className="size-10 grid place-items-center rounded-full border border-line text-nonveg">
-                        <Trash2 size={16} />
+                      <button aria-label={`Delete ${i.name}`} onClick={() => deleteItem(i)} className="size-9 grid place-items-center rounded-xl bg-track text-nonveg mc-tap">
+                        <Trash2 size={15} />
                       </button>
                     </>
                   )}

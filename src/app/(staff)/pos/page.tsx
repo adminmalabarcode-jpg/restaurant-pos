@@ -14,6 +14,7 @@ import { MenuCard } from "@/components/pos/MenuCard";
 import { toneAt, type Tone } from "@/lib/palette";
 import { sendClientPin } from "@/components/salon/ClientLoginCard";
 import { StylistAvatar } from "@/components/salon/StylistAvatar";
+import { PaidScreen, type PaidInfo } from "@/components/pos/PaidScreen";
 import { SettleDialog, type CreditCustomer, type PaymentInput } from "@/components/pos/SettleDialog";
 import { useNotify } from "@/components/Notify";
 import { Sheet } from "@/components/Sheet";
@@ -72,6 +73,7 @@ function newKey() {
 }
 
 function PosScreen() {
+  const [paid, setPaid] = useState<PaidInfo | null>(null);
   const supabase = supabaseBrowser();
   const router = useRouter();
   const params = useSearchParams();
@@ -651,8 +653,16 @@ function PosScreen() {
     });
     if (error) throw new Error(errorText(error));
     if (settings.auto_print_bill) enqueue(`/print/bill/${settle.orderId}?auto=1`);
-    const extra = done as { earned?: number; sold?: number } | null;
-    flash(`${settle.title} settled${extra?.earned ? ` · ${extra.earned} points earned` : ""}${extra?.sold ? ` · ${extra.sold} offer${extra.sold > 1 ? "s" : ""} added to client` : ""}`);
+    const extra = done as { earned?: number; sold?: number; total?: number } | null;
+    const METHOD: Record<string, string> = { cash: "Cash", upi: "UPI", card: "Card", credit: "Khata", online: "Online" };
+    const used = payments.filter((x) => x.amount > 0).map((x) => METHOD[x.method] ?? x.method);
+    const lines = [
+      ...(settings.auto_print_bill ? ["Bill sent to the printer"] : []),
+      ...(extra?.earned ? [`+${extra.earned} loyalty points added`] : []),
+      ...(extra?.sold ? [`${extra.sold} package${extra.sold > 1 ? "s" : ""} added to the client`] : []),
+      ...(payments.some((x) => x.method === "credit") ? ["Balance added to the client’s khata"] : []),
+    ];
+    setPaid({ title: settle.title, amount: Number(extra?.total ?? payments.reduce((n, x) => n + x.amount, 0)), method: [...new Set(used)].join(" + ") || "Paid", lines, printHref: settings.auto_print_bill ? undefined : `/print/bill/${settle.orderId}` });
     const orderId = settle.orderId;
     setSettle(null);
     setSheetOpen(false);
@@ -706,7 +716,7 @@ function PosScreen() {
         )}
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
           <div className="flex items-center gap-3 lg:mr-auto">
-            <h1 className="text-[28px] font-semibold tracking-[-0.03em] hidden md:block">New order</h1>
+            <h1 className="font-display font-medium text-[38px] leading-none tracking-[-0.02em] hidden md:block">New bill</h1>
             <div role="tablist" aria-label="Order type" className="flex-1 md:flex-none flex bg-white rounded-full p-1 gap-1">
               {typeTabs.map((t) => (
                 <button
@@ -767,7 +777,7 @@ function PosScreen() {
           </div>
         </div>
 
-        <div role="tablist" aria-label="Categories" className="sticky top-[var(--topbar-h)] z-10 -mx-3 px-3 py-2 bg-sand/95 backdrop-blur md:-mx-6 md:px-6 flex gap-2 overflow-x-auto no-scrollbar">
+        <div role="tablist" aria-label="Categories" className="mc-rise sticky top-0 z-10 -mx-3 px-3 py-2 bg-sand/95 backdrop-blur md:-mx-6 md:px-6 grid gap-1.5 [grid-template-columns:repeat(auto-fill,minmax(104px,1fr))]">
           {[{ id: "all", name: "All" }, ...categories].map((c) => {
             const on = cat === c.id;
             const n = catCount[c.id] ?? 0;
@@ -778,7 +788,7 @@ function PosScreen() {
                 role="tab"
                 aria-selected={on}
                 onClick={() => setCat(c.id)}
-                className={`shrink-0 whitespace-nowrap px-4 min-h-10 rounded-full text-sm font-bold flex items-center gap-1.5 border transition-colors ${on ? "bg-brand text-white border-brand" : "bg-white text-ink-2 border-line hover:border-[#d6d6d1]"}`}
+                className={`truncate px-3 min-h-[42px] rounded-[14px] text-[13px] font-bold flex items-center justify-center gap-1.5 border transition-colors ${on ? "bg-sidebar text-white border-sidebar" : "bg-white text-ink border-line hover:border-[#d6ccc0]"}`}
               >
                 {c.name}
                 <span className="opacity-60 font-semibold">{n}</span>
@@ -815,7 +825,7 @@ function PosScreen() {
       <aside
         id="bill"
         aria-label="Current bill"
-        className={`${sheetOpen ? "fixed inset-0 z-40 flex" : "hidden"} md:flex md:sticky md:top-[calc(var(--topbar-h)+12px)] md:h-[calc(100vh-var(--topbar-h)-24px)] md:w-[350px] lg:w-[390px] md:shrink-0 flex-col bg-white md:rounded-[24px] md:mr-3 md:overflow-hidden`}
+        className={`${sheetOpen ? "fixed inset-0 z-40 flex" : "hidden"} md:flex md:sticky md:top-[calc(var(--topbar-h)+12px)] md:h-[calc(100vh-var(--topbar-h)-24px)] md:w-[350px] lg:w-[400px] md:shrink-0 flex-col bg-white md:rounded-[28px] md:border md:border-line md:mr-5 md:mt-3 md:overflow-hidden`}
       >
         <div className="shrink-0 flex items-center justify-between gap-3 px-4 pt-[calc(16px+env(safe-area-inset-top))] md:pt-5 pb-3 md:px-5 border-b border-line">
           <div className="flex items-center gap-3 min-w-0">
@@ -827,7 +837,7 @@ function PosScreen() {
               <X size={20} />
             </button>
             <div className="min-w-0">
-              <h2 className="font-display text-xl font-bold leading-tight">{billNo ? `Bill #${billNo}` : "Current order"}</h2>
+              <h2 className="font-display text-2xl font-medium leading-tight">{billNo ? `Bill #${billNo}` : "Bill"}</h2>
               <p className="text-xs text-muted">
                 {orderTypeLabel(orderType, terms)}
                 {orderType === "dine_in" && table ? ` · Table ${table.code}` : ""}
@@ -1118,8 +1128,17 @@ function PosScreen() {
           allowDiscount={can("discount")}
           credit={settle.credit}
           client={settle.client}
+          upi={restaurant.upi_id ? { id: restaurant.upi_id, name: restaurant.name } : null}
           onClose={() => setSettle(null)}
           onConfirm={confirmSettle}
+        />
+      )}
+
+      {paid && (
+        <PaidScreen
+          info={paid}
+          onPrint={paid.printHref ? () => { enqueue(paid.printHref!); setPaid(null); } : undefined}
+          onDone={() => setPaid(null)}
         />
       )}
 

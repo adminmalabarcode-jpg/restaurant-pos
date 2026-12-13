@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { loc } from "@/lib/locale";
-import { ChevronLeft, ChevronRight, Download, Printer } from "lucide-react";
+import { ChevronLeft, ChevronRight, Printer } from "lucide-react";
+import { DownloadBar } from "@/components/reports/DownloadBar";
+import type { Cell } from "@/lib/xlsx";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useStaff } from "@/lib/staff-context";
 import { errorText, money, prettyDay, shiftDate, timeOf, todayLocal } from "@/lib/format";
@@ -15,7 +17,6 @@ const MODES: [PeriodMode | "day", string][] = [
   ["day", "Day"],
   ["week", "Week"],
   ["month", "Month"],
-  ["quarter", "Quarter"],
   ["year", "Year"],
   ["custom", "Custom"],
 ];
@@ -28,10 +29,15 @@ export default function ReportsPage() {
   }
   const bar = (
     <>
-      <h1 className="font-display">Reports</h1>
-      <div role="tablist" aria-label="Report period" className="flex gap-1 p-1 bg-sand rounded-full overflow-x-auto self-start max-w-full">
+      <header className="mc-rise flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="font-display text-[34px] md:text-[40px] font-medium tracking-[-0.02em] leading-tight">Reports</h1>
+          <p className="text-sm text-ink-2 mt-1">Sales, money in and top services · download as PDF, Excel or CSV</p>
+        </div>
+      </header>
+      <div role="tablist" aria-label="Report period" className="no-print mc-rise grid grid-cols-5 gap-1 p-1 bg-white border border-[#EAE2D7] rounded-[20px] md:rounded-full md:self-start">
         {MODES.map(([k, l]) => (
-          <button key={k} role="tab" aria-selected={mode === k} onClick={() => setMode(k)} className={`min-h-10 px-4 rounded-full text-sm font-bold whitespace-nowrap ${mode === k ? "bg-ink text-white" : "text-ink-2"}`}>
+          <button key={k} role="tab" aria-selected={mode === k} onClick={() => setMode(k)} className={`min-h-10 px-2 md:px-5 rounded-2xl md:rounded-full text-[13px] font-bold transition-colors ${mode === k ? "bg-sidebar text-white" : "text-ink-2"}`}>
             {l}
           </button>
         ))}
@@ -69,38 +75,44 @@ function DayReportView({ bar }: { bar: React.ReactNode }) {
     if (allowed) load();
   }, [load, allowed]);
 
-  async function downloadCsv() {
+  async function exportRows(): Promise<Cell[][]> {
     const { data, error } = await supabase.rpc("day_bills", { p_restaurant: restaurant.id, p_day: day });
-    if (error) return setError(errorText(error));
-    const rows = (data ?? []) as Record<string, string | number | null>[];
-    const head = ["Bill no", "Time", "Type", "Table", "Subtotal", "Discount", loc().taxName, "Delivery", "Total", "Paid by"];
-    const esc = (v: unknown) => {
-      const s = v == null ? "" : String(v);
-      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-    };
-    const lines = rows.map((r) =>
-      [
-        r.bill_no,
+    if (error) throw new Error(errorText(error));
+    const bills = (data ?? []) as Record<string, string | number | null>[];
+    const t = report?.totals;
+    const n = (v: unknown) => (v === null || v === undefined || v === "" ? null : Number(v));
+    return [
+      [`Day report ${day}`],
+      ...(t
+        ? ([
+            ["Net sales", Number(t.total)],
+            ["Bills", Number(t.bills)],
+            ["Average bill", Number(t.avg_bill)],
+            ["Discounts", Number(t.discount)],
+            [loc().taxName, Number(t.tax)],
+          ] as Cell[][])
+        : []),
+      [],
+      ["Paid by", "Amount"],
+      ...Object.entries(report?.payments ?? {}).map(([m, v]) => [METHOD_LABEL[m] ?? m, Number(v)] as Cell[]),
+      [],
+      ["Item", "Qty", "Amount"],
+      ...(report?.top_items ?? []).map((i) => [i.name, Number(i.qty), Number(i.amount)] as Cell[]),
+      [],
+      ["Bill no", "Time", "Type", "Table", "Subtotal", "Discount", loc().taxName, "Delivery", "Total", "Paid by"],
+      ...bills.map((r) => [
+        n(r.bill_no),
         timeOf(r.settled_at as string),
-        ORDER_TYPE_LABEL[r.order_type as OrderType] ?? r.order_type,
+        ORDER_TYPE_LABEL[r.order_type as OrderType] ?? (r.order_type as string),
         r.table_code,
-        r.subtotal,
-        r.discount,
-        r.tax,
-        r.delivery_fee,
-        r.total,
+        n(r.subtotal),
+        n(r.discount),
+        n(r.tax),
+        n(r.delivery_fee),
+        n(r.total),
         r.paid_by,
-      ]
-        .map(esc)
-        .join(","),
-    );
-    const blob = new Blob([[head.join(","), ...lines].join("\n")], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `sales-${day}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+      ]),
+    ];
   }
 
   if (!allowed) {
@@ -112,12 +124,12 @@ function DayReportView({ bar }: { bar: React.ReactNode }) {
   const maxHour = report ? Math.max(1, ...report.hours.map((h) => Number(h.total))) : 1;
 
   return (
-    <div className="px-4 md:px-6 pt-4 md:pt-2 pb-8 flex flex-col gap-4 max-w-5xl w-full mx-auto">
+    <div className="px-4 md:px-9 pt-4 md:pt-8 pb-28 md:pb-12 flex flex-col gap-5 w-full">
       {bar}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-bold">Day-end report</h2>
+        <h2 className="font-display text-2xl">Day-end report</h2>
         <div className="flex items-center gap-2">
-          <button aria-label="Previous day" onClick={() => setDay(shiftDate(day, -1))} className="size-11 grid place-items-center rounded-full bg-white">
+          <button aria-label="Previous day" onClick={() => setDay(shiftDate(day, -1))} className="no-print size-11 grid place-items-center rounded-full bg-white border border-line">
             <ChevronLeft size={18} />
           </button>
           <input
@@ -132,7 +144,7 @@ function DayReportView({ bar }: { bar: React.ReactNode }) {
             aria-label="Next day"
             disabled={day >= today}
             onClick={() => setDay(shiftDate(day, 1))}
-            className="size-11 grid place-items-center rounded-full bg-white disabled:opacity-40"
+            className="no-print size-11 grid place-items-center rounded-full bg-white border border-line disabled:opacity-40"
           >
             <ChevronRight size={18} />
           </button>
@@ -189,20 +201,20 @@ function DayReportView({ bar }: { bar: React.ReactNode }) {
               <Empty />
             ) : (
               <>
-              <div className="flex items-end gap-2 h-48 overflow-x-auto pt-2 border-b border-line">
+              <div className="flex items-end gap-1 md:gap-2 h-48 pt-2 border-b border-line">
                 {report.hours.map((h) => (
-                  <div key={h.hour} className="flex flex-col items-center gap-1.5 min-w-10 flex-1 h-full justify-end">
+                  <div key={h.hour} className="flex flex-col items-center gap-1.5 min-w-0 flex-1 h-full justify-end">
                     <span className="text-[11px] font-semibold text-muted">{h.bills}</span>
                     <div
-                      className="w-full max-w-10 rounded-t-[8px] rounded-b-[3px]"
+                      className="w-full max-w-10 rounded-t-[8px] rounded-b-[3px] origin-bottom animate-[mc-grow_.7s_cubic-bezier(.2,.8,.2,1)_both]"
                       style={{ height: `${Math.max(4, (Number(h.total) / maxHour) * 100)}%`, background: Number(h.total) === maxHour ? "var(--color-bright)" : "var(--color-ink-2)" }}
                       title={`${hourLabel(h.hour)}: ${money(h.total)}`}
                     />
                   </div>
                 ))}
               </div>
-              <div className="flex gap-2 overflow-x-auto">
-                {report.hours.map((h) => <span key={h.hour} className="min-w-10 flex-1 text-center text-[11px] font-semibold text-muted">{hourLabel(h.hour)}</span>)}
+              <div className="flex gap-1 md:gap-2">
+                {report.hours.map((h, i) => <span key={h.hour} className="min-w-0 flex-1 text-center text-[10px] md:text-[11px] font-semibold text-muted">{report.hours.length > 10 && i % 2 ? "" : hourLabel(h.hour)}</span>)}
               </div>
               </>
             )}
@@ -255,12 +267,10 @@ function DayReportView({ bar }: { bar: React.ReactNode }) {
           </Card>
 
           <div className="flex flex-wrap gap-2">
-            <button onClick={() => enqueue(`/print/day/${day}?auto=1`)} className="flex items-center gap-2 min-h-12 px-5 rounded-full bg-ink text-white font-bold">
-              <Printer size={18} /> Print day report
+            <button onClick={() => enqueue(`/print/day/${day}?auto=1`)} className="no-print flex items-center gap-2 h-12 px-4 rounded-2xl bg-white border border-line font-bold text-sm mc-tap">
+              <Printer size={17} aria-hidden /> Receipt printer
             </button>
-            <button onClick={downloadCsv} className="flex items-center gap-2 min-h-12 px-5 rounded-full bg-white font-bold">
-              <Download size={18} /> Download bills (CSV)
-            </button>
+            <DownloadBar name={`day-report-${day}`} rows={exportRows} />
           </div>
         </>
       )}
@@ -280,7 +290,7 @@ function Stat({ label, value, strong }: { label: string; value: string; strong?:
 
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="bg-white rounded-[24px] p-5 flex flex-col gap-3">
+    <section className="mc-rise bg-white border border-line rounded-[24px] p-5 flex flex-col gap-3">
       <h2 className="text-lg font-bold">{title}</h2>
       {children}
     </section>
