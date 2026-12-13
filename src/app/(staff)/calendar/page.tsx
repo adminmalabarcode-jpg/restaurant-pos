@@ -162,6 +162,7 @@ export default function CalendarPage() {
     }
     const { error } = await supabase.rpc("set_appointment_status", { p_id: a.id, p_status: status });
     if (error) return toast(errorText(error), "error");
+    toast(`${APPT_STATUS[status].label} · ${a.customer_name ?? "Walk-in"}`, status === "cancelled" || status === "no_show" ? "warn" : "ok");
     setOpen(null);
     load();
   }
