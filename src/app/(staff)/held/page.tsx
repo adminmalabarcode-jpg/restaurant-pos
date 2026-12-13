@@ -15,7 +15,7 @@ import { STYLIST_TINTS } from "@/lib/salon";
 
 type Line = { name: string; qty: number; line_total: number };
 type Pay = { method: string; amount: number };
-type Row = Order & { table: { code: string } | null; order_items: Line[]; payments?: Pay[] };
+type Row = Order & { table: { code: string } | null; order_items: Line[]; payments?: Pay[]; updated_at: string };
 type Tab = "open" | "paid" | "cancelled";
 
 const METHOD: Record<string, string> = { cash: "Cash", upi: "UPI", card: "Card", credit: "Khata", online: "Online" };
