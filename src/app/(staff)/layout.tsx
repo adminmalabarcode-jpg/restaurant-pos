@@ -73,7 +73,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
       setSupport(sup ?? null);
       const { data: members, error } = await supabase
         .from("staff_members")
-        .select("role, title, perms, active, created_at, restaurant:restaurants(id, name, address, phone, gstin, business_type, status, valid_until, allowed_modules, max_staff, brand_color, sidebar_color, logo_url, upi_id, booking_slug, country, time_zone, emirate, name_ar, address_ar, vat_registered)")
+        .select("role, title, perms, active, created_at, restaurant:restaurants(id, name, address, phone, gstin, business_type, status, valid_until, allowed_modules, max_staff, brand_color, sidebar_color, logo_url, upi_id, booking_slug, country, time_zone, emirate, name_ar, address_ar, vat_registered, plan_id, plan_cycle)")
         .eq("user_id", user.id)
         .order("active", { ascending: false })
         .order("created_at", { ascending: true })
@@ -453,19 +453,23 @@ function PlanBanner({ restaurant, support, isOwner }: { restaurant: Restaurant; 
     tone = "bg-nonveg text-white";
     text = restaurant.status === "trial"
       ? `Your free trial has ended. Billing is locked; your data is safe. Contact ${who} to continue.`
-      : `Your plan expired on ${until.toLocaleDateString("en-IN")}. Billing is locked; your data is safe. Contact ${who} to renew.`;
+      : `Your plan expired on ${until.toLocaleDateString("en-IN")}. Billing is locked; your data is safe. Renew in Plan and billing.`;
   } else if (restaurant.status === "trial" && until) {
     tone = daysLeft <= 3 ? "bg-amber-400 text-ink" : "bg-brand-soft text-ink border-b border-brand-line";
-    text = `Free trial: ${daysLeft} ${daysLeft === 1 ? "day" : "days"} left.${isOwner ? ` Contact ${who} to continue after the trial.` : ""}`;
+    text = `Free trial: ${daysLeft} ${daysLeft === 1 ? "day" : "days"} left.${isOwner ? ` Choose a plan in Plan and billing to continue after the trial.` : ""}`;
   } else if (until && daysLeft <= 7 && isOwner) {
     tone = "bg-amber-400 text-ink";
-    text = `Your plan ends in ${daysLeft} ${daysLeft === 1 ? "day" : "days"} (${until.toLocaleDateString("en-IN")}). Contact ${who} to renew.`;
+    text = `Your plan ends in ${daysLeft} ${daysLeft === 1 ? "day" : "days"} (${until.toLocaleDateString("en-IN")}). Renew in Plan and billing.`;
   }
   if (!text) return null;
   return (
     <div role="status" className={`no-print px-4 py-2.5 text-sm font-medium ${tone}`}>
       {text}
-      {contact && <span className="block sm:inline sm:ml-2 font-semibold">{contact}</span>}
+      {isOwner && restaurant.status !== "suspended" ? (
+        <Link href="/plan" className="block sm:inline sm:ml-2 font-bold underline">Pay now in Plan and billing</Link>
+      ) : (
+        contact && <span className="block sm:inline sm:ml-2 font-semibold">{contact}</span>
+      )}
     </div>
   );
 }

@@ -2,7 +2,7 @@ import type { LucideIcon } from "lucide-react";
 import {
   BarChart3, BedDouble, House, BellRing, BookOpen, CalendarDays, CalendarRange, Globe, BedSingle, SearchCheck, ChefHat, ClipboardList, FileText, Gift, Landmark, LayoutGrid, Package,
   Percent, ReceiptText, RotateCcw, Settings as SettingsIcon, Truck, UserCog, Users, UtensilsCrossed, Wallet,
-  ListOrdered, Stethoscope, NotebookPen, FlaskConical, Pill, ShieldCheck, ClipboardCheck, Smartphone, LifeBuoy,
+  ListOrdered, Stethoscope, NotebookPen, FlaskConical, Pill, ShieldCheck, ClipboardCheck, Smartphone, LifeBuoy, CreditCard,
 } from "lucide-react";
 import { clinicOf } from "@/lib/clinic";
 import type { Restaurant, Settings } from "@/lib/types";
@@ -97,6 +97,7 @@ export function navFor({ restaurant, settings, can, isOwner, openBills = 0, supp
     ...item(roomSetupOn, "/rooms/setup", "Rooms and prices", "Rooms", "Room types, numbers, prices by date", BedSingle, "Setup"),
     ...item(isOwner, "/staff", "Staff", "Staff", "Logins, jobs and permissions", UserCog, "Setup"),
     ...item(true, "/settings", "Settings", "Settings", "Features, printing, tax, colours", SettingsIcon, "Setup"),
+    ...item(isOwner, "/plan", "Plan and billing", "Plan", "Pay for Malabar Code, invoices", CreditCard, "Setup"),
     ...item(true, "/help", "Help and support", "Help", "Ask for help, see replies from support", LifeBuoy, "Setup", supportUnread || undefined),
   ];
 
@@ -147,6 +148,7 @@ function clinicNav({ settings, can, isOwner, reportsOn, customersOn, item, suppo
     ...item(can("settings"), "/clinic/doctors", "Doctors", "Doctors", "Logins, timings, fees, share", UserCog, "Setup"),
     ...item(isOwner, "/staff", "Staff", "Staff", "Logins, jobs and permissions", Users, "Setup"),
     ...item(true, "/settings", "Settings", "Settings", "Clinic details, printing, tax, colours", SettingsIcon, "Setup"),
+    ...item(isOwner, "/plan", "Plan and billing", "Plan", "Pay for Malabar Code, invoices", CreditCard, "Setup"),
     ...item(true, "/help", "Help and support", "Help", "Ask for help, see replies from support", LifeBuoy, "Setup", supportUnread || undefined),
   ];
   const has = (h: string) => items.some((i) => i.href === h);

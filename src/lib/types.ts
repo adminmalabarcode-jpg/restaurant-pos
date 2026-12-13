@@ -25,6 +25,9 @@ export interface Restaurant {
   name_ar: string | null;
   address_ar: string | null;
   vat_registered: boolean;
+  /** Malabar Code plan this business pays for (set when an invoice is paid). */
+  plan_id?: string | null;
+  plan_cycle?: "month" | "year" | null;
 }
 
 /** Features the software provider has given this business. */
