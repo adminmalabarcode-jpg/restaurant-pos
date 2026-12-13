@@ -110,7 +110,7 @@ export function navFor({ restaurant, settings, can, isOwner, openBills = 0, supp
   const order = roomsOn
     ? ["/home", "/rooms", "/rooms/find", "/rooms/calendar", "/pos"]
     : ["/home", "/pos", "/tables", "/calendar", "/held", "/kitchen", "/khata", "/stock", "/customers"];
-  const phoneTabs = order.filter(has).slice(0, 4);
+  const phoneTabs = order.filter(has).slice(0, 5);
   // Laptops: these show as pills in the top bar; everything is also in More.
   const primary = [...order, "/held", "/kitchen", "/reports"].filter((h, i, all) => has(h) && all.indexOf(h) === i).slice(0, 7);
 

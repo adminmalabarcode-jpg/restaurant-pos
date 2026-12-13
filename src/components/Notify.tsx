@@ -5,10 +5,18 @@ import { AlertTriangle, CheckCircle2, Info, X, XCircle } from "lucide-react";
 
 type Kind = "ok" | "error" | "info" | "warn";
 
-interface Toast {
+interface ToastOptions {
+  /** A bold first line; the text goes under it. */
+  title?: string;
+  /** A button on the message, e.g. Retry. */
+  action?: { label: string; onClick: () => void };
+}
+
+interface Toast extends ToastOptions {
   id: number;
   kind: Kind;
   text: string;
+  ms: number;
 }
 
 interface ConfirmOptions {
@@ -21,7 +29,7 @@ interface ConfirmOptions {
 
 interface NotifyValue {
   /** Short message at the top of the screen. Errors stay a little longer. */
-  toast: (text: string, kind?: Kind) => void;
+  toast: (text: string, kind?: Kind, opts?: ToastOptions) => void;
   /** In-app yes/no box. Resolves true when the person confirms. */
   confirm: (opts: ConfirmOptions) => Promise<boolean>;
 }
@@ -35,11 +43,12 @@ export function useNotify(): NotifyValue {
 }
 
 const ICON = { ok: CheckCircle2, error: XCircle, info: Info, warn: AlertTriangle };
-const STYLE: Record<Kind, string> = {
-  ok: "bg-ok text-white",
-  error: "bg-nonveg text-white",
-  info: "bg-ink text-white",
-  warn: "bg-amber-500 text-ink",
+/** Card tint, border, icon tile and title colour for each kind. */
+const STYLE: Record<Kind, { card: string; tile: string; title: string }> = {
+  ok: { card: "bg-[#f0fbf4] border-[#bbf7d0]", tile: "#15803d", title: "text-[#166534]" },
+  error: { card: "bg-[#fef2f2] border-[#fecaca]", tile: "#dc2626", title: "text-[#991b1b]" },
+  info: { card: "bg-[#eef2ff] border-[#c7d2fe]", tile: "#4f46e5", title: "text-[#3730a3]" },
+  warn: { card: "bg-[#fffbeb] border-[#fde68a]", tile: "#d97706", title: "text-[#92400e]" },
 };
 
 export function NotifyProvider({ children }: { children: React.ReactNode }) {
@@ -50,11 +59,13 @@ export function NotifyProvider({ children }: { children: React.ReactNode }) {
   const dismiss = useCallback((id: number) => setToasts((t) => t.filter((x) => x.id !== id)), []);
 
   const toast = useCallback(
-    (text: string, kind: Kind = "ok") => {
+    (text: string, kind: Kind = "ok", opts: ToastOptions = {}) => {
       const id = nextId.current++;
+      // Errors and messages with a button stay longer, so there is time to act.
+      const ms = kind === "error" || opts.action ? 8000 : 4000;
       // Same message twice in a row replaces the old one instead of stacking.
-      setToasts((t) => [...t.filter((x) => x.text !== text).slice(-2), { id, kind, text }]);
-      window.setTimeout(() => dismiss(id), kind === "error" ? 6000 : 3500);
+      setToasts((t) => [...t.filter((x) => x.text !== text).slice(-2), { id, kind, text, ms, ...opts }]);
+      window.setTimeout(() => dismiss(id), ms);
     },
     [dismiss],
   );
@@ -90,22 +101,45 @@ export function NotifyProvider({ children }: { children: React.ReactNode }) {
       {children}
 
       <div
-        className="no-print fixed top-[calc(12px+env(safe-area-inset-top))] left-3 right-3 md:left-1/2 md:right-auto md:-translate-x-1/2 md:w-[420px] z-[90] flex flex-col gap-2 pointer-events-none"
+        className="no-print fixed top-[calc(12px+env(safe-area-inset-top))] left-3 right-3 md:left-auto md:right-6 md:top-6 md:w-[380px] z-[90] flex flex-col gap-2 pointer-events-none"
         aria-live="polite"
       >
         {toasts.map((t) => {
           const Icon = ICON[t.kind];
+          const st = STYLE[t.kind];
           return (
             <div
               key={t.id}
               role={t.kind === "error" ? "alert" : "status"}
-              className={`pointer-events-auto rounded-2xl shadow-lg px-4 py-3 flex items-start gap-3 text-sm font-medium ${STYLE[t.kind]}`}
+              className={`pointer-events-auto relative overflow-hidden rounded-[20px] border shadow-[0_24px_50px_-20px_rgba(20,20,20,.45)] p-3.5 flex items-start gap-3 text-sm animate-[mc-drop_.35s_cubic-bezier(.2,.8,.2,1)_both] md:animate-[mc-slidein_.4s_cubic-bezier(.2,.8,.2,1)_both] ${st.card}`}
             >
-              <Icon size={20} className="shrink-0 mt-px" aria-hidden />
-              <span className="flex-1">{t.text}</span>
-              <button aria-label="Dismiss" onClick={() => dismiss(t.id)} className="shrink-0 -m-1 p-1 opacity-80">
+              <span className="size-9 shrink-0 rounded-xl grid place-items-center text-white mc-pop" style={{ background: st.tile }}><Icon size={18} aria-hidden /></span>
+              <span className="flex-1 min-w-0 pt-0.5">
+                {t.title ? (
+                  <>
+                    <span className={`block font-extrabold ${st.title}`}>{t.title}</span>
+                    <span className="block text-ink-2">{t.text}</span>
+                  </>
+                ) : (
+                  <span className={`block font-bold ${st.title}`}>{t.text}</span>
+                )}
+              </span>
+              {t.action && (
+                <button
+                  onClick={() => {
+                    t.action?.onClick();
+                    dismiss(t.id);
+                  }}
+                  className="shrink-0 h-9 px-3 rounded-xl text-white text-xs font-extrabold"
+                  style={{ background: st.tile }}
+                >
+                  {t.action.label}
+                </button>
+              )}
+              <button aria-label="Dismiss" onClick={() => dismiss(t.id)} className="shrink-0 size-8 -mr-1 grid place-items-center rounded-lg text-muted hover:bg-black/5">
                 <X size={16} />
               </button>
+              <span aria-hidden className="absolute left-0 bottom-0 h-[3px] opacity-50" style={{ background: st.tile, animation: `mc-timer ${t.ms}ms linear both` }} />
             </div>
           );
         })}
@@ -121,23 +155,23 @@ export function NotifyProvider({ children }: { children: React.ReactNode }) {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-white w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl p-5 pb-[calc(20px+env(safe-area-inset-bottom))] flex flex-col gap-4"
+            className="bg-white w-full sm:max-w-sm rounded-t-[28px] sm:rounded-[28px] p-5 pb-[calc(20px+env(safe-area-inset-bottom))] flex flex-col gap-4 animate-[mc-up_.3s_cubic-bezier(.2,.8,.2,1)_both] sm:animate-[mc-rise_.3s_ease_both]"
           >
             <div className="flex gap-3">
-              {ask.danger && <AlertTriangle size={22} className="text-nonveg shrink-0 mt-0.5" aria-hidden />}
+              {ask.danger && <span className="size-11 shrink-0 rounded-[14px] bg-[#fdecec] grid place-items-center"><AlertTriangle size={22} className="text-nonveg" aria-hidden /></span>}
               <div>
-                <h2 id="confirm-title" className="font-display text-lg font-bold">{ask.title}</h2>
+                <h2 id="confirm-title" className="font-display text-xl font-medium">{ask.title}</h2>
                 {ask.body && <p className="text-sm text-muted mt-1">{ask.body}</p>}
               </div>
             </div>
             <div className="grid grid-cols-2 gap-2">
-              <button onClick={() => answer(false)} className="min-h-12 rounded-xl border border-line font-semibold">
+              <button onClick={() => answer(false)} className="min-h-12 rounded-2xl border border-line font-bold">
                 {ask.cancelLabel ?? "Cancel"}
               </button>
               <button
                 ref={okRef}
                 onClick={() => answer(true)}
-                className={`min-h-12 rounded-xl font-bold text-white ${ask.danger ? "bg-nonveg" : "bg-brand"}`}
+                className={`min-h-12 rounded-2xl font-extrabold text-white ${ask.danger ? "bg-nonveg" : "bg-brand"}`}
               >
                 {ask.confirmLabel ?? "OK"}
               </button>
