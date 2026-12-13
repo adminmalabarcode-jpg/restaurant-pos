@@ -68,7 +68,7 @@ returns uuid language plpgsql security definer set search_path = public as $$
 declare v_id uuid;
 begin
   if coalesce(platform_role(), '') not in ('owner', 'sales') then raise exception 'Only the owner or sales can change leads'; end if;
-  if coalesce(trim(p_lead->>'name'), '') = '' and coalesce(trim(p_lead->>'business_name'), '') = '' then raise exception 'Enter a name or business'; end if;
+  if p_id is null and coalesce(trim(p_lead->>'name'), '') = '' and coalesce(trim(p_lead->>'business_name'), '') = '' then raise exception 'Enter a name or business'; end if;
   if p_id is null then
     insert into leads (name, business_name, phone, city, business_type, source, status, message, notes, next_follow_up, demo_at, assigned_to, lost_reason)
     values (trim(coalesce(p_lead->>'name', '')), trim(coalesce(p_lead->>'business_name', '')),
