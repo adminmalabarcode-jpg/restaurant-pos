@@ -1,8 +1,9 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-// /api/channel/ routes check their own signature, token or session.
-const PUBLIC_PATHS = ["/site.html", "/login", "/admin/login", "/book/", "/visit/", "/reset-password", "/api/channel/", "/consent/"];
+// /api/channel/ and /api/billing/ routes check their own signature, token or session
+// (Razorpay's webhook arrives with no sign-in, so it must not be sent to /login).
+const PUBLIC_PATHS = ["/site.html", "/login", "/admin/login", "/book/", "/visit/", "/reset-password", "/api/channel/", "/api/billing/", "/consent/"];
 
 // The app's own top-level pages. Any other single-word path is a business's own sign-in link (/<slug>).
 // Keep in step with reserved_slug() in the database.
