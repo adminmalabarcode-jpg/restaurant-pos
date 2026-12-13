@@ -285,7 +285,9 @@ export default function PlanPage() {
               {until && daysLeft !== null && daysLeft > 0
                 ? `Your plan will run ${quote.cycle === "year" ? "one year" : "one month"} after ${until.toLocaleDateString("en-IN")}, so you lose no days.`
                 : `Your plan starts today and runs ${quote.cycle === "year" ? "one year" : "one month"}.`}{" "}
-              Pay by UPI, card or net banking.
+              Pay by UPI, card or net banking. By paying you agree to the{" "}
+              <a href="https://malabarcode.com/terms" target="_blank" rel="noreferrer" className="underline">terms</a> and{" "}
+              <a href="https://malabarcode.com/refund" target="_blank" rel="noreferrer" className="underline">refund policy</a>.
             </p>
             <button onClick={pay} disabled={busy} className="min-h-12 rounded-full bg-brand text-white font-bold flex items-center justify-center gap-2 disabled:opacity-50">
               <CreditCard size={18} aria-hidden /> {busy ? "Opening…" : `Pay ${price(quote.total, quote.currency)}`}

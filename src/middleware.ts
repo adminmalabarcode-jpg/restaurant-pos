@@ -11,7 +11,7 @@ const APP_PAGES = new Set([
   "admin", "api", "book", "consent", "login", "print", "reset-password", "visit", "home", "more", "pos", "tables", "calendar",
   "held", "kitchen", "quotes", "challans", "returns", "customers", "khata", "offers", "reminders", "stock", "purchases",
   "menu", "shift", "reports", "vat", "commission", "rooms", "staff", "settings", "clinic", "icons", "favicon.ico",
-  "manifest.webmanifest", "_next", "www", "app",
+  "manifest.webmanifest", "_next", "www", "app", "terms", "privacy", "refund",
 ]);
 function isBusinessLogin(path: string) {
   const m = /^\/([a-z0-9][a-z0-9-]{0,62})\/?$/i.exec(path);
@@ -22,7 +22,12 @@ function isBusinessLogin(path: string) {
 const SITE_HOSTS = new Set(["malabarcode.com", "www.malabarcode.com"]);
 const APP_ORIGIN = "https://app.malabarcode.com";
 
+// Terms, privacy and refund policy: static pages, open to everyone on both domains.
+const LEGAL = new Set(["/terms", "/privacy", "/refund"]);
+
 export async function middleware(request: NextRequest) {
+  const legal = request.nextUrl.pathname.replace(/\.html$|\/$/, "");
+  if (LEGAL.has(legal)) return NextResponse.rewrite(new URL(`${legal}.html`, request.url));
   const host = (request.headers.get("host") ?? "").toLowerCase().split(":")[0]!;
   if (SITE_HOSTS.has(host)) {
     const p = request.nextUrl.pathname;
