@@ -11,7 +11,7 @@ const APP_PAGES = new Set([
   "admin", "api", "book", "consent", "login", "print", "reset-password", "visit", "home", "more", "pos", "tables", "calendar",
   "held", "kitchen", "quotes", "challans", "returns", "customers", "khata", "offers", "reminders", "stock", "purchases",
   "menu", "shift", "reports", "vat", "commission", "rooms", "staff", "settings", "clinic", "icons", "favicon.ico",
-  "manifest.webmanifest", "_next", "www", "app", "terms", "privacy", "refund",
+  "manifest.webmanifest", "_next", "www", "app", "terms", "privacy", "refund", "help", "plan", "leads",
 ]);
 function isBusinessLogin(path: string) {
   const m = /^\/([a-z0-9][a-z0-9-]{0,62})\/?$/i.exec(path);
