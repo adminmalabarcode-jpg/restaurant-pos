@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { BellRing, Check, ChevronLeft, Minus, Plus, Search, X } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
+import { loadRazorpay } from "@/lib/billing";
 
 type Item = { id: string; name: string; description: string | null; price: number; is_veg: boolean | null; image_url: string | null; category_id: string | null };
 type Menu = {
@@ -17,7 +18,7 @@ type Menu = {
   categories: { id: string; name: string }[];
   items: Item[];
 };
-type Stage = "sent" | "confirmed" | "cooking" | "ready" | "served" | "rejected";
+type Stage = "unpaid" | "sent" | "confirmed" | "cooking" | "ready" | "served" | "rejected";
 type Status = {
   stage: Stage;
   items: { name: string; qty: number; price: number }[];
@@ -29,7 +30,11 @@ type Status = {
   created_at: string;
   decided_at: string | null;
   ready_at: string | null;
+  pay?: "counter" | "online";
+  paid?: number | null;
 };
+type Checkout = { key: string; keyId: string; orderId: string; amount: number; currency: string; name: string; description: string; test: boolean };
+type RzpCtor = new (o: Record<string, unknown>) => { open: () => void; on: (e: string, cb: (r: { error?: { description?: string } }) => void) => void };
 
 const STEPS: { key: Stage; label: string; sub: string }[] = [
   { key: "sent", label: "Order sent", sub: "Waiting for the waiter" },
@@ -93,6 +98,8 @@ export default function GuestTablePage() {
   const [statuses, setStatuses] = useState<Record<string, Status>>({});
   const [party, setParty] = useState<Status | null>(null);
   const [called, setCalled] = useState(false);
+  const [payHow, setPayHow] = useState<"online" | "counter">("online");
+  const [testPay, setTestPay] = useState(false);
   const seenReady = useRef<Set<string>>(new Set());
 
   const money = useMoney(menu?.restaurant.country);
@@ -122,7 +129,11 @@ export default function GuestTablePage() {
     const out: Record<string, Status> = {};
     await Promise.all(
       keys.map(async (k) => {
-        const { data } = await supabase.rpc("qr_status", { p_key: k });
+        let { data } = await supabase.rpc("qr_status", { p_key: k });
+        if ((data as Status | null)?.stage === "unpaid" && Date.now() - new Date((data as Status).created_at).getTime() < 30 * 60_000) {
+          const r = await fetch("/api/qr/pay/check", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: k }) }).then((x) => x.json()).catch(() => null);
+          if (r?.status && r.status !== "unpaid") ({ data } = await supabase.rpc("qr_status", { p_key: k }));
+        }
         if (data) out[k] = data as Status;
       }),
     );
@@ -165,7 +176,84 @@ export default function GuestTablePage() {
   const total = lines.reduce((a, l) => a + l.qty * Number(l.item.price), 0);
   const add = (id: string, d: number) => setCart((c) => ({ ...c, [id]: Math.max(0, Math.min(50, (c[id] || 0) + d)) }));
 
+  const remember = (k: string) => {
+    setKeys((ks) => (ks.includes(k) ? ks : [k, ...ks]));
+    try {
+      const saved = JSON.parse(window.localStorage.getItem(storeKey) || "[]") as { k: string; at: number }[];
+      if (!saved.some((x) => x.k === k)) window.localStorage.setItem(storeKey, JSON.stringify([{ k, at: Date.now() }, ...saved].slice(0, 10)));
+    } catch {
+      /* private mode */
+    }
+  };
+
+  async function openCheckout(c: Checkout) {
+    setTestPay(c.test);
+    const ok = await loadRazorpay();
+    const R = (window as unknown as { Razorpay?: RzpCtor }).Razorpay;
+    if (!ok || !R) {
+      setMsg("Could not open the payment window. Check the internet and tap Pay now again.");
+      return;
+    }
+    const rzp = new R({
+      key: c.keyId,
+      order_id: c.orderId,
+      amount: c.amount,
+      currency: c.currency,
+      name: c.name,
+      description: c.description,
+      theme: { color: accent },
+      handler: async (r: Record<string, string>) => {
+        setBusy(true);
+        const res = await fetch("/api/qr/pay/verify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: c.key, ...r }) })
+          .then((x) => x.json())
+          .catch(() => ({ error: "Checking your payment…" }));
+        setBusy(false);
+        if (res.error) setMsg(res.error);
+        poll();
+      },
+      modal: { ondismiss: () => poll() },
+    });
+    rzp.on("payment.failed", (e) => setMsg(e.error?.description || "Payment failed. No money was taken. Tap Pay now to try again."));
+    rzp.open();
+  }
+
+  async function payOnline() {
+    setBusy(true);
+    setMsg("");
+    const res = await fetch("/api/qr/pay/start", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token, items: lines.map((l) => ({ menu_item_id: l.item.id, qty: l.qty })), note, name }),
+    })
+      .then((x) => x.json())
+      .catch(() => ({ error: "Check the internet and try again." }));
+    setBusy(false);
+    if (res.key) {
+      remember(res.key);
+      setCart({});
+      setNote("");
+      setView("status");
+    }
+    if (res.error) return setMsg(res.error);
+    openCheckout(res as Checkout);
+  }
+
+  async function payAgain(k: string) {
+    setBusy(true);
+    setMsg("");
+    const res = await fetch("/api/qr/pay/open", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: k }) })
+      .then((x) => x.json())
+      .catch(() => ({ error: "Check the internet and try again." }));
+    setBusy(false);
+    if (res.error) return setMsg(res.error);
+    if (res.status) return poll();
+    openCheckout(res as Checkout);
+  }
+
+  const online = menu?.mode === "first" || (menu?.mode === "choice" && payHow === "online");
+
   async function place() {
+    if (online) return payOnline();
     setBusy(true);
     setMsg("");
     const { data, error: e } = await supabase.rpc("qr_place", {
@@ -176,15 +264,7 @@ export default function GuestTablePage() {
     });
     setBusy(false);
     if (e) return setMsg(e.message);
-    const k = (data as { key: string }).key;
-    const next = [k, ...keys];
-    setKeys(next);
-    try {
-      const saved = JSON.parse(window.localStorage.getItem(storeKey) || "[]") as { k: string; at: number }[];
-      window.localStorage.setItem(storeKey, JSON.stringify([{ k, at: Date.now() }, ...saved].slice(0, 10)));
-    } catch {
-      /* private mode */
-    }
+    remember((data as { key: string }).key);
     setCart({});
     setNote("");
     setView("status");
@@ -263,7 +343,7 @@ export default function GuestTablePage() {
           {ordered.length > 0 && (
             <button onClick={() => setView("status")} className="mx-4 mt-3 w-[calc(100%-2rem)] rounded-2xl bg-white px-4 py-3 flex items-center gap-3 text-left">
               <span className="size-2.5 rounded-full animate-pulse" style={{ background: accent }} aria-hidden />
-              <span className="flex-1 text-sm font-semibold">Your order: {STEPS.find((x) => x.key === ordered[0]!.s.stage)?.label ?? "Sent"}</span>
+              <span className="flex-1 text-sm font-semibold">Your order: {ordered[0]!.s.stage === "unpaid" ? "payment not finished" : ordered[0]!.s.stage === "rejected" ? "not taken" : (STEPS.find((x) => x.key === ordered[0]!.s.stage)?.label ?? "Sent")}</span>
               <span className="text-sm font-bold" style={{ color: accent }}>See</span>
             </button>
           )}
@@ -373,15 +453,40 @@ export default function GuestTablePage() {
             <span>Total</span>
             <span>{money(total)}</span>
           </div>
-          <p className="rounded-2xl bg-brand-soft text-[#7c2d12] px-4 py-3 text-[13px]">Pay at the counter or to your waiter after your meal. Cash, UPI or card.</p>
+          {menu.mode === "choice" && (
+            <fieldset className="bg-white rounded-[20px] p-4 flex flex-col gap-2">
+              <legend className="sr-only">How do you want to pay?</legend>
+              <span className="text-[13px] font-bold">How do you want to pay?</span>
+              {(
+                [
+                  ["online", "Pay now", "UPI or card. Goes straight to the kitchen."],
+                  ["counter", "Pay at the counter", "After your meal. Cash, UPI or card."],
+                ] as const
+              ).map(([id, t, d]) => (
+                <label key={id} className={`flex gap-3 rounded-2xl border-[1.5px] px-3.5 py-3 cursor-pointer ${payHow === id ? "bg-brand-soft" : "border-line"}`} style={payHow === id ? { borderColor: accent } : undefined}>
+                  <input type="radio" name="pay-how" checked={payHow === id} onChange={() => setPayHow(id)} className="mt-1" style={{ accentColor: accent }} />
+                  <span className="flex flex-col">
+                    <span className="font-bold text-[15px]">{t}</span>
+                    <span className="text-xs text-muted">{d}</span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+          )}
+          <p className="rounded-2xl bg-brand-soft text-[#7c2d12] px-4 py-3 text-[13px]">
+            {online
+              ? `Pay by UPI or card. ${menu.prices_include_tax ? "" : "Tax and charges are added on the payment screen. "}Your order goes to the kitchen as soon as you pay.`
+              : "Pay at the counter or to your waiter after your meal. Cash, UPI or card."}
+          </p>
           <button onClick={place} disabled={busy || lines.length === 0} className="h-[58px] rounded-[18px] text-white font-extrabold text-base disabled:opacity-50" style={{ background: accent }}>
-            {busy ? "Sending…" : `Place order · ${money(total)}`}
+            {busy ? (online ? "Opening payment…" : "Sending…") : online ? `Pay ${menu.prices_include_tax ? money(total) : "now"}` : `Place order · ${money(total)}`}
           </button>
         </section>
       )}
 
       {view === "status" && (
         <section className="p-4 flex flex-col gap-3 pb-8" aria-label="Your orders" aria-live="polite">
+          {testPay && <p className="rounded-2xl bg-[#FFF4E5] px-4 py-3 text-[13px]"><strong>Test mode:</strong> no real money. Pay with UPI ID success@razorpay.</p>}
           {ordered.length === 0 && <p className="bg-white rounded-[20px] p-6 text-center text-muted">Loading your order…</p>}
           {ordered.map(({ k, s }) => {
             const at = ORDER.indexOf(s.stage);
@@ -389,11 +494,22 @@ export default function GuestTablePage() {
               <article key={k} className="bg-white rounded-[24px] p-4 flex flex-col gap-3">
                 <div className="flex items-baseline justify-between gap-2">
                   <h2 className="text-lg font-extrabold">
-                    {s.stage === "rejected" ? "Order not taken" : s.stage === "ready" ? "Your food is ready!" : s.stage === "served" ? "Served. Enjoy!" : "Order on its way"}
+                    {s.stage === "unpaid" ? "Payment not finished" : s.stage === "rejected" ? "Order not taken" : s.stage === "ready" ? "Your food is ready!" : s.stage === "served" ? "Served. Enjoy!" : "Order on its way"}
                   </h2>
                   <span className="text-xs text-muted">{time(s.created_at)}</span>
                 </div>
-                {s.stage === "rejected" ? (
+                {s.stage === "unpaid" ? (
+                  <div className="flex flex-col gap-2">
+                    <p className="text-sm text-muted">Your order is saved but not sent to the kitchen yet. If money was already taken, it will go through in a minute.</p>
+                    {Date.now() - new Date(s.created_at).getTime() < 30 * 60_000 ? (
+                      <button onClick={() => payAgain(k)} disabled={busy} className="h-12 rounded-2xl text-white font-extrabold disabled:opacity-50" style={{ background: accent }}>
+                        {busy ? "Opening…" : `Pay now · ${money(s.total)}`}
+                      </button>
+                    ) : (
+                      <p className="text-sm font-semibold">This order has expired. Please order again.</p>
+                    )}
+                  </div>
+                ) : s.stage === "rejected" ? (
                   <p className="text-sm text-[#B42318]">{s.reason || "The restaurant could not take this order. Please ask a waiter."}</p>
                 ) : (
                   <ol className="flex flex-col">
@@ -430,8 +546,8 @@ export default function GuestTablePage() {
                     </li>
                   ))}
                   <li className="flex justify-between font-extrabold pt-1">
-                    <span>Total</span>
-                    <span>{money(s.total)}</span>
+                    <span>{s.pay === "online" ? (s.paid ? "Paid online ✓" : "To pay (with tax)") : "Total"}</span>
+                    <span>{money(s.paid ?? s.total)}</span>
                   </li>
                 </ul>
               </article>

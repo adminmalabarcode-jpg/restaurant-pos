@@ -81,7 +81,7 @@ export default function QrOrdersPage() {
   }, [supabase, restaurant.id, load]);
 
   const pending = useMemo(() => orders.filter((o) => o.status === "pending").reverse(), [orders]);
-  const done = useMemo(() => orders.filter((o) => o.status !== "pending").slice(0, 20), [orders]);
+  const done = useMemo(() => orders.filter((o) => o.status === "accepted" || o.status === "rejected").slice(0, 20), [orders]);
 
   async function accept(o: QrOrderRow) {
     setBusy(o.id);
@@ -190,7 +190,7 @@ export default function QrOrdersPage() {
               <li key={o.id} className="flex items-center gap-3 px-4 py-3 text-sm">
                 <span className="font-bold w-16">T {tables[o.table_id] ?? "?"}</span>
                 <span className="flex-1 truncate text-muted">{o.items.map((x) => `${x.qty} ${x.name}`).join(", ")}</span>
-                <span className={`font-bold ${o.status === "accepted" ? "text-ok" : "text-[#B42318]"}`}>{o.status === "accepted" ? "Sent" : "Not taken"}</span>
+                <span className={`font-bold ${o.status === "accepted" ? "text-ok" : "text-[#B42318]"}`}>{o.status === "accepted" ? (o.pay === "online" ? "Paid online ✓" : "Sent") : "Not taken"}</span>
               </li>
             ))}
           </ul>
