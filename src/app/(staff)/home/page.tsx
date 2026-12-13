@@ -10,6 +10,7 @@ import { hourLabel, METHOD_LABEL, type DayReport } from "@/lib/report-types";
 import { ORDER_TYPE_LABEL, type OrderType } from "@/lib/types";
 import { navFor } from "@/lib/nav";
 import { AlertList, PhoneTools } from "@/components/shell/Shell";
+import { GettingStarted } from "@/components/GettingStarted";
 
 type Period = "today" | "yesterday" | "week";
 const PERIODS: { key: Period; label: string }[] = [
@@ -142,6 +143,8 @@ export default function HomePage() {
           )}
         </div>
       </header>
+
+      <GettingStarted />
 
       {error && <p role="alert" className="text-sm font-semibold text-nonveg">{error}</p>}
 

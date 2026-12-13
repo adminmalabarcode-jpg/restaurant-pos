@@ -163,6 +163,38 @@ section[id]{scroll-margin-top:80px}
 <a class="pill" href="tel:+916282559238" style="background: #fff; color: #141414">Call now</a>
 </div>
 </div>
+<form id="demo" class="card" style="margin-top: 16px; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; align-items: end" novalidate>
+<div style="grid-column: 1 / -1"><p class="eyebrow" style="margin: 0 0 4px">Or leave your number</p><p style="margin: 0; color: #3a3a3a">We call you back within a working day to book the demo.</p></div>
+<label class="fld">Your name<input name="name" required autocomplete="name" maxlength="80"></label>
+<label class="fld">Phone / WhatsApp<input name="phone" required type="tel" autocomplete="tel" inputmode="tel" maxlength="20"></label>
+<label class="fld">Business<select name="type"><option value="">Choose</option><option value="restaurant">Restaurant / café</option><option value="retail">Shop</option><option value="salon">Salon / spa</option><option value="lodge">Lodge / hotel</option><option value="clinic">Clinic</option><option value="other">Other</option></select></label>
+<label class="fld">Town / city<input name="city" autocomplete="address-level2" maxlength="60"></label>
+<label style="position: absolute; left: -9999px" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
+<button class="pill" type="submit" style="background: #141414; color: #fff; border: 0; cursor: pointer; font-family: inherit">Request a free demo</button>
+<p id="demo-msg" role="status" style="grid-column: 1 / -1; margin: 0; font-weight: 600"></p>
+</form>
+<style>
+.fld{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600;color:#141414}
+.fld input,.fld select{min-height:48px;border-radius:14px;border:1px solid #d8d8d2;padding:0 14px;font:inherit;font-weight:400;background:#fff;box-sizing:border-box}
+.fld input:focus,.fld select:focus{outline:3px solid #f97316;outline-offset:1px}
+</style>
+<script>
+document.getElementById("demo").addEventListener("submit", async function (e) {
+  e.preventDefault();
+  var f = e.target, msg = document.getElementById("demo-msg"), btn = f.querySelector("button");
+  var data = Object.fromEntries(new FormData(f).entries());
+  if (!data.name || !data.phone) { msg.textContent = "Please enter your name and phone number."; msg.style.color = "#b42318"; return; }
+  btn.disabled = true; msg.textContent = "Sending…"; msg.style.color = "#3a3a3a";
+  try {
+    var r = await fetch("https://app.malabarcode.com/api/leads", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
+    var j = await r.json().catch(function () { return {}; });
+    if (!r.ok) throw new Error(j.error || "Could not send");
+    f.reset(); msg.textContent = "Thank you! We will call you soon."; msg.style.color = "#16743a";
+  } catch (err) {
+    msg.textContent = (err && err.message) || "Could not send. Please WhatsApp us instead."; msg.style.color = "#b42318";
+  } finally { btn.disabled = false; }
+});
+</script>
 </section>
 
 <footer style="border-top: 1px solid #e4e4e0">
