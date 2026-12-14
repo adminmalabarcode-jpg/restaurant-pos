@@ -271,6 +271,7 @@ export interface MenuItem {
   short_code?: string | null;
   salt?: string | null;
   schedule?: "H" | "H1" | "X" | null;
+  created_at?: string;
 }
 
 export type TaxCategory = "standard" | "zero" | "exempt" | "out_of_scope";
