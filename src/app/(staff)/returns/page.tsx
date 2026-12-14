@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Plus, Printer, RotateCcw } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useStaff } from "@/lib/staff-context";
+import { ShopReturn } from "@/components/shop/ShopReturn";
 import { useNotify } from "@/components/Notify";
 import { errorText, money } from "@/lib/format";
 
@@ -20,6 +21,12 @@ interface Ret {
 const REFUND: Record<string, string> = { khata: "Off khata", cash: "Cash back", upi: "UPI back", exchange: "Exchange" };
 
 export default function ReturnsPage() {
+  const { restaurant } = useStaff();
+  if (restaurant.business_type === "retail" && !(typeof window !== "undefined" && window.location.search.includes("classic=1"))) return <ShopReturn />;
+  return <PastReturns />;
+}
+
+function PastReturns() {
   const supabase = supabaseBrowser();
   const { restaurant, can } = useStaff();
   const { toast } = useNotify();

@@ -146,6 +146,13 @@ export function ShopProducts() {
   // Open the product named in the address (?item=…), e.g. from Stock.
   useEffect(() => {
     if (loading || sel) return;
+    const nw = new URLSearchParams(window.location.search).get("new");
+    if (nw && can("menu")) {
+      const d = draftOf(null, [], false);
+      setSel("new");
+      setDraft({ ...d, barcode: nw, autoCode: false, has_variants: false, sizes: [], colours: [], cells: {} });
+      return;
+    }
     const id = new URLSearchParams(window.location.search).get("item");
     const it = id ? items.find((i) => i.id === id) : null;
     if (it) open(it.parent_id ? items.find((i) => i.id === it.parent_id) ?? it : it);

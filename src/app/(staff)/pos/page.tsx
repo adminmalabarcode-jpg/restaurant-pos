@@ -438,6 +438,19 @@ function PosScreen() {
     }
   }
 
+  // Codes scanned on the phone's Scan screen arrive as ?scan=a,b,c.
+  const scanParam = params.get("scan");
+  const [scanDone, setScanDone] = useState(false);
+  useEffect(() => {
+    if (!scanParam || scanDone || loading || !items.length) return;
+    setScanDone(true);
+    (async () => {
+      for (const c of scanParam.split(",").filter(Boolean)) await scanCode(c);
+      router.replace("/pos");
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scanParam, loading, items.length]);
+
   /** A code from the scanner gun, the camera or typed: product barcode, short code, scale label or IMEI. */
   async function scanCode(raw: string): Promise<boolean> {
     const code = raw.trim();

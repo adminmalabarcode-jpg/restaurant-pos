@@ -479,6 +479,10 @@ begin
   v_rest := v_total - v_use;
   v_pay := case when v_use > 0 then jsonb_build_array(jsonb_build_object('method', 'exchange', 'amount', v_use)) else '[]'::jsonb end;
   if v_rest > 0 then
+    -- One way to pay and no amount: it pays whatever is left.
+    if jsonb_typeof(p_pay) = 'array' and jsonb_array_length(p_pay) = 1 and (p_pay -> 0 ->> 'amount') is null then
+      p_pay := jsonb_build_array(jsonb_build_object('method', p_pay -> 0 ->> 'method', 'amount', v_rest));
+    end if;
     if coalesce((select sum((e ->> 'amount')::numeric) from jsonb_array_elements(coalesce(p_pay, '[]')) e), 0) <> v_rest then
       raise exception 'Take % more from the customer', v_rest;
     end if;

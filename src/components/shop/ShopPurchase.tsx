@@ -88,6 +88,25 @@ export function ShopPurchase() {
     const p = new URLSearchParams(window.location.search);
     const s = p.get("supplier");
     if (s) setSupId(s);
+    const sc = p.get("scan");
+    if (sc && items.length && !rows.length) {
+      const out: Row[] = [];
+      for (const code of sc.split(",").filter(Boolean)) {
+        const it = items.find((i) => i.barcode === code);
+        if (!it) {
+          // An IMEI scanned on the phone: one more piece of that model, with its number.
+          continue;
+        }
+        const pid = it.parent_id;
+        const ex = out.find((r) => r.item.id === (pid ?? it.id));
+        if (ex) {
+          if (pid) ex.byKid[it.id] = String(n(ex.byKid[it.id] ?? "") + 1);
+          else ex.qty = String(n(ex.qty) + 1);
+        } else out.push(rowFor(it, "1"));
+      }
+      setRows(out);
+      setStep(2);
+    }
     const o = p.get("order");
     if (o && orders.length && items.length && !orderId) {
       const ord = orders.find((x) => x.id === o);
