@@ -5,6 +5,7 @@ import {
   ListOrdered, Stethoscope, NotebookPen, FlaskConical, Pill, ShieldCheck, ClipboardCheck, Smartphone, LifeBuoy, CreditCard, QrCode,
 } from "lucide-react";
 import { clinicOf } from "@/lib/clinic";
+import { Barcode as BarcodeIcon, Route, Store, Factory, Undo2 } from "lucide-react";
 import type { Restaurant, Settings } from "@/lib/types";
 import type { Perm } from "@/lib/permissions";
 import { termsOf } from "@/lib/business";
@@ -70,6 +71,8 @@ export function navFor({ restaurant, settings, can, isOwner, openBills = 0, supp
     on ? [{ href, label, short, help, icon, group, tone: g(group), badge }] : [];
 
   if (restaurant.business_type === "clinic") return clinicNav({ settings, can, isOwner, reportsOn, customersOn, item, supportUnread });
+  if (restaurant.business_type === "retail")
+    return shopNav({ can, isOwner, reportsOn, customersOn, stockOn, khataOn, quotesOn, returnsOn, vatOn, item, openBills, supportUnread });
 
   const homeOn = reportsOn;
   const items: NavItem[] = [
@@ -171,4 +174,47 @@ function clinicNav({ settings, can, isOwner, reportsOn, customersOn, item, suppo
 export function qrOrderingOn(restaurant: Restaurant, settings: Settings) {
   const allowed = (restaurant.allowed_modules as unknown as Record<string, boolean> | undefined)?.qr_order === true;
   return allowed && restaurant.business_type === "restaurant" && (settings.qr?.mode ?? "off") !== "off";
+}
+
+export const SHOP_GROUP_LABEL: Record<string, string> = { Sell: "Sell", Customers: "Customers", Stock: "Stock", Money: "Money", Setup: "Shop" };
+
+/** Shops of every kind: selling, stock and suppliers first. */
+function shopNav({ can, isOwner, reportsOn, customersOn, stockOn, khataOn, quotesOn, returnsOn, vatOn, item, openBills = 0, supportUnread = 0 }: {
+  can: (p: Perm) => boolean; isOwner: boolean; reportsOn: boolean; customersOn: boolean; stockOn: boolean; khataOn: boolean; quotesOn: boolean; returnsOn: boolean; vatOn: boolean;
+  item: ItemFn; openBills?: number; supportUnread?: number;
+}) {
+  const buyOn = stockOn && can("stock");
+  const items: NavItem[] = [
+    ...item(reportsOn, "/home", "Home", "Home", "Today: sales, profit, money owed, what needs you", House, "Sell"),
+    ...item(can("billing"), "/pos", "New sale", "Sale", "Scan or tap, then take payment", ReceiptText, "Sell"),
+    ...item(can("billing") || can("settle"), "/held", "Bills", "Bills", "Open, paid today and cancelled bills", ClipboardList, "Sell", openBills),
+    ...item(returnsOn, "/returns", "Returns & exchange", "Returns", "Swap a size, give money back, credit notes", Undo2, "Sell"),
+    ...item(quotesOn, "/quotes", "Quotations", "Quotes", "Quotes that turn into bills", FileText, "Sell"),
+    ...item(quotesOn, "/challans", "Delivery challans", "Challans", "Vehicle, driver, site delivery", Truck, "Sell"),
+    ...item(true, "/menu", "Products", "Products", "Prices, sizes and colours, stock by item", Package, "Stock"),
+    ...item(can("menu") || can("stock"), "/barcodes", "Barcodes & labels", "Labels", "Every product has a barcode; print tags", BarcodeIcon, "Stock"),
+    ...item(stockOn, "/stock", "Stock", "Stock", "Low, sold out, expiring, order list", BarChart3, "Stock"),
+    ...item(buyOn, "/purchases", "Purchases", "Purchase", "What came in from suppliers", Store, "Stock"),
+    ...item(buyOn, "/suppliers", "Suppliers", "Suppliers", "What you owe, pay, order on WhatsApp", Factory, "Stock"),
+    ...item(customersOn, "/customers", "Customers", "Customers", "Phone, visits and spend", Users, "Money"),
+    ...item(khataOn, "/khata", "Customers & credit", "Credit", "Who owes you, collect, remind", BookOpen, "Money"),
+    ...item(can("shift"), "/shift", "Cash shift", "Shift", "Open, cash in/out, close and count", Wallet, "Money"),
+    ...item(reportsOn, "/reports", "Reports", "Reports", "Sales, profit, top items; PDF, Excel, CSV", BarChart3, "Money"),
+    ...item(vatOn, "/vat", "VAT return", "VAT", "Form 201 figures, due dates", Landmark, "Money"),
+    ...item(can("menu"), "/shop-type", "Shop type & setup", "Shop type", "What you sell and what the app asks", Store, "Setup"),
+    ...item(true, "/how-it-works", "How it works", "Guide", "Eight steps of a shop day", Route, "Setup"),
+    ...item(isOwner, "/staff", "Staff", "Staff", "Logins, jobs and permissions", UserCog, "Setup"),
+    ...item(true, "/settings", "Settings", "Settings", "Features, printing, tax, colours", SettingsIcon, "Setup"),
+    ...item(isOwner, "/plan", "Plan and billing", "Plan", "Pay for Malabar Code, invoices", CreditCard, "Setup"),
+    ...item(true, "/help", "Help and support", "Help", "Ask for help, see replies from support", LifeBuoy, "Setup", supportUnread || undefined),
+  ];
+  const has = (h: string) => items.some((i) => i.href === h);
+  const phoneTabs = ["/home", "/stock", "/purchases"].filter(has).slice(0, 4);
+  const primary = ["/home", "/pos", "/held", "/menu", "/stock", "/purchases", "/reports"].filter(has).slice(0, 7);
+  const allowed = (pathname: string) => {
+    const first = "/" + (pathname.split("/")[1] ?? "");
+    return first === "/more" || first === "/scan" || items.some((i) => i.href === first);
+  };
+  const firstPage = reportsOn ? "/home" : items.find((i) => i.href !== "/home")?.href ?? "/more";
+  return { items, phoneTabs, primary, allowed, firstPage };
 }

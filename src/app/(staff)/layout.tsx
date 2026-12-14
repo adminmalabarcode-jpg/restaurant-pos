@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ChefHat, X } from "lucide-react";
-import { navFor, qrOrderingOn } from "@/lib/nav";
+import { navFor, qrOrderingOn, SHOP_GROUP_LABEL } from "@/lib/nav";
 import { SideBar, PhoneNav } from "@/components/shell/Shell";
 import { AlertsProvider } from "@/lib/useAlerts";
 import { supabaseBrowser } from "@/lib/supabase/client";
@@ -383,7 +383,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
     <StaffContext.Provider value={ctx}>
       <AlertsProvider>
       <div className="min-h-screen bg-sand md:flex">
-        <SideBar nav={nav} firstPage={firstPage} onSignOut={signOut} />
+        <SideBar nav={nav} firstPage={firstPage} onSignOut={signOut} groupLabels={state.restaurant.business_type === "retail" ? SHOP_GROUP_LABEL : undefined} />
 
         <div className="flex-1 min-w-0 pb-[var(--tabbar-space)] md:pt-3">
           <PlanBanner restaurant={state.restaurant} support={support} isOwner={isOwner} />
