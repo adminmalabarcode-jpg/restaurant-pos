@@ -138,7 +138,8 @@ export default function CalendarPage() {
     return cols;
   }, [stylists, visible]);
   const waiting = visible.filter((a) => a.status === "arrived");
-  const online = visible.filter((a) => a.source === "online").length;
+  // Online bookings still to come: done, cancelled and no-show ones drop out, so the chip clears as the day goes.
+  const online = visible.filter((a) => a.source === "online" && !["done", "cancelled", "no_show"].includes(a.status)).length;
   const week = Array.from({ length: 7 }, (_, i) => addDays(day, i - 3));
 
   function newAt(stylistId: string, min: number, walkin = false) {
