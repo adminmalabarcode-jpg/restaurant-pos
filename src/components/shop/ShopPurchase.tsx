@@ -245,14 +245,14 @@ export function ShopPurchase() {
         </div>
       </div>
       <div className="grid grid-cols-2 gap-2.5">
-        <label className="flex flex-col gap-1"><span className={label}>Their bill no.</span><input value={billNo} onChange={(e) => setBillNo(e.target.value)} placeholder="RD/24/1187" className={input} /></label>
-        <label className="flex flex-col gap-1"><span className={label}>Bill date</span><input type="date" value={billDate} max={todayLocal()} onChange={(e) => { setBillDate(e.target.value); setDue(shiftDate(e.target.value, 30)); }} className={input} /></label>
+        <label className="flex flex-col gap-1 min-w-0"><span className={label}>Their bill no.</span><input value={billNo} onChange={(e) => setBillNo(e.target.value)} placeholder="RD/24/1187" className={input} /></label>
+        <label className="flex flex-col gap-1 min-w-0"><span className={label}>Bill date</span><input type="date" value={billDate} max={todayLocal()} onChange={(e) => { setBillDate(e.target.value); setDue(shiftDate(e.target.value, 30)); }} className={input} /></label>
       </div>
     </section>
   );
 
   return (
-    <div className="pb-32 md:pb-8 max-w-[1240px] mx-auto px-4 md:px-8 pt-4 md:pt-6 flex flex-col gap-4">
+    <div className="pb-48 md:pb-8 max-w-[1240px] mx-auto px-4 md:px-8 pt-4 md:pt-6 flex flex-col gap-4">
       <header className="mc-rise flex flex-wrap items-end justify-between gap-3">
         <div>
           <div className="md:hidden text-xs font-extrabold text-muted">Step {step} of 3</div>
@@ -405,7 +405,7 @@ export function ShopPurchase() {
       </div>
 
       {/* Phone: step buttons */}
-      <div className="md:hidden fixed left-3 right-3 bottom-[calc(86px+env(safe-area-inset-bottom))] z-30 flex gap-2">
+      <div className="md:hidden fixed left-3 right-3 bottom-[calc(132px+env(safe-area-inset-bottom))] z-30 flex gap-2">
         {step > 1 && <button type="button" onClick={() => setStep(step - 1)} className="h-14 px-5 rounded-2xl bg-white border border-line font-bold">Back</button>}
         {step < 3 ? (
           <button type="button" onClick={() => setStep(step + 1)} className="flex-1 h-14 rounded-2xl bg-sidebar text-white font-extrabold flex items-center justify-between px-5">
