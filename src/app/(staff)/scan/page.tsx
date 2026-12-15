@@ -117,7 +117,7 @@ export default function ScanPage() {
         ))}
       </div>
 
-      <div className="flex-1 px-4 pt-4 pb-40 flex flex-col gap-2">
+      <div className="flex-1 px-4 pt-4 pb-52 flex flex-col gap-2">
         {typing && (
           <form onSubmit={(e) => { e.preventDefault(); if (typed.trim()) onCode(typed); setTyped(""); setTyping(false); }} className="flex gap-2 mc-rise">
             <input autoFocus aria-label="Type the code" value={typed} onChange={(e) => setTyped(e.target.value)} inputMode="numeric" placeholder="Type the barcode or IMEI" className="flex-1 h-12 rounded-2xl border border-line px-4 font-mono" />
@@ -149,7 +149,7 @@ export default function ScanPage() {
       </div>
 
       {hits.length > 0 && (
-        <button type="button" onClick={finish} className={`fixed left-3 right-3 md:left-1/2 md:-translate-x-1/2 md:w-[520px] bottom-[calc(86px+env(safe-area-inset-bottom))] md:bottom-6 z-30 h-[60px] rounded-2xl px-5 flex items-center justify-between font-extrabold text-white mc-rise ${mode === 0 ? "bg-[#C2410C]" : "bg-sidebar"}`}>
+        <button type="button" onClick={finish} className={`fixed left-3 right-3 md:left-1/2 md:-translate-x-1/2 md:w-[520px] bottom-[calc(132px+env(safe-area-inset-bottom))] md:bottom-6 z-30 h-[60px] rounded-2xl px-5 flex items-center justify-between font-extrabold text-white mc-rise ${mode === 0 ? "bg-[#C2410C]" : "bg-sidebar"}`}>
           <span>{mode === 0 ? `${count} item${count === 1 ? "" : "s"}` : mode === 1 ? `Checked ${hits.length}` : `Received ${fmtQty(count)}`}</span>
           <span>{mode === 0 ? `Pay ${money(total)}` : mode === 1 ? "Done" : "Next: purchase"}</span>
         </button>

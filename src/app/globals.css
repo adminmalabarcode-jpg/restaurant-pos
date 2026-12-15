@@ -282,3 +282,7 @@ button:disabled {
 @keyframes mc-out { from { transform: translateY(-40px); opacity: 0; } to { transform: none; opacity: 1; } }
 .mc-cta { animation: mc-cta 2.4s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .mc-cta { animation: none !important; } }
+
+/* iPhone date fields keep their own width; let them fit the column. */
+input[type="date"], input[type="month"] { -webkit-appearance: none; appearance: none; min-width: 0; max-width: 100%; display: block; }
+input[type="date"]::-webkit-date-and-time-value, input[type="month"]::-webkit-date-and-time-value { text-align: left; }

@@ -3,12 +3,12 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Camera, ClipboardList, Search, Trash2, Undo2, X } from "lucide-react";
+import { Camera, Check, ClipboardList, Plus, Search, Trash2, Undo2, X } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useStaff } from "@/lib/staff-context";
 import { errorText, money, todayLocal, shiftDate } from "@/lib/format";
 import { fmtQty } from "@/lib/business";
-import { kindFeatures } from "@/lib/shopKinds";
+import { COLOURS, DECIMAL_UNITS, kindFeatures } from "@/lib/shopKinds";
 import type { MenuItem } from "@/lib/types";
 import { useNotify } from "@/components/Notify";
 import { Sheet } from "@/components/Sheet";
@@ -63,8 +63,10 @@ export function ShopPurchase() {
   const [orderId, setOrderId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [step, setStep] = useState(1);
   const [newSup, setNewSup] = useState(false);
+  const [pickSup, setPickSup] = useState(false);
+  const [quick, setQuick] = useState<string | null>(null);
+  const [usual, setUsual] = useState<string[]>([]);
   const [showOrders, setShowOrders] = useState(false);
   const [returning, setReturning] = useState(false);
   const [cam, setCam] = useState<"" | "item" | string>("");
@@ -105,7 +107,6 @@ export function ShopPurchase() {
         } else out.push(rowFor(it, "1"));
       }
       setRows(out);
-      setStep(2);
     }
     const o = p.get("order");
     if (o && orders.length && items.length && !orderId) {
@@ -116,6 +117,21 @@ export function ShopPurchase() {
   }, [orders.length, items.length]);
 
   const sup = sups.find((s) => s.id === supId);
+
+  // What this supplier usually sends, newest first, so it can be added with one tap.
+  useEffect(() => {
+    if (!supId) return setUsual([]);
+    supabase.from("purchase_items").select("item_id, purchases!inner(supplier_id, created_at)").eq("purchases.supplier_id", supId).limit(300).then(({ data }) => {
+      const ids: string[] = [];
+      ((data ?? []) as { item_id: string | null }[]).forEach((r) => {
+        if (!r.item_id) return;
+        const it = items.find((i) => i.id === r.item_id);
+        const top = it?.parent_id ?? r.item_id;
+        if (!ids.includes(top)) ids.push(top);
+      });
+      setUsual(ids.slice(0, 12));
+    });
+  }, [supabase, supId, items]);
   const tops = useMemo(() => items.filter((i) => !i.parent_id), [items]);
 
   function rowFor(item: MenuItem, qty = ""): Row {
@@ -231,37 +247,33 @@ export function ShopPurchase() {
   const owedAfter = (sup?.balance ?? 0) + total - paid;
 
   const supplierCard = (
-    <section aria-label="Supplier and bill" className={`${card} p-4 flex flex-col gap-3 ${step === 1 ? "" : "hidden"} md:flex`}>
-      <div className="flex items-center gap-3">
-        <span className="size-12 rounded-2xl bg-sidebar text-[#FDBA74] grid place-items-center font-extrabold">{sup ? initials(sup.name) : "?"}</span>
-        <div className="flex-1 min-w-0">
-          <span className={label}>Supplier</span>
-          <select aria-label="Supplier" value={supId} onChange={(e) => (e.target.value === "+" ? setNewSup(true) : setSupId(e.target.value))} className="w-full h-10 bg-transparent font-extrabold text-[17px] outline-none -ml-1">
-            <option value="">Choose a supplier…</option>
-            {sups.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-            <option value="+">+ New supplier</option>
-          </select>
-          {sup && <p className="text-xs text-ink-2">You owe {money(sup.balance)}</p>}
-        </div>
-      </div>
+    <section aria-label="Supplier and bill" className={`${card} p-4 flex flex-col gap-3`}>
+      <span className={label}>1 · Supplier and bill</span>
+      <button type="button" onClick={() => setPickSup(true)} className="mc-tap w-full flex items-center gap-3 rounded-2xl border border-[#E3DACE] bg-[#FBF8F4] p-2.5 text-left">
+        <span className="size-11 shrink-0 rounded-xl bg-sidebar text-[#FDBA74] grid place-items-center font-extrabold text-sm">{sup ? initials(sup.name) : "?"}</span>
+        <span className="flex-1 min-w-0">
+          <b className="block text-[16px] truncate">{sup ? sup.name : "Choose a supplier"}</b>
+          <span className="block text-xs text-ink-2 truncate">{sup ? (sup.balance > 0 ? `You owe ${money(sup.balance)}` : "Nothing owed") : "Tap to pick, or add a new one"}</span>
+        </span>
+        <span className="text-xs font-extrabold text-brand shrink-0 pr-1">{sup ? "Change" : "Pick"}</span>
+      </button>
       <div className="grid grid-cols-2 gap-2.5">
-        <label className="flex flex-col gap-1"><span className={label}>Their bill no.</span><input value={billNo} onChange={(e) => setBillNo(e.target.value)} placeholder="RD/24/1187" className={input} /></label>
-        <label className="flex flex-col gap-1"><span className={label}>Bill date</span><input type="date" value={billDate} max={todayLocal()} onChange={(e) => { setBillDate(e.target.value); setDue(shiftDate(e.target.value, 30)); }} className={input} /></label>
+        <label className="flex flex-col gap-1 min-w-0"><span className={label}>Their bill no.</span><input value={billNo} onChange={(e) => setBillNo(e.target.value)} placeholder="RD/24/1187" className={input} /></label>
+        <label className="flex flex-col gap-1 min-w-0"><span className={label}>Bill date</span><input type="date" value={billDate} max={todayLocal()} onChange={(e) => { setBillDate(e.target.value); setDue(shiftDate(e.target.value, 30)); }} className={input} /></label>
       </div>
     </section>
   );
 
   return (
-    <div className="pb-32 md:pb-8 max-w-[1240px] mx-auto px-4 md:px-8 pt-4 md:pt-6 flex flex-col gap-4">
+    <div className="pb-48 md:pb-8 max-w-[1240px] mx-auto px-4 md:px-8 pt-4 md:pt-6 flex flex-col gap-4">
       <header className="mc-rise flex flex-wrap items-end justify-between gap-3">
         <div>
-          <div className="md:hidden text-xs font-extrabold text-muted">Step {step} of 3</div>
           <h1 className="font-display font-medium text-[30px] md:text-[40px] leading-none tracking-[-0.02em]">New purchase</h1>
           <p className="mt-1.5 text-sm text-ink-2 hidden md:block">Enter what came in from a supplier. Stock goes up when you save.</p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => setShowOrders(true)} disabled={!orders.length} className={btnLight}><ClipboardList size={17} aria-hidden />From an order sent{orders.length ? ` (${orders.length})` : ""}</button>
-          <button type="button" onClick={() => setReturning(true)} className={btnLight}><Undo2 size={17} aria-hidden />Return goods to supplier</button>
+        <div className="grid grid-cols-2 md:flex gap-2 w-full md:w-auto">
+          <button type="button" onClick={() => setShowOrders(true)} disabled={!orders.length} className={`${btnLight} !h-11 !px-3 !text-[13px] min-w-0`}><ClipboardList size={16} aria-hidden className="shrink-0" /><span className="truncate">From an order{orders.length ? ` (${orders.length})` : ""}</span></button>
+          <button type="button" onClick={() => setReturning(true)} className={`${btnLight} !h-11 !px-3 !text-[13px] min-w-0`}><Undo2 size={16} aria-hidden className="shrink-0" /><span className="truncate">Return to supplier</span></button>
         </div>
       </header>
 
@@ -272,9 +284,9 @@ export function ShopPurchase() {
         <div className="flex flex-col gap-4 min-w-0">
           {supplierCard}
 
-          <section aria-label="Items received" className={`${card} p-4 flex flex-col gap-3 ${step === 2 ? "" : "hidden"} md:flex`}>
+          <section aria-label="Items received" className={`${card} p-4 flex flex-col gap-3`}>
             <div className="flex items-center justify-between gap-2">
-              <h2 className="font-extrabold text-[17px]">Items received</h2>
+              <span className={label}>2 · What came in</span>
               {pieces > 0 && <span className="text-sm text-ink-2">{fmtQty(pieces)} pieces · <b className="text-ink">{money(sub)}</b></span>}
             </div>
             <div className="relative">
@@ -283,15 +295,34 @@ export function ShopPurchase() {
                 <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && q.trim()) { e.preventDefault(); if (found.length === 1) add(found[0]!); else scanned(q); } }} placeholder="Scan or type a product" className="flex-1 min-w-0 outline-none bg-transparent !shadow-none" />
                 <button type="button" aria-label="Scan with the camera" onClick={() => setCam("item")} className="size-9 -mr-2 rounded-full bg-sidebar text-[#FDBA74] grid place-items-center"><Camera size={16} /></button>
               </label>
-              {found.length > 0 && (
-                <ul className={`${card} absolute z-10 left-0 right-0 mt-1 p-1.5 shadow-lg`}>
+              {q.trim() && (
+                <ul className={`${card} absolute z-20 left-0 right-0 mt-1 p-1.5 shadow-lg max-h-[320px] overflow-auto`}>
                   {found.map((i) => <li key={i.id}><button type="button" onClick={() => add(i)} className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-sand text-sm flex justify-between gap-2"><b className="truncate">{i.name}</b><span className="text-ink-2 shrink-0">{i.has_variants ? "sizes" : `cost ${money(i.cost_price ?? 0)}`}</span></button></li>)}
+                  <li><button type="button" onClick={() => { setQuick(q.trim()); setQ(""); }} className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-[#FFF4E8] text-sm font-extrabold text-brand flex items-center gap-2"><Plus size={16} aria-hidden />Add new product “{q.trim()}”</button></li>
                 </ul>
               )}
             </div>
+            {usual.length > 0 && (
+              <div>
+                <span className="text-xs font-bold text-muted">Usually from {sup?.name}: tap to add</span>
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  {usual.map((id) => {
+                    const it = items.find((i) => i.id === id);
+                    if (!it) return null;
+                    const on = rows.some((r) => r.item.id === id);
+                    return (
+                      <button key={id} type="button" onClick={() => add(it)} className={`mc-tap h-9 px-3 rounded-full text-xs font-bold border inline-flex items-center gap-1 max-w-full ${on ? "bg-sidebar text-white border-sidebar" : "bg-white border-line"}`}>
+                        {on ? <Check size={13} aria-hidden /> : <Plus size={13} aria-hidden />}<span className="truncate">{it.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+            <button type="button" onClick={() => setQuick("")} className="self-start text-sm font-extrabold text-brand inline-flex items-center gap-1.5"><Plus size={16} aria-hidden />New product (not in your list yet)</button>
 
             {rows.length === 0 ? (
-              <p className="text-sm text-ink-2 py-6 text-center">Nothing yet. Scan the barcode on each item, or search by name. <Link href="/menu" className="font-bold text-brand">New product?</Link></p>
+              <p className="text-sm text-ink-2 py-4 text-center">Nothing yet. Scan the barcode on each item, search by name, or add a new product.</p>
             ) : (
               <ul className="flex flex-col gap-2.5">
                 {rows.map((r, i) => {
@@ -371,7 +402,8 @@ export function ShopPurchase() {
           </section>
         </div>
 
-        <aside aria-label="Bill total and payment" className={`${card} p-4 flex flex-col gap-3 lg:sticky lg:top-[calc(var(--topbar-h)+16px)] ${step === 3 ? "" : "hidden"} md:flex`}>
+        <aside aria-label="Bill total and payment" className={`${card} p-4 flex flex-col gap-3 lg:sticky lg:top-[calc(var(--topbar-h)+16px)]`}>
+          <span className={label}>3 · Total and payment</span>
           <dl className="flex flex-col gap-1.5 text-sm">
             <div className="flex justify-between"><dt className="text-ink-2">Items · {fmtQty(pieces)} pieces</dt><dd className="font-bold">{money(sub)}</dd></div>
             <div className="flex justify-between items-center"><dt className="text-ink-2">Discount on bill</dt><dd className="flex items-center gap-1">− ₹<input aria-label="Discount on bill" inputMode="decimal" value={discount} onChange={(e) => setDiscount(e.target.value.replace(/[^\d.]/g, ""))} placeholder="0" className="w-20 h-9 rounded-lg border border-line px-2 text-right" /></dd></div>
@@ -404,18 +436,12 @@ export function ShopPurchase() {
         </aside>
       </div>
 
-      {/* Phone: step buttons */}
-      <div className="md:hidden fixed left-3 right-3 bottom-[calc(86px+env(safe-area-inset-bottom))] z-30 flex gap-2">
-        {step > 1 && <button type="button" onClick={() => setStep(step - 1)} className="h-14 px-5 rounded-2xl bg-white border border-line font-bold">Back</button>}
-        {step < 3 ? (
-          <button type="button" onClick={() => setStep(step + 1)} className="flex-1 h-14 rounded-2xl bg-sidebar text-white font-extrabold flex items-center justify-between px-5">
-            <span>{step === 1 ? "Next: what came in" : "Next: pay supplier"}</span><span>{step === 2 ? money(total) : ""}</span>
-          </button>
-        ) : (
-          <button type="button" disabled={busy} onClick={save} className="flex-1 h-14 rounded-2xl bg-bright text-on-bright font-extrabold mc-cta">{busy ? "Saving…" : `Save · stock +${fmtQty(pieces)}`}</button>
-        )}
-      </div>
-      {step !== 3 && error && <p role="alert" className="md:hidden text-sm font-semibold text-nonveg">{error}</p>}
+      {/* Phone: save bar */}
+      {rows.length > 0 && (
+        <button type="button" disabled={busy} onClick={save} className="md:hidden fixed left-3 right-3 bottom-[calc(132px+env(safe-area-inset-bottom))] z-30 h-14 rounded-2xl bg-bright text-on-bright font-extrabold mc-cta flex items-center justify-between px-5 shadow-[0_14px_30px_-12px_rgba(194,65,12,.7)]">
+          <span>{busy ? "Saving…" : `Save · stock +${fmtQty(pieces)}`}</span><span>{money(total)}</span>
+        </button>
+      )}
 
       {done && (
         <DoneOverlay title="Purchase saved" sub={`${sup ? sup.name : "Purchase"}${billNo ? ` bill ${billNo}` : ""}`} onClose={() => router.push("/purchases")}>
@@ -430,6 +456,23 @@ export function ShopPurchase() {
         </DoneOverlay>
       )}
 
+      {pickSup && (
+        <SupplierPicker sups={sups} current={supId} onClose={() => setPickSup(false)} onPick={(id) => { setSupId(id); setPickSup(false); }} onNew={() => { setPickSup(false); setNewSup(true); }} />
+      )}
+      {quick !== null && (
+        <QuickProduct name={quick} onClose={() => setQuick(null)} onMade={async (id) => {
+          const { data } = await supabase.from("menu_items").select("*").eq("restaurant_id", restaurant.id).order("sort");
+          const list = ((data ?? []) as MenuItem[]).map((i) => ({ ...i, price: Number(i.price) }));
+          setItems(list);
+          const it = list.find((i) => i.id === id);
+          if (it) {
+            const kids = it.has_variants ? list.filter((k) => k.parent_id === it.id && k.is_available) : [];
+            setRows((rs) => [...rs, { ...rowFor(it), kids, cost: String(it.cost_price ?? ""), sell: String(it.price ?? ""), qty: it.has_variants ? "" : "1" }]);
+          }
+          setQuick(null);
+          toast(`${it?.name ?? "Product"} added with a barcode. Enter how many came in.`);
+        }} />
+      )}
       {newSup && <SupplierSheet onClose={() => setNewSup(false)} onDone={async (id) => { await loadSups(); if (id) setSupId(id); setNewSup(false); }} />}
       {showOrders && (
         <Sheet title="From an order sent" onClose={() => setShowOrders(false)}>
@@ -538,6 +581,110 @@ function ReturnToSupplier({ items, sups, supId, onClose, onDone }: { items: Menu
       {lines.length > 0 && <p className="text-sm text-ink-2">About <b className="text-ink">{money(total)}</b> comes off what you owe, at cost with GST.</p>}
       {error && <p role="alert" className="text-sm font-semibold text-nonveg">{error}</p>}
       <button type="button" disabled={busy} onClick={save} className={btnBright}>{busy ? "Saving…" : "Send back · stock goes down"}</button>
+    </Sheet>
+  );
+}
+
+/** Pick who sent the goods: search, see what you owe each, or add a new supplier. */
+function SupplierPicker({ sups, current, onPick, onNew, onClose }: { sups: Sup[]; current: string; onPick: (id: string) => void; onNew: () => void; onClose: () => void }) {
+  const [q, setQ] = useState("");
+  const list = sups.filter((s) => !q.trim() || s.name.toLowerCase().includes(q.trim().toLowerCase()) || (s.phone ?? "").includes(q.trim()));
+  return (
+    <Sheet title="Choose a supplier" onClose={onClose}>
+      <input autoFocus aria-label="Search suppliers" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name or phone" className={input} />
+      <button type="button" onClick={onNew} className="mc-tap h-12 rounded-2xl border-2 border-dashed border-[#FDBA74] text-brand font-extrabold inline-flex items-center justify-center gap-2"><Plus size={17} aria-hidden />New supplier</button>
+      {list.length === 0 ? <p className="text-sm text-ink-2 text-center py-3">{sups.length ? "No supplier matches." : "No suppliers yet. Add the first one."}</p> : (
+        <ul className="flex flex-col gap-1.5">
+          {list.map((s) => (
+            <li key={s.id}>
+              <button type="button" onClick={() => onPick(s.id)} aria-current={s.id === current ? "true" : undefined} className={`mc-tap w-full flex items-center gap-3 rounded-2xl border p-2.5 text-left ${s.id === current ? "border-bright bg-[#FFF4E8]" : "border-line bg-white"}`}>
+                <span className="size-10 shrink-0 rounded-xl bg-sand grid place-items-center text-xs font-extrabold text-ink-2">{initials(s.name)}</span>
+                <span className="flex-1 min-w-0"><b className="block text-sm truncate">{s.name}</b>{s.phone && <span className="block text-xs text-ink-2">{s.phone}</span>}</span>
+                <span className={`text-xs font-bold shrink-0 ${s.balance > 0 ? "text-[#C2410C]" : "text-[#15803D]"}`}>{s.balance > 0 ? `Owe ${money(s.balance)}` : "Settled"}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Sheet>
+  );
+}
+
+/** A product that is not in the list yet: made here, with its barcode, and put straight on the purchase. */
+function QuickProduct({ name, onMade, onClose }: { name: string; onMade: (id: string) => void; onClose: () => void }) {
+  const supabase = supabaseBrowser();
+  const { restaurant, settings } = useStaff();
+  const f = kindFeatures(settings.shop_kind);
+  const [cats, setCats] = useState<{ id: string; name: string }[]>([]);
+  const [d, setD] = useState({ name, cat: "", cost: "", sell: "", mrp: "", unit: f.loose ? "kg" : f.rx ? "strip" : "nos", gst: "", sizes: f.variants ? "S, M, L, XL" : "", colours: "", sized: f.variants, serial: f.serials, batch: f.rx, loose: false });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    supabase.from("categories").select("id, name").eq("restaurant_id", restaurant.id).order("sort").then(({ data }) => setCats((data ?? []) as { id: string; name: string }[]));
+  }, [supabase, restaurant.id]);
+  const set = (p: Partial<typeof d>) => setD((x) => ({ ...x, ...p }));
+  const split = (t: string) => Array.from(new Set(t.split(/[,\n]+/).map((x) => x.trim()).filter(Boolean)));
+  const margin = n(d.sell) > 0 && d.cost ? Math.round(((n(d.sell) - n(d.cost)) / n(d.sell)) * 100) : null;
+
+  async function make() {
+    if (!d.name.trim()) return setError("Enter the product name.");
+    if (d.sell === "") return setError("Enter the selling price.");
+    const sizes = split(d.sizes), colours = split(d.colours);
+    if (d.sized && !sizes.length && !colours.length) return setError("Enter the sizes, like S, M, L, XL.");
+    setBusy(true);
+    setError("");
+    const loose = d.loose || DECIMAL_UNITS.includes(d.unit);
+    const { data, error } = await supabase.from("menu_items").insert({
+      restaurant_id: restaurant.id, name: d.name.trim(), price: n(d.sell), cost_price: d.cost === "" ? null : n(d.cost), mrp: d.mrp === "" ? null : n(d.mrp),
+      category_id: d.cat || null, unit: d.unit, allow_decimal: loose, tax_rate: d.gst === "" ? null : Number(d.gst), is_available: true, is_veg: true,
+      track_stock: true, serial_tracked: !d.sized && d.serial, batch_tracked: !d.sized && d.batch, sort: 9999,
+    }).select("id").single();
+    if (error) { setBusy(false); return setError(errorText(error)); }
+    const id = (data as { id: string }).id;
+    if (d.sized) {
+      const rows = (sizes.length ? sizes : [""]).flatMap((sz) => (colours.length ? colours : [""]).map((c) => ({ size: sz || null, colour: c || null, hex: COLOURS.find((x) => x[0].toLowerCase() === c.toLowerCase())?.[1] ?? null, opening: 0 })));
+      const { error: vErr } = await supabase.rpc("save_variants", { p_parent: id, p_rows: rows });
+      if (vErr) { setBusy(false); return setError(errorText(vErr)); }
+    }
+    setBusy(false);
+    onMade(id);
+  }
+
+  return (
+    <Sheet title="New product" onClose={onClose}>
+      <p className="text-sm text-ink-2">It gets its own barcode and goes on this purchase. Stock comes from the quantity you enter.</p>
+      <label className="flex flex-col gap-1"><span className={label}>Name</span><input autoFocus value={d.name} onChange={(e) => set({ name: e.target.value })} placeholder="Linen kurta" className={input} /></label>
+      <div className="grid grid-cols-2 gap-2.5">
+        <label className="flex flex-col gap-1 min-w-0"><span className={label}>Cost price</span><input inputMode="decimal" value={d.cost} onChange={(e) => set({ cost: e.target.value.replace(/[^\d.]/g, "") })} placeholder="₹ 0" className={input} /></label>
+        <label className="flex flex-col gap-1 min-w-0"><span className={label}>Selling price</span><input inputMode="decimal" value={d.sell} onChange={(e) => set({ sell: e.target.value.replace(/[^\d.]/g, "") })} placeholder="₹ 0" className={input} /></label>
+      </div>
+      {margin !== null && <p className="text-xs text-ink-2 -mt-1">Margin <b className={margin > 0 ? "text-[#15803D]" : "text-[#B91C1C]"}>{margin}%</b></p>}
+      <div className="grid grid-cols-2 gap-2.5">
+        <label className="flex flex-col gap-1 min-w-0"><span className={label}>Category</span>
+          <select value={d.cat} onChange={(e) => set({ cat: e.target.value })} className={input}><option value="">None</option>{cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+        </label>
+        <label className="flex flex-col gap-1 min-w-0"><span className={label}>GST</span>
+          <select value={d.gst} onChange={(e) => set({ gst: e.target.value })} className={input}><option value="">Default</option>{["0", "5", "12", "18", "28"].map((g) => <option key={g} value={g}>{g}%</option>)}</select>
+        </label>
+        <label className="flex flex-col gap-1 min-w-0"><span className={label}>Unit</span>
+          <select value={d.unit} onChange={(e) => set({ unit: e.target.value })} className={input}>
+            {Array.from(new Set([d.unit, "nos", "pair", "kg", "g", "litre", "m", "strip", "bottle", "box", "pack", "bag", "sqft"])).map((u) => <option key={u} value={u}>{u === "nos" ? "piece" : u}</option>)}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 min-w-0"><span className={label}>MRP (optional)</span><input inputMode="decimal" value={d.mrp} onChange={(e) => set({ mrp: e.target.value.replace(/[^\d.]/g, "") })} placeholder="₹" className={input} /></label>
+      </div>
+      <label className="flex items-center gap-2 text-sm font-bold"><input type="checkbox" checked={d.sized} onChange={(e) => set({ sized: e.target.checked })} className="size-5 accent-[#C2410C]" />Comes in sizes or colours</label>
+      {d.sized && (
+        <div className="grid grid-cols-1 gap-2.5">
+          <label className="flex flex-col gap-1"><span className={label}>Sizes</span><input value={d.sizes} onChange={(e) => set({ sizes: e.target.value })} placeholder="S, M, L, XL" className={input} /></label>
+          <label className="flex flex-col gap-1"><span className={label}>Colours (optional)</span><input value={d.colours} onChange={(e) => set({ colours: e.target.value })} placeholder="Navy, Black" className={input} /></label>
+          <p className="text-xs text-ink-2">Each size{split(d.colours).length ? " and colour" : ""} gets its own barcode: {Math.max(1, split(d.sizes).length) * Math.max(1, split(d.colours).length)} in all.</p>
+        </div>
+      )}
+      {!d.sized && (f.serials || d.serial) && <label className="flex items-center gap-2 text-sm font-bold"><input type="checkbox" checked={d.serial} onChange={(e) => set({ serial: e.target.checked })} className="size-5 accent-[#C2410C]" />Each piece has an IMEI / serial number</label>}
+      {!d.sized && (f.batches || d.batch) && <label className="flex items-center gap-2 text-sm font-bold"><input type="checkbox" checked={d.batch} onChange={(e) => set({ batch: e.target.checked })} className="size-5 accent-[#C2410C]" />Has batch and expiry</label>}
+      {error && <p role="alert" className="text-sm font-semibold text-nonveg">{error}</p>}
+      <button type="button" disabled={busy} onClick={make} className={`${btnBright} !h-14`}>{busy ? "Adding…" : "Add product to this purchase"}</button>
     </Sheet>
   );
 }

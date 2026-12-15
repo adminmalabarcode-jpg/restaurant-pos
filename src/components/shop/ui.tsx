@@ -74,7 +74,7 @@ export const card = "bg-white border border-line rounded-[22px]";
 export const btnDark = "mc-tap h-12 px-5 rounded-2xl bg-sidebar text-white font-bold text-sm inline-flex items-center justify-center gap-2 disabled:opacity-50";
 export const btnBright = "mc-tap mc-cta h-12 px-5 rounded-2xl bg-bright text-on-bright font-extrabold text-sm inline-flex items-center justify-center gap-2 disabled:opacity-50";
 export const btnLight = "mc-tap h-12 px-4 rounded-2xl border border-line bg-white font-bold text-sm inline-flex items-center justify-center gap-2 disabled:opacity-50";
-export const input = "h-12 w-full rounded-2xl border border-line bg-white px-4 text-[15px] outline-none focus:border-bright focus:ring-2 focus:ring-bright/25";
+export const input = "h-12 w-full min-w-0 rounded-2xl border border-[#E3DACE] bg-[#FBF8F4] px-4 text-[15px] outline-none focus:border-bright focus:ring-2 focus:ring-bright/25";
 export const label = "text-xs font-extrabold tracking-[.06em] uppercase text-muted";
 
 /** Big tick on a dark card after something is saved. */
