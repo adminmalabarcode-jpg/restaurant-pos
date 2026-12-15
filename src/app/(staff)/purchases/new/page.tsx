@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { AlertTriangle, ArrowLeft, Camera, Check, FileText, Loader2, Package, Paperclip, Plus, Search, Sparkles, Trash2, Upload } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useStaff } from "@/lib/staff-context";
+import { ShopPurchase } from "@/components/shop/ShopPurchase";
 import { useNotify } from "@/components/Notify";
 import { errorText, money, todayLocal } from "@/lib/format";
 import { fmtQty } from "@/lib/business";
@@ -39,6 +40,12 @@ interface Sup {
 }
 
 export default function NewPurchasePage() {
+  const { restaurant } = useStaff();
+  if (restaurant.business_type === "retail") return <ShopPurchase />;
+  return <OtherPurchase />;
+}
+
+function OtherPurchase() {
   const supabase = supabaseBrowser();
   const router = useRouter();
   const { restaurant, settings } = useStaff();

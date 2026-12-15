@@ -13,6 +13,7 @@ import { AlertList, BusinessMark, PhoneTools } from "@/components/shell/Shell";
 import { StylistsToday, UpNext, salonSummary, useSalonDay } from "@/components/home/SalonToday";
 import { termsOf } from "@/lib/business";
 import { GettingStarted } from "@/components/GettingStarted";
+import { ShopHome } from "@/components/shop/ShopHome";
 
 type Period = "today" | "yesterday" | "week";
 const PERIODS: { key: Period; label: string }[] = [
@@ -60,6 +61,12 @@ function sum(reports: DayReport[]): Sum {
 
 /** Home: today's money at a glance, compared with the same day last week, and what needs doing. */
 export default function HomePage() {
+  const { restaurant } = useStaff();
+  if (restaurant.business_type === "retail") return <ShopHome />;
+  return <OtherHome />;
+}
+
+function OtherHome() {
   const supabase = supabaseBrowser();
   const { restaurant, settings, can, isOwner } = useStaff();
   const [period, setPeriod] = useState<Period>("today");

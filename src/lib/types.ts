@@ -256,6 +256,22 @@ export interface MenuItem {
   contractor_price: number | null;
   duration_min: number | null;
   tax_category?: TaxCategory;
+  /** Shops: a size or colour of another product. */
+  parent_id?: string | null;
+  has_variants?: boolean;
+  var_size?: string | null;
+  var_colour?: string | null;
+  colour_hex?: string | null;
+  style_no?: string | null;
+  brand?: string | null;
+  mrp?: number | null;
+  warranty_months?: number | null;
+  serial_tracked?: boolean;
+  batch_tracked?: boolean;
+  short_code?: string | null;
+  salt?: string | null;
+  schedule?: "H" | "H1" | "X" | null;
+  created_at?: string;
 }
 
 export type TaxCategory = "standard" | "zero" | "exempt" | "out_of_scope";
@@ -374,6 +390,10 @@ export interface CartLine {
   note: string;
   unit: string;
   stylistId?: string | null;
+  /** Shops: the IMEI / serial sold, the batch picked, and a line shown under the name. */
+  serial?: string | null;
+  batchId?: string | null;
+  detail?: string;
 }
 
 export const ORDER_TYPE_LABEL: Record<OrderType, string> = {

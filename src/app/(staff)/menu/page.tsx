@@ -10,6 +10,7 @@ import { errorText, money } from "@/lib/format";
 import type { Category, MenuItem, TaxCategory, Unit } from "@/lib/types";
 import { CatalogSetup } from "@/components/catalog/CatalogSetup";
 import { ImportSheet } from "@/components/catalog/ImportSheet";
+import { ShopProducts } from "@/components/shop/ShopProducts";
 import { DECIMAL_UNITS } from "@/lib/shopKinds";
 import { VegMark } from "@/components/pos/MenuCard";
 import { UNITS, termsOf } from "@/lib/business";
@@ -47,6 +48,12 @@ const EMPTY: Draft = {
 const GST_SLABS = ["0", "5", "12", "18", "28"];
 
 export default function MenuPage() {
+  const { restaurant } = useStaff();
+  if (restaurant.business_type === "retail" && !(typeof window !== "undefined" && window.location.search.includes("classic=1"))) return <ShopProducts />;
+  return <CatalogPage />;
+}
+
+function CatalogPage() {
   const supabase = supabaseBrowser();
   const { restaurant, can, settings } = useStaff();
   const uae = restaurant.country === "AE";

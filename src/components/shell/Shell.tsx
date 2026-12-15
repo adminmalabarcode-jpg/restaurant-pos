@@ -44,7 +44,7 @@ export function BusinessMark({ size = 36 }: { size?: number }) {
 const GROUP_LABEL: Record<string, string> = { Sell: "Today", Customers: "Clients", Stock: "Stock", Money: "Money", Setup: "Business" };
 
 /** Laptop and tablet: a dark side menu with every page, grouped; search, alerts and account at the foot. */
-export function SideBar({ nav, firstPage, onSignOut }: { nav: NavItem[]; firstPage: string; onSignOut: () => void }) {
+export function SideBar({ nav, firstPage, onSignOut, groupLabels }: { nav: NavItem[]; firstPage: string; onSignOut: () => void; groupLabels?: Record<string, string> }) {
   const pathname = usePathname();
   const { restaurant, email, title } = useStaff();
   const bell = usePopover();
@@ -79,7 +79,7 @@ export function SideBar({ nav, firstPage, onSignOut }: { nav: NavItem[]; firstPa
           if (!list.length) return null;
           return (
             <div key={g.key} className="flex flex-col gap-0.5">
-              <span className="px-3 pb-1.5 text-[11px] font-bold tracking-[.12em] uppercase text-[#8c8276]">{GROUP_LABEL[g.key] ?? g.key}</span>
+              <span className="px-3 pb-1.5 text-[11px] font-bold tracking-[.12em] uppercase text-[#8c8276]">{(groupLabels ?? GROUP_LABEL)[g.key] ?? g.key}</span>
               {list.map((n) => {
                 const Icon = n.icon;
                 const on = isActive(n.href, pathname);

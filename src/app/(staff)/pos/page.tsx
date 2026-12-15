@@ -4,7 +4,7 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { loc, normPhone } from "@/lib/locale";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { Armchair, BedDouble, ChefHat, ChevronRight, FileText, KeyRound, Minus, PauseCircle, Plus, Search, ShoppingBag, StickyNote, Trash2, X } from "lucide-react";
+import { Armchair, BedDouble, Camera, ChefHat, ChevronRight, FileText, KeyRound, Minus, PauseCircle, Plus, Search, ShoppingBag, StickyNote, Trash2, X } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useStaff } from "@/lib/staff-context";
 import { errorText, money } from "@/lib/format";
@@ -20,6 +20,11 @@ import { useNotify } from "@/components/Notify";
 import { Sheet } from "@/components/Sheet";
 import { usePrintQueue } from "@/components/PrintQueue";
 import type { ClientBenefits } from "@/lib/loyalty";
+import { ShopPicker, needsPicker, type PickedLine } from "@/components/shop/SalePickers";
+import { CameraScanner, beep } from "@/components/shop/CameraScanner";
+import { Guide } from "@/components/Guide";
+import { useToast } from "@/components/shop/ui";
+import { parseScaleCode } from "@/lib/ean";
 
 interface Customer {
   name: string;
@@ -85,6 +90,12 @@ function PosScreen() {
   const typeTabs = enabledOrderTypes(mods);
   const defaultType = typeTabs[0];
   const isRestaurant = restaurant.business_type === "restaurant";
+  const isShop = restaurant.business_type === "retail";
+  const [picker, setPicker] = useState<{ item: MenuItem; serial?: string | null } | null>(null);
+  const [camOpen, setCamOpen] = useState(false);
+  const [camOk, setCamOk] = useState(0);
+  const [rx, setRx] = useState({ doctor: "", patient: "" });
+  const added = useToast();
   const { enqueue, frame } = usePrintQueue();
 
   // Menu data
@@ -177,6 +188,7 @@ function PosScreen() {
     setOrderNote("");
     setLines([]);
     setNoteOpen({});
+    setRx({ doctor: "", patient: "" });
     setError("");
     setPriceLevel("retail");
     setQuoteId(null);
@@ -260,8 +272,13 @@ function PosScreen() {
         setLines(
           ((its ?? []) as OrderItem[])
             .filter((i) => i.menu_item_id)
-            .map((i) => ({ key: newKey(), menuItemId: i.menu_item_id!, name: i.name, price: Number(i.unit_price), qty: Number(i.qty), note: i.note, unit: i.unit ?? "nos", stylistId: (i as OrderItem & { stylist_id?: string | null }).stylist_id ?? null })),
+            .map((i) => {
+              const x = i as OrderItem & { stylist_id?: string | null; serial?: string | null; batch_id?: string | null };
+              return { key: newKey(), menuItemId: i.menu_item_id!, name: i.name, price: Number(i.unit_price), qty: Number(i.qty), note: i.note, unit: i.unit ?? "nos", stylistId: x.stylist_id ?? null, serial: x.serial ?? null, batchId: x.batch_id ?? null, detail: x.serial ? `IMEI ${x.serial}` : undefined };
+            }),
         );
+        const ord = o as Order & { rx_doctor?: string | null; rx_patient?: string | null };
+        setRx({ doctor: ord.rx_doctor ?? "", patient: ord.rx_patient ?? "" });
         if (params.get("pay") === "1") setAutoPay(true);
       })();
     } else if (paramTable) {
@@ -280,22 +297,27 @@ function PosScreen() {
     return items.filter(
       (i) =>
         i.is_available &&
+        !(isShop && i.parent_id) &&
         (cat === "all" || i.category_id === cat) &&
         (!q || i.name.toLowerCase().includes(q)),
     );
-  }, [items, cat, search]);
+  }, [items, cat, search, isShop]);
   const catCount = useMemo(() => {
     const m: Record<string, number> = { all: 0 };
     items.forEach((i) => {
-      if (!i.is_available) return;
+      if (!i.is_available || (isShop && i.parent_id)) return;
       m.all += 1;
       if (i.category_id) m[i.category_id] = (m[i.category_id] ?? 0) + 1;
     });
     return m;
-  }, [items]);
+  }, [items, isShop]);
   const qtyByItem = useMemo(() => {
     const m: Record<string, number> = {};
-    lines.forEach((l) => (m[l.menuItemId] = (m[l.menuItemId] ?? 0) + l.qty));
+    lines.forEach((l) => {
+      m[l.menuItemId] = (m[l.menuItemId] ?? 0) + l.qty;
+      const parent = items.find((i) => i.id === l.menuItemId)?.parent_id;
+      if (parent) m[parent] = (m[parent] ?? 0) + l.qty;
+    });
     return m;
   }, [lines]);
 
@@ -377,7 +399,16 @@ function PosScreen() {
   const table = tables.find((t) => t.id === tableId);
 
   // ---- Cart actions ----
-  function addItem(item: MenuItem) {
+  function addItem(item: MenuItem, from?: "scan") {
+    if (isShop && needsPicker(item) && !(item.parent_id && !item.serial_tracked && !item.batch_tracked)) {
+      setCamOpen(false);
+      setPicker({ item });
+      return;
+    }
+    if (isShop) {
+      addPicked([{ item, qty: 1, detail: item.parent_id ? [item.var_size, item.var_colour].filter(Boolean).join(" · ") : undefined }], from);
+      return;
+    }
     setLines((ls) => {
       const sid = lineStylist || null;
       const i = ls.findIndex((l) => l.menuItemId === item.id && l.note === "" && (l.stylistId ?? null) === sid);
@@ -385,8 +416,87 @@ function PosScreen() {
       return [...ls, { key: newKey(), menuItemId: item.id, name: item.name, price: priceAt(item, priceLevel), qty: 1, note: "", unit: item.unit ?? "nos", stylistId: sid }];
     });
   }
+  /** Shops: put picked lines on the bill. A line with an IMEI is always its own line. */
+  function addPicked(picked: PickedLine[], from?: "scan") {
+    setPicker(null);
+    setLines((ls) => {
+      let out = [...ls];
+      for (const p of picked) {
+        const name = p.item.name;
+        const i = p.serial ? -1 : out.findIndex((l) => l.menuItemId === p.item.id && l.note === "" && !l.serial && (l.batchId ?? null) === (p.batchId ?? null));
+        if (i >= 0) out = out.map((l, j) => (j === i ? { ...l, qty: r3(l.qty + p.qty) } : l));
+        else out = [...out, { key: newKey(), menuItemId: p.item.id, name, price: priceAt(p.item, priceLevel), qty: p.qty, note: "", unit: p.item.unit ?? "nos", serial: p.serial ?? null, batchId: p.batchId ?? null, detail: p.item.parent_id ? undefined : p.detail }];
+      }
+      return out;
+    });
+    const n = picked.reduce((a, b) => a + (b.item.allow_decimal ? 1 : b.qty), 0);
+    const first = picked[0];
+    if (first) added.show("Added to the bill", picked.length === 1 ? `${first.item.name}${first.detail && !first.item.parent_id ? ` · ${first.detail}` : ""}` : `${n} items`);
+    if (from === "scan") {
+      beep(true);
+      setCamOk(Date.now());
+    }
+  }
+
+  // Codes scanned on the phone's Scan screen arrive as ?scan=a,b,c.
+  const scanParam = params.get("scan");
+  const [scanDone, setScanDone] = useState(false);
+  useEffect(() => {
+    if (!scanParam || scanDone || loading || !items.length) return;
+    setScanDone(true);
+    (async () => {
+      for (const c of scanParam.split(",").filter(Boolean)) await scanCode(c);
+      router.replace("/pos");
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scanParam, loading, items.length]);
+
+  /** A code from the scanner gun, the camera or typed: product barcode, short code, scale label or IMEI. */
+  async function scanCode(raw: string): Promise<boolean> {
+    const code = raw.trim();
+    if (!code) return false;
+    const hit = items.find((i) => i.barcode && i.barcode === code && i.is_available);
+    if (hit) {
+      addItem(hit, "scan");
+      return true;
+    }
+    if (isShop) {
+      const scale = parseScaleCode(code);
+      if (scale) {
+        const it = items.find((i) => i.short_code === scale.plu && i.is_available);
+        if (it) {
+          const qty = it.allow_decimal ? scale.value / 1000 : 1;
+          addPicked([{ item: it, qty, detail: it.allow_decimal ? `${fmtQty(qty)} ${it.unit} from scale` : undefined }], "scan");
+          return true;
+        }
+      }
+      if (/^\d{1,5}$/.test(code)) {
+        const it = items.find((i) => i.short_code === String(Number(code)) && i.is_available);
+        if (it) {
+          addItem(it);
+          return true;
+        }
+      }
+      if (/^[A-Za-z0-9/-]{4,40}$/.test(code)) {
+        const { data } = await supabase.from("item_serials").select("item_id, serial").eq("restaurant_id", restaurant.id).eq("serial", code.toUpperCase()).eq("status", "in_stock").maybeSingle();
+        const it = data ? items.find((i) => i.id === (data as { item_id: string }).item_id) : null;
+        if (it && data) {
+          const serial = (data as { serial: string }).serial;
+          if (lines.some((l) => l.serial === serial)) {
+            toast(`IMEI ${serial} is already on this bill.`, "info");
+            return true;
+          }
+          addPicked([{ item: it, qty: 1, serial, detail: `IMEI ${serial}${it.warranty_months ? ` · ${it.warranty_months}-month warranty` : ""}` }], "scan");
+          return true;
+        }
+      }
+      beep(false);
+    }
+    return false;
+  }
+
   function changeQty(key: string, delta: number) {
-    setLines((ls) => ls.map((l) => (l.key === key ? { ...l, qty: r3(l.qty + delta) } : l)).filter((l) => l.qty > 0));
+    setLines((ls) => ls.map((l) => (l.key === key ? { ...l, qty: l.serial ? (delta < 0 ? 0 : 1) : r3(l.qty + delta) } : l)).filter((l) => l.qty > 0));
   }
   function setQty(key: string, qty: number) {
     setLines((ls) => ls.map((l) => (l.key === key ? { ...l, qty } : l)));
@@ -450,12 +560,14 @@ function PosScreen() {
     router.push(`/quotes/${r.quote_id}`);
   }
 
+  const rxNeeded = isShop && lines.some((l) => { const m = itemById[l.menuItemId]; return Boolean(m?.schedule); });
   function validate(): string | null {
     if (lines.filter((l) => l.qty > 0).length === 0) return "Add at least one item.";
     for (const l of lines) {
       if (l.qty > 0 && !Number.isInteger(l.qty) && !itemById[l.menuItemId]?.allow_decimal)
         return `${l.name} is sold in whole numbers only.`;
     }
+    if (rxNeeded && (!rx.doctor.trim() || !rx.patient.trim())) return "This bill has a Schedule H medicine. Enter the doctor's and the patient's name.";
     if (orderType === "dine_in" && !tableId) return "Choose a table for dine-in.";
     if (orderType === "delivery" && (!customer.phone.trim() || !customer.address.trim()))
       return "Enter the customer's phone and address for delivery.";
@@ -470,12 +582,16 @@ function PosScreen() {
       p_table_id: orderType === "dine_in" ? tableId : null,
       p_customer: { ...customer, price_level: priceLevel },
       p_note: orderNote,
-      p_items: lines.filter((l) => l.qty > 0).map((l) => ({ menu_item_id: l.menuItemId, qty: l.qty, note: l.note.trim(), stylist_id: l.stylistId ?? null })),
+      p_items: lines.filter((l) => l.qty > 0).map((l) => ({ menu_item_id: l.menuItemId, qty: l.qty, note: l.note.trim(), stylist_id: l.stylistId ?? null, serial: l.serial ?? null, batch_id: l.batchId ?? null })),
       p_status: status,
       p_send_kot: sendKot,
     });
     if (error) throw error;
     const r = data as { order_id: string; bill_no: number; token_no: number; kot_id: string | null; cancel_kot_id: string | null };
+    if (rxNeeded) {
+      const { error: rxErr } = await supabase.from("orders").update({ rx_doctor: rx.doctor.trim(), rx_patient: rx.patient.trim() }).eq("id", r.order_id);
+      if (rxErr) throw rxErr;
+    }
     setOrderId(r.order_id);
     setBillNo(r.bill_no);
     if (quoteId) {
@@ -757,6 +873,14 @@ function PosScreen() {
                   // Barcode scanners type the code and press Enter.
                   if (e.key !== "Enter") return;
                   const code = search.trim();
+                  if (isShop) {
+                    e.preventDefault();
+                    scanCode(code).then((ok) => {
+                      if (ok) setSearch("");
+                      else if (code && visibleItems.length === 0) toast(`No product has the code ${code}.`, "info");
+                    });
+                    return;
+                  }
                   const hit = items.find((i) => i.barcode && i.barcode === code && i.is_available);
                   if (hit) {
                     e.preventDefault();
@@ -773,10 +897,22 @@ function PosScreen() {
                   <X size={14} />
                 </button>
               )}
+              {isShop && (
+                <button type="button" aria-label="Scan with the camera" onClick={() => setCamOpen(true)} className="mc-tap size-9 -mr-2 grid place-items-center rounded-full bg-sidebar text-[#FDBA74]">
+                  <Camera size={17} aria-hidden />
+                </button>
+              )}
             </label>
           </div>
         </div>
 
+        {isShop && (
+          <Guide
+            className="hidden md:flex"
+            active={settle ? 3 : lines.length ? 2 : 1}
+            steps={[["Scan or tap", "Find the product by barcode, name or camera"], ["Pick the details", "Size, colour, batch, IMEI or weight"], ["Take payment", "Cash, UPI, card or credit — print or WhatsApp the bill"]]}
+          />
+        )}
         <div role="tablist" aria-label="Categories" className="mc-rise sticky top-0 z-10 -mx-3 px-3 py-2 bg-sand/95 backdrop-blur md:-mx-6 md:px-6 grid gap-1.5 [grid-template-columns:repeat(auto-fill,minmax(104px,1fr))]">
           {[{ id: "all", name: "All" }, ...categories].map((c) => {
             const on = cat === c.id;
@@ -955,6 +1091,7 @@ function PosScreen() {
                   <div className="flex items-center gap-2.5">
                     <div className="flex-1 min-w-0">
                       <div className="text-[15px] font-bold truncate">{l.name}</div>
+                      {l.detail && <div className="text-xs font-semibold text-brand truncate">{l.detail}</div>}
                       <div className="text-xs text-muted">
                         {money(l.price)} {["nos", "plate", "service"].includes(l.unit) ? "each" : `/ ${l.unit}`}
                       </div>
@@ -1010,6 +1147,13 @@ function PosScreen() {
                 </div>
               );
             })}
+            {rxNeeded && (
+              <fieldset className="rounded-2xl border border-[#FECACA] bg-[#FEF2F2] p-3 flex flex-col gap-2">
+                <legend className="px-1 text-xs font-extrabold text-[#B91C1C]">Rx · Schedule H register</legend>
+                <input aria-label="Doctor's name" value={rx.doctor} onChange={(e) => setRx({ ...rx, doctor: e.target.value })} placeholder="Doctor's name" className="min-h-11 rounded-xl border border-line bg-white px-3 text-sm" />
+                <input aria-label="Patient's name" value={rx.patient} onChange={(e) => setRx({ ...rx, patient: e.target.value })} placeholder="Patient's name" className="min-h-11 rounded-xl border border-line bg-white px-3 text-sm" />
+              </fieldset>
+            )}
             {lines.length > 0 && (
               <input
                 aria-label="Note for the whole order"
@@ -1134,6 +1278,27 @@ function PosScreen() {
         />
       )}
 
+      {added.node}
+      {picker && <ShopPicker item={picker.item} presetSerial={picker.serial} all={items} level={priceLevel} onClose={() => setPicker(null)} onAdd={(l) => addPicked(l)} />}
+      {camOpen && (
+        <div role="dialog" aria-modal="true" aria-label="Scan with the camera" className="fixed inset-0 z-50 bg-black/60 flex items-end md:items-center justify-center">
+          <div className="w-full md:max-w-[520px] flex flex-col gap-3">
+            <CameraScanner
+              hint="Hold the barcode inside the box. Each beep adds it to the bill."
+              flashOk={camOk}
+              onClose={() => setCamOpen(false)}
+              onCode={(c) => {
+                scanCode(c).then((ok) => {
+                  if (!ok) toast(`No product has the code ${c}.`, "info");
+                });
+              }}
+            />
+            <button type="button" onClick={() => setCamOpen(false)} className="mx-4 mb-[calc(16px+env(safe-area-inset-bottom))] md:mx-0 h-14 rounded-2xl bg-bright text-on-bright font-extrabold">
+              Done · {lines.length} line{lines.length === 1 ? "" : "s"} on the bill
+            </button>
+          </div>
+        </div>
+      )}
       {paid && (
         <PaidScreen
           info={paid}

@@ -7,6 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Minus, Plus, RotateCcw, Search } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useStaff } from "@/lib/staff-context";
+import { ShopReturn } from "@/components/shop/ShopReturn";
 import { useNotify } from "@/components/Notify";
 import { errorText, money } from "@/lib/format";
 import { fmtQty } from "@/lib/business";
@@ -206,6 +207,8 @@ function NewReturn() {
 }
 
 export default function NewReturnPage() {
+  const { restaurant } = useStaff();
+  if (restaurant.business_type === "retail") return <ShopReturn />;
   return (
     <Suspense>
       <NewReturn />
