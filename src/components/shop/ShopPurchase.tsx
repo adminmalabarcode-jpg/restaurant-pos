@@ -121,7 +121,7 @@ export function ShopPurchase() {
   // What this supplier usually sends, newest first, so it can be added with one tap.
   useEffect(() => {
     if (!supId) return setUsual([]);
-    supabase.from("purchase_items").select("item_id, purchases!inner(supplier_id, created_at)").eq("purchases.supplier_id", supId).order("created_at", { referencedTable: "purchases", ascending: false }).limit(200).then(({ data }) => {
+    supabase.from("purchase_items").select("item_id, purchases!inner(supplier_id, created_at)").eq("purchases.supplier_id", supId).limit(300).then(({ data }) => {
       const ids: string[] = [];
       ((data ?? []) as { item_id: string | null }[]).forEach((r) => {
         if (!r.item_id) return;
